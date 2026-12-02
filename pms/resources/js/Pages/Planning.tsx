@@ -3,37 +3,40 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Layout, { useUi } from '../components/Layout'
 import {
   CHANNELS, HK_LABEL, dayOfMonth, eur, fmtRange, fromIso, isWeekend, monthShort, nightsOf, toIso, weekday,
-  type Reservation, type Unit, type UnitType,
+  PROPERTY_TYPES, type PropertyRef, type Reservation, type Unit, type UnitType,
 } from '../lib'
 
 interface Props {
   today: string
   days: number
   from: string
-  property: { id: string; name: string }
+  properties: PropertyRef[]
   unit_types: UnitType[]
   units: Unit[]
   reservations: Reservation[]
 }
 
 export default function PlanningPage(props: Props) {
+  const title = props.properties.length === 1 ? `Planning · ${props.properties[0].name}` : 'Planning · todos los alojamientos'
   return (
-    <Layout title="Planning" actions={<NewButton {...props} />}>
+    <Layout title={title} actions={<NewButton {...props} />}>
       <Planning {...props} />
     </Layout>
   )
 }
 
-function NewButton({ units, unit_types, today }: Props) {
+function NewButton({ units, unit_types, today, properties }: Props) {
   const ui = useUi()
-  return <button className="btn primary" onClick={() => ui.newReservation({ arrival: today }, units, unit_types)}>Nueva reserva</button>
+  return <button className="btn primary" onClick={() => ui.newReservation({ arrival: today }, units, unit_types, properties)}>Nueva reserva</button>
 }
 
 const LW = 176
 const RH = 46
 const TH = 30
+const PH = 34
 
 type Row =
+  | { kind: 'property'; id: string; label: string; y: number }
   | { kind: 'type'; id: string; label: string; y: number }
   | { kind: 'unit'; id: string; label: string; sub: string; y: number; hk: Unit['housekeeping_status'] }
 
@@ -48,7 +51,7 @@ interface Drag {
   moved: boolean
 }
 
-function Planning({ today: todayIso, days: span, from: fromIsoStr, unit_types, units, reservations }: Props) {
+function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, unit_types, units, reservations }: Props) {
   const ui = useUi()
   const today = fromIso(todayIso)
   const from = fromIso(fromIsoStr)
@@ -78,17 +81,25 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, unit_types, u
   const rows = useMemo(() => {
     const out: Row[] = []
     let y = 0
-    for (const t of unit_types) {
-      out.push({ kind: 'type', id: t.id, label: t.name, y })
-      y += TH
-      for (const u of units.filter(u => u.unit_type_id === t.id)) {
-        out.push({ kind: 'unit', id: u.id, label: u.name, sub: `${t.capacity} pax · ${eur(t.base_rate)}`, y, hk: u.housekeeping_status })
-        y += RH
+    for (const p of properties) {
+      // En la vista conjunta, una banda por alojamiento.
+      if (properties.length > 1) {
+        out.push({ kind: 'property', id: p.id, label: `${p.name} · ${PROPERTY_TYPES[p.type] ?? p.type}`, y })
+        y += PH
+      }
+      for (const t of unit_types.filter(t => t.property_id === p.id)) {
+        out.push({ kind: 'type', id: t.id, label: t.name, y })
+        y += TH
+        for (const u of units.filter(u => u.unit_type_id === t.id)) {
+          out.push({ kind: 'unit', id: u.id, label: u.name, sub: `${t.capacity} pax · ${eur(t.base_rate)}`, y, hk: u.housekeeping_status })
+          y += RH
+        }
       }
     }
     return { list: out, height: y }
-  }, [unit_types, units])
+  }, [properties, unit_types, units])
   const unitRows = rows.list.filter((r): r is Extract<Row, { kind: 'unit' }> => r.kind === 'unit')
+  const unitProperty = useMemo(() => Object.fromEntries(units.map(u => [u.id, u.property_id])) as Record<string, string>, [units])
 
   const placed = (r: Reservation) => {
     const live = drag?.r.id === r.id ? drag : pending[r.id]
@@ -112,7 +123,8 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, unit_types, u
       if (drag.mode === 'resize') return setDrag({ ...drag, moved, nights: Math.max(1, nightsOf(drag.r) + dd) })
       const body = bodyRef.current!.getBoundingClientRect()
       const y = e.clientY - body.top
-      const hit = unitRows.find(r => y >= r.y && y < r.y + RH)
+      // Solo unidades del mismo alojamiento: mover a otro no está permitido.
+      const hit = unitRows.find(r => y >= r.y && y < r.y + RH && unitProperty[r.id] === drag.r.property_id)
       const inHouse = drag.r.status === 'checked_in'
       setDrag({ ...drag, moved, unitId: hit ? hit.id : drag.unitId, start: inHouse ? fromIso(drag.r.arrival) : fromIso(drag.r.arrival) + dd })
     }
@@ -133,7 +145,7 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, unit_types, u
     addEventListener('pointermove', move)
     addEventListener('pointerup', up, { once: true })
     return () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
-  }, [drag, cw, unitRows, ui])
+  }, [drag, cw, unitRows, unitProperty, ui])
 
   const startDrag = (e: React.PointerEvent, r: Reservation, mode: Drag['mode']) => {
     if (e.button !== 0) return
@@ -146,7 +158,7 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, unit_types, u
   const clickTrack = (e: React.MouseEvent<HTMLDivElement>, unitId: string) => {
     const start = from + Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / cw)
     if (start < today) return
-    ui.newReservation({ unit_id: unitId, arrival: toIso(start) }, units, unit_types)
+    ui.newReservation({ unit_id: unitId, arrival: toIso(start) }, units, unit_types, properties)
   }
 
   const q = query.trim().toLowerCase()
@@ -201,7 +213,9 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, unit_types, u
 
           <div className="plan-body" ref={bodyRef} style={{ height: rows.height }}>
             {rows.list.map(r =>
-              r.kind === 'type' ? (
+              r.kind === 'property' ? (
+                <div key={r.id} className="prow" style={{ top: r.y, height: PH }}><span className="lab">{r.label}</span></div>
+              ) : r.kind === 'type' ? (
                 <div key={r.id} className="trow" style={{ top: r.y, height: TH }}><span className="lab">{r.label}</span></div>
               ) : (
                 <div key={r.id} className="urow" style={{ top: r.y, height: RH }}>

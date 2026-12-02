@@ -42,6 +42,22 @@ class Rls
         DB::statement("ALTER TABLE {$table} DISABLE ROW LEVEL SECURITY");
     }
 
+    /**
+     * Para migraciones que mueven datos: con RLS forzado, sin cliente activo
+     * no se ve ninguna fila. Ejecuta el callback una vez por cliente, como él.
+     *
+     * @param  callable(string): void  $callback  recibe el id del cliente
+     */
+    public static function forEachTenant(callable $callback): void
+    {
+        $context = app(\App\Tenancy\TenantContext::class);
+        foreach (\App\Tenancy\Models\Tenant::query()->get() as $tenant) {
+            $context->run($tenant, function () use ($callback, $tenant) {
+                $callback($tenant->id);
+            });
+        }
+    }
+
     /** Columna tenant_id estándar: UUID, obligatoria, indexada y con clave foránea. */
     public static function column(Blueprint $table): void
     {

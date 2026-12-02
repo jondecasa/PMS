@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { Shared, Unit, UnitType } from '../lib'
+import type { PropertyRef, Shared, Unit, UnitType } from '../lib'
 import ReservationDrawer from './ReservationDrawer'
 import NewReservation, { type Prefill } from './NewReservation'
 import CheckinWizard from './CheckinWizard'
@@ -8,7 +8,7 @@ import CheckinWizard from './CheckinWizard'
 interface Ui {
   openReservation: (id: string) => void
   startCheckin: (id: string) => void
-  newReservation: (p: Prefill, units: Unit[], types: UnitType[]) => void
+  newReservation: (p: Prefill, units: Unit[], types: UnitType[], properties: PropertyRef[]) => void
 }
 const UiCtx = createContext<Ui | null>(null)
 export const useUi = () => useContext(UiCtx)!
@@ -25,7 +25,7 @@ export default function Layout({ title, actions, children }: { title: string; ac
   const { tenant, auth, flash } = page.props
   const [drawer, setDrawer] = useState<string | null>(null)
   const [checkin, setCheckin] = useState<string | null>(null)
-  const [creating, setCreating] = useState<{ prefill: Prefill; units: Unit[]; types: UnitType[] } | null>(null)
+  const [creating, setCreating] = useState<{ prefill: Prefill; units: Unit[]; types: UnitType[]; properties: PropertyRef[] } | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const seq = useRef(0)
 
@@ -44,7 +44,7 @@ export default function Layout({ title, actions, children }: { title: string; ac
   const ui: Ui = {
     openReservation: id => setDrawer(id),
     startCheckin: id => { setDrawer(null); setCheckin(id) },
-    newReservation: (prefill, units, types) => setCreating({ prefill, units, types }),
+    newReservation: (prefill, units, types, properties) => setCreating({ prefill, units, types, properties }),
   }
 
   const undo = (t: Toast) => {
@@ -68,8 +68,21 @@ export default function Layout({ title, actions, children }: { title: string; ac
               <small>{tenant?.name}</small>
             </div>
           </div>
+          {page.props.user_properties.length > 1 && (
+            <label className="prop-select">
+              <span>Alojamiento</span>
+              <select
+                value={page.props.selected_property ?? 'all'}
+                onChange={e => router.post('/alojamiento', { property: e.target.value }, { preserveScroll: true })}
+              >
+                <option value="all">Todos ({page.props.user_properties.length})</option>
+                {page.props.user_properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+          )}
+          {page.props.user_properties.length === 1 && <p className="prop-single">{page.props.user_properties[0].name}</p>}
           <nav>
-            {NAV.map(n => {
+            {[...NAV, ...(auth.is_admin ? [{ href: '/configuracion', label: 'Configuración', hint: 'Sociedades, alojamientos y equipo', match: '/configuracion' }] : [])].map(n => {
               const on = page.url.startsWith(n.match)
               return (
                 <Link key={n.href} href={n.href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>

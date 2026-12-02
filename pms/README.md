@@ -16,6 +16,22 @@ Laravel 12. Cada **celda** es una instalación completa del PMS (app, colas, Red
   └────────────────┘    └────────────────┘    └────────────────┘
 ```
 
+## Varios alojamientos por cliente
+
+```
+Cliente (cuenta, aislamiento fuerte)
+ ├─ Sociedad fiscal (NIF): series de factura y Verifactu
+ │    └─ Alojamiento: código SES, tasa turística, unidades y planning
+ └─ Usuarios: todos los alojamientos (all_properties) o solo los asignados
+```
+
+- Un dueño con un hotel y unos apartamentos es **un solo cliente** con dos alojamientos, que pueden ser de dos sociedades distintas.
+- Los gestiona juntos: el selector ofrece la vista «Todos», y en ella el planning tiene una banda por alojamiento y en «Hoy» cada huésped va etiquetado con el suyo.
+- La separación dentro del cliente es **por permisos**. La aplica `PropertyAccess` junto con el middleware `property.access`, sobre toda la zona autenticada (web y API). Una reserva, unidad o cargo de un alojamiento ajeno responde 404.
+- Un usuario nuevo no ve nada hasta que se le asignan alojamientos.
+- No se puede mover una reserva a otro alojamiento: puede ser otra sociedad, con otras tarifas y otro registro en SES.
+- En **Configuración** (solo para propietarios con acceso a todo) se gestionan sociedades, alojamientos, tipologías y unidades, y el equipo con sus accesos.
+
 ## Aislamiento entre clientes dentro de una celda
 
 Hay cinco barreras independientes, de modo que un solo error no basta para cruzar datos:
@@ -89,10 +105,10 @@ En local, `CENTRAL_DOMAIN=localhost`: los navegadores resuelven `*.localhost` si
 
 El seeder crea la celda `cell-local-1` y dos clientes:
 
-| Cliente | Cabecera | Usuario |
+| Cliente | Cabecera | Usuarios (contraseña `password`) |
 |---|---|---|
-| Casa Rural El Olivar | `X-Tenant: olivar` | recepcion@olivar.test / password |
-| Hostal Brisa del Mar | `X-Tenant: hostal-mar` | recepcion@hostal-mar.test / password |
+| Grupo El Olivar: 2 sociedades, casa rural y apartamentos | `X-Tenant: olivar` | `recepcion@olivar.test` (propietario, ve todo) · `apartamentos@olivar.test` (solo Apartamentos El Pajar) |
+| Hostal Brisa del Mar | `X-Tenant: hostal-mar` | `recepcion@hostal-mar.test` |
 
 Ejemplo de uso de la API:
 
@@ -146,7 +162,7 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 
 ## Pendiente
 
-- Interfaz: catálogo de productos por alojamiento, varias propiedades por cliente, gestión de usuarios.
+- Interfaz: catálogo de productos por alojamiento, edición y baja de unidades, invitación de usuarios por email.
 - OCR real de documentos y envío real a SES.Hospedajes (ahora simulado).
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).

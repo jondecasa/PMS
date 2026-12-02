@@ -62,7 +62,7 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
                 <span className="chip" style={{ background: ch!.color }}>{ch!.label}</span>
                 <span className={`chip st-${r.status}`}>{STATUS_LABEL[r.status]}</span>
                 <h2>{r.holder_name}</h2>
-                <p className="muted">{r.code} · {r.unit.name} ({r.unit.unit_type.name})</p>
+                <p className="muted">{r.code} · {r.property?.name} · {r.unit.name} ({r.unit.unit_type.name})</p>
               </div>
               <button className="btn ghost icon" aria-label="Cerrar" onClick={onClose}>✕</button>
             </header>

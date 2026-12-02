@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('tenant')->group(function () {
     Route::post('auth/token', [AuthController::class, 'token'])->middleware('throttle:10,1');
 
-    Route::middleware(['auth:sanctum', 'tenant.user'])->group(function () {
+    Route::middleware(['auth:sanctum', 'tenant.user', 'property.access'])->group(function () {
         Route::get('me', fn () => request()->user()->only('id', 'name', 'email', 'role'));
         Route::get('planning', PlanningController::class);
         Route::post('reservations', [ReservationController::class, 'store']);

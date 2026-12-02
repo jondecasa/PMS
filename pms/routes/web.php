@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\CentralLoginController;
 use App\Http\Controllers\Web\FrontDeskController;
 use App\Http\Controllers\Web\GuestCheckinController;
+use App\Http\Controllers\Web\SettingsController;
 use App\Http\Controllers\Web\SessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -27,12 +28,25 @@ Route::middleware('tenant')->group(function () {
     Route::get('login', [SessionController::class, 'create'])->name('login');
     Route::post('login', [SessionController::class, 'store'])->middleware('throttle:10,1');
 
-    Route::middleware(['auth', 'tenant.user'])->group(function () {
+    Route::middleware(['auth', 'tenant.user', 'property.access'])->group(function () {
         Route::post('logout', [SessionController::class, 'destroy'])->name('logout');
 
         Route::redirect('/', '/hoy');
         Route::get('hoy', [FrontDeskController::class, 'today'])->name('today');
         Route::get('planning', [FrontDeskController::class, 'planning'])->name('planning');
+        Route::post('alojamiento', [FrontDeskController::class, 'selectProperty'])->name('property.select');
+
+        // Configuración del cliente: solo administradores (propietario con acceso a todo).
+        Route::middleware('can:admin')->prefix('configuracion')->group(function () {
+            Route::get('/', [SettingsController::class, 'index'])->name('settings');
+            Route::post('sociedades', [SettingsController::class, 'storeEntity']);
+            Route::put('sociedades/{entity}', [SettingsController::class, 'updateEntity']);
+            Route::post('alojamientos', [SettingsController::class, 'storeProperty']);
+            Route::put('alojamientos/{property}', [SettingsController::class, 'updateProperty']);
+            Route::post('alojamientos/{property}/tipologias', [SettingsController::class, 'storeUnitType']);
+            Route::post('equipo', [SettingsController::class, 'storeUser']);
+            Route::put('equipo/{user}', [SettingsController::class, 'updateUser']);
+        });
 
         Route::post('reservas', [FrontDeskController::class, 'store'])->name('reservations.store');
         Route::get('reservas/{reservation}', [FrontDeskController::class, 'show'])->name('reservations.show');

@@ -30,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'tenant' => IdentifyTenant::class,
             'tenant.user' => EnsureUserBelongsToTenant::class,
+            'property.access' => \App\Http\Middleware\EnsurePropertyAccess::class,
         ]);
         // El cliente se identifica antes de autenticar: así el usuario y su
         // token se buscan ya filtrados por cliente.

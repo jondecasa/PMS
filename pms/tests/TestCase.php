@@ -3,6 +3,7 @@
 namespace Tests;
 
 use App\Models\User;
+use App\Modules\Properties\Models\LegalEntity;
 use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\Unit;
 use App\Modules\Reservations\Actions\CreateReservation;
@@ -54,8 +55,12 @@ abstract class TestCase extends BaseTestCase
         $tenant = $this->makeTenant($slug);
 
         return $this->ctx()->run($tenant, function () use ($tenant, $slug) {
-            $user = User::create(['name' => 'Recepción', 'email' => "recepcion@{$slug}.test", 'password' => 'secret-pass']);
-            $property = Property::create(['name' => "Alojamiento {$slug}"]);
+            $user = User::create([
+                'name' => 'Recepción', 'email' => "recepcion@{$slug}.test", 'password' => 'secret-pass',
+                'role' => 'propietario', 'all_properties' => true,
+            ]);
+            $entity = LegalEntity::create(['name' => "Sociedad {$slug} SL", 'tax_id' => 'B'.str_pad((string) crc32($slug), 8, '0')]);
+            $property = Property::create(['name' => "Alojamiento {$slug}", 'legal_entity_id' => $entity->id]);
             $type = $property->unitTypes()->create(['name' => 'Doble', 'capacity' => 2, 'base_rate' => 100]);
             $units = [
                 $property->units()->create(['unit_type_id' => $type->id, 'name' => 'A1', 'sort' => 0]),

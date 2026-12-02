@@ -11,7 +11,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Una instancia por petición o trabajo: la caché de permisos no pasa de uno a otro.
+        $this->app->scoped(\App\Modules\Properties\PropertyAccess::class);
     }
 
     /**
@@ -19,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        // Gestiona sociedades, alojamientos y equipo: propietario con acceso a todos.
+        \Illuminate\Support\Facades\Gate::define('admin', fn (\App\Models\User $user) => $user->isAdmin());
     }
 }

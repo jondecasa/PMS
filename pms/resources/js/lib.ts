@@ -5,6 +5,8 @@ export type Status = 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 
 
 export interface Reservation {
   id: string
+  property_id: string
+  property?: { id: string; name: string }
   unit_id: string
   code: string
   arrival: string
@@ -64,12 +66,19 @@ export interface ReservationDetail extends Reservation {
   guests: { id: string; first_name: string; last_name: string; document_type: string; nationality: string; is_holder: boolean }[]
 }
 
-export interface UnitType { id: string; name: string; capacity: number; base_rate: string }
-export interface Unit { id: string; name: string; unit_type_id: string; housekeeping_status: 'clean' | 'dirty' | 'inspect' }
+export interface PropertyRef { id: string; name: string; type: string }
+export interface UnitType { id: string; property_id: string; name: string; capacity: number; base_rate: string }
+export interface Unit { id: string; property_id: string; name: string; unit_type_id: string; housekeeping_status: 'clean' | 'dirty' | 'inspect' }
+
+export const PROPERTY_TYPES: Record<string, string> = {
+  hotel: 'Hotel', apartamentos: 'Apartamentos', rural: 'Casa rural', hostal: 'Hostal', albergue: 'Albergue', camping: 'Camping',
+}
 
 export interface Shared {
   tenant: { name: string; slug: string } | null
-  auth: { user: { id: number; name: string; email: string; role: string } | null }
+  auth: { user: { id: number; name: string; email: string; role: string } | null; is_admin: boolean }
+  user_properties: PropertyRef[]
+  selected_property: string | null
   flash: {
     success: string | null
     error: string | null

@@ -1,10 +1,14 @@
 import { useForm } from '@inertiajs/react'
 import { useEffect } from 'react'
-import { CHANNELS, eur, fmtDay, fromIso, quote, toIso, todayIso, type Channel, type Unit, type UnitType } from '../lib'
+import { CHANNELS, eur, fmtDay, fromIso, quote, toIso, todayIso, type Channel, type PropertyRef, type Unit, type UnitType } from '../lib'
 
 export interface Prefill { unit_id?: string; arrival?: string }
 
-export default function NewReservation({ prefill, units, types, onClose }: { prefill: Prefill; units: Unit[]; types: UnitType[]; onClose: () => void }) {
+export default function NewReservation({ prefill, units, types, properties, onClose }: {
+  prefill: Prefill; units: Unit[]; types: UnitType[]; properties: PropertyRef[]; onClose: () => void
+}) {
+  const many = properties.length > 1
+  const propName = (id: string) => properties.find(p => p.id === id)?.name ?? ''
   const arrival0 = prefill.arrival ?? todayIso()
   const form = useForm({
     unit_id: prefill.unit_id ?? units[0]?.id ?? '',
@@ -60,7 +64,7 @@ export default function NewReservation({ prefill, units, types, onClose }: { pre
               <label className="span2">Unidad
                 <select value={data.unit_id} onChange={e => setData('unit_id', e.target.value)}>
                   {types.map(t => (
-                    <optgroup key={t.id} label={`${t.name} · ${t.capacity} pax`}>
+                    <optgroup key={t.id} label={`${many ? `${propName(t.property_id)} · ` : ''}${t.name} · ${t.capacity} pax`}>
                       {units.filter(u => u.unit_type_id === t.id).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
                     </optgroup>
                   ))}
