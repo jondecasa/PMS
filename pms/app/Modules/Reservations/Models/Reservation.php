@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Modules\Reservations\Models;
+
+use App\Modules\Properties\Models\Property;
+use App\Modules\Properties\Models\Unit;
+use App\Tenancy\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property string $unit_id
+ * @property string $property_id
+ * @property Carbon $arrival
+ * @property Carbon $departure
+ * @property string $status
+ */
+class Reservation extends Model
+{
+    use BelongsToTenant, HasUuids;
+
+    public const CONFIRMED = 'confirmed';
+    public const CHECKED_IN = 'checked_in';
+    public const CHECKED_OUT = 'checked_out';
+    public const CANCELLED = 'cancelled';
+    public const NO_SHOW = 'no_show';
+
+    /** Estados que ocupan la unidad. */
+    public const BLOCKING = [self::CONFIRMED, self::CHECKED_IN];
+
+    protected $guarded = ['id', 'tenant_id'];
+
+    protected $casts = [
+        'arrival' => 'date:Y-m-d',
+        'departure' => 'date:Y-m-d',
+        'adults' => 'integer',
+        'children' => 'integer',
+        'total' => 'decimal:2',
+        'paid' => 'decimal:2',
+        'checked_in_at' => 'datetime',
+        'checked_out_at' => 'datetime',
+        'signed_at' => 'datetime',
+        'ses_sent_at' => 'datetime',
+    ];
+
+    public function property(): BelongsTo
+    {
+        return $this->belongsTo(Property::class);
+    }
+
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class);
+    }
+
+    public function guests(): HasMany
+    {
+        return $this->hasMany(Guest::class);
+    }
+
+    public function nights(): int
+    {
+        return (int) $this->arrival->diffInDays($this->departure);
+    }
+
+    /** Reservas activas que se solapan con [arrival, departure) en una unidad. */
+    public function scopeOverlapping(Builder $q, string $unitId, string $arrival, string $departure): Builder
+    {
+        return $q->where('unit_id', $unitId)
+            ->whereIn('status', self::BLOCKING)
+            ->where('arrival', '<', $departure)
+            ->where('departure', '>', $arrival);
+    }
+
+    /** Reservas que tocan el rango visible del planning. */
+    public function scopeBetween(Builder $q, string $from, string $to): Builder
+    {
+        return $q->where('arrival', '<', $to)->where('departure', '>', $from);
+    }
+}

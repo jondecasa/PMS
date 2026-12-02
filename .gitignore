@@ -1,0 +1,4 @@
+# Configuración local de Claude Code y del sistema
+.claude/settings.local.json
+Thumbs.db
+.DS_Store

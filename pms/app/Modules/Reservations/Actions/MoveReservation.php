@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Modules\Reservations\Actions;
+
+use App\Modules\Properties\Models\Unit;
+use App\Modules\Reservations\Exceptions\UnitNotAvailable;
+use App\Modules\Reservations\Models\Reservation;
+use App\Modules\Reservations\Pricing;
+use Illuminate\Support\Facades\DB;
+
+/** Mover en el planning: cambiar fechas, noches o unidad. Recalcula el precio de las reservas directas. */
+class MoveReservation
+{
+    public function __construct(private CreateReservation $create, private Pricing $pricing) {}
+
+    public function handle(Reservation $reservation, string $unitId, string $arrival, string $departure): Reservation
+    {
+        if (! in_array($reservation->status, Reservation::BLOCKING, true)) {
+            throw new UnitNotAvailable('Solo se pueden mover reservas confirmadas o en casa.');
+        }
+        if ($reservation->status === Reservation::CHECKED_IN && $arrival !== $reservation->arrival->toDateString()) {
+            throw new UnitNotAvailable('La estancia ya empezó: solo se puede cambiar de unidad o la fecha de salida.');
+        }
+
+        return $this->create->guardOverlap(fn () => DB::transaction(function () use ($reservation, $unitId, $arrival, $departure) {
+            $unit = Unit::with('unitType')->lockForUpdate()->findOrFail($unitId);
+            $this->create->assertFree($unit, $arrival, $departure, $reservation->id);
+
+            $reservation->fill([
+                'unit_id' => $unit->id,
+                'property_id' => $unit->property_id,
+                'arrival' => $arrival,
+                'departure' => $departure,
+            ]);
+            if ($reservation->channel === 'direct') {
+                $reservation->total = $this->pricing->quote($unit->unitType, $arrival, $departure);
+            }
+            $reservation->save();
+
+            // Pendiente: avisar al channel manager si la reserva viene de una OTA.
+            return $reservation->refresh();
+        }));
+    }
+}

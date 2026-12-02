@@ -1,0 +1,16 @@
+<?php
+
+use App\Directory\Services\CellRouter;
+use Illuminate\Support\Facades\Route;
+
+/*
+| Directorio: a qué celda ir para un cliente. Lo usa el login central
+| (el usuario escribe su alojamiento y se le redirige a su celda).
+*/
+Route::get('resolve/{slug}', function (string $slug, CellRouter $router) {
+    $route = $router->resolve(strtolower($slug));
+
+    return $route && $route['status'] === 'active'
+        ? response()->json(['slug' => $route['slug'], 'cell_url' => $route['base_url']])
+        : response()->json(['message' => 'Cliente no encontrado.'], 404);
+})->middleware('throttle:30,1');

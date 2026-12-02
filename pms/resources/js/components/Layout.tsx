@@ -1,0 +1,111 @@
+import { Head, Link, router, usePage } from '@inertiajs/react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import type { Shared, Unit, UnitType } from '../lib'
+import ReservationDrawer from './ReservationDrawer'
+import NewReservation, { type Prefill } from './NewReservation'
+import CheckinWizard from './CheckinWizard'
+
+interface Ui {
+  openReservation: (id: string) => void
+  startCheckin: (id: string) => void
+  newReservation: (p: Prefill, units: Unit[], types: UnitType[]) => void
+}
+const UiCtx = createContext<Ui | null>(null)
+export const useUi = () => useContext(UiCtx)!
+
+const NAV = [
+  { href: '/hoy', label: 'Hoy', hint: 'Llegadas, salidas y limpieza', match: '/hoy' },
+  { href: '/planning', label: 'Planning', hint: 'Calendario de ocupación', match: '/planning' },
+]
+
+interface Toast { id: number; text: string; tone: 'ok' | 'error'; undo?: Shared['flash']['undo'] }
+
+export default function Layout({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+  const page = usePage<Shared>()
+  const { tenant, auth, flash } = page.props
+  const [drawer, setDrawer] = useState<string | null>(null)
+  const [checkin, setCheckin] = useState<string | null>(null)
+  const [creating, setCreating] = useState<{ prefill: Prefill; units: Unit[]; types: UnitType[] } | null>(null)
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const seq = useRef(0)
+
+  // Avisos del servidor (flash) -> toasts.
+  useEffect(() => {
+    const push = (t: Omit<Toast, 'id'>) => {
+      const id = ++seq.current
+      setToasts(ts => [...ts.slice(-2), { ...t, id }])
+      setTimeout(() => setToasts(ts => ts.filter(x => x.id !== id)), t.undo ? 7000 : 4000)
+    }
+    if (flash.success) push({ text: flash.success, tone: 'ok', undo: flash.undo })
+    if (flash.error) push({ text: flash.error, tone: 'error' })
+    if (flash.opened) { setCreating(null); setDrawer(flash.opened) }
+  }, [flash])
+
+  const ui: Ui = {
+    openReservation: id => setDrawer(id),
+    startCheckin: id => { setDrawer(null); setCheckin(id) },
+    newReservation: (prefill, units, types) => setCreating({ prefill, units, types }),
+  }
+
+  const undo = (t: Toast) => {
+    if (!t.undo) return
+    const { id, ...data } = t.undo
+    router.patch(`/reservas/${id}/mover`, { ...data, undo: true }, { preserveScroll: true, preserveState: true })
+    setToasts(ts => ts.filter(x => x.id !== t.id))
+  }
+
+  return (
+    <UiCtx.Provider value={ui}>
+      <Head title={title} />
+      <div className="shell">
+        <aside className="side">
+          <div className="brand">
+            <span className="logo" aria-hidden>
+              <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="currentColor" /><path d="M8 22V12l8-5 8 5v10h-5v-6h-6v6z" fill="#fff" /></svg>
+            </span>
+            <div>
+              <strong>Recepción</strong>
+              <small>{tenant?.name}</small>
+            </div>
+          </div>
+          <nav>
+            {NAV.map(n => {
+              const on = page.url.startsWith(n.match)
+              return (
+                <Link key={n.href} href={n.href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
+                  <span>{n.label}</span>
+                  <small>{n.hint}</small>
+                </Link>
+              )
+            })}
+          </nav>
+          <div className="side-foot">
+            <p>{auth.user?.name} · {auth.user?.email}</p>
+            <button className="btn sm ghost" onClick={() => router.post('/logout')}>Cerrar sesión</button>
+          </div>
+        </aside>
+
+        <main className="main">
+          <header className="top">
+            <h1>{title}</h1>
+            {actions}
+          </header>
+          {children}
+        </main>
+      </div>
+
+      {drawer && <ReservationDrawer id={drawer} onClose={() => setDrawer(null)} />}
+      {creating && <NewReservation {...creating} onClose={() => setCreating(null)} />}
+      {checkin && <CheckinWizard id={checkin} onClose={() => setCheckin(null)} />}
+
+      <div className="toasts" role="status" aria-live="polite">
+        {toasts.map(t => (
+          <div key={t.id} className={`toast ${t.tone}`}>
+            <span>{t.text}</span>
+            {t.undo && <button onClick={() => undo(t)}>Deshacer</button>}
+          </div>
+        ))}
+      </div>
+    </UiCtx.Provider>
+  )
+}

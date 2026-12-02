@@ -1,0 +1,108 @@
+// Tipos de datos que llegan del servidor y utilidades de fecha y formato.
+
+export type Channel = 'direct' | 'booking' | 'airbnb' | 'expedia'
+export type Status = 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'no_show'
+
+export interface Reservation {
+  id: string
+  unit_id: string
+  code: string
+  arrival: string
+  departure: string
+  status: Status
+  channel: Channel
+  holder_name: string
+  holder_email: string | null
+  holder_phone: string | null
+  adults: number
+  children: number
+  total: string
+  paid: string
+  notes: string | null
+  ses_status: 'pending' | 'queued' | 'sent' | 'failed'
+  ses_reference: string | null
+  unit?: { id: string; name: string }
+}
+
+export interface ReservationDetail extends Reservation {
+  nights: number
+  balance: string
+  unit: { id: string; name: string; unit_type: { name: string; capacity: number } }
+  guests: { id: string; first_name: string; last_name: string; document_type: string; nationality: string; is_holder: boolean }[]
+}
+
+export interface UnitType { id: string; name: string; capacity: number; base_rate: string }
+export interface Unit { id: string; name: string; unit_type_id: string; housekeeping_status: 'clean' | 'dirty' | 'inspect' }
+
+export interface Shared {
+  tenant: { name: string; slug: string } | null
+  auth: { user: { id: number; name: string; email: string; role: string } | null }
+  flash: {
+    success: string | null
+    error: string | null
+    undo: { id: string; unit_id: string; arrival: string; departure: string } | null
+    opened: string | null
+    checked_in: string | null
+  }
+  errors: Record<string, string>
+  [key: string]: unknown
+}
+
+export const CHANNELS: Record<Channel, { label: string; color: string }> = {
+  booking: { label: 'Booking.com', color: '#2459c7' },
+  airbnb: { label: 'Airbnb', color: '#d9365a' },
+  expedia: { label: 'Expedia', color: '#c78a05' },
+  direct: { label: 'Directa', color: '#0f7a62' },
+}
+
+export const STATUS_LABEL: Record<Status, string> = {
+  confirmed: 'Confirmada',
+  checked_in: 'En casa',
+  checked_out: 'Salida hecha',
+  cancelled: 'Cancelada',
+  no_show: 'No presentado',
+}
+
+export const HK_LABEL = { clean: 'Limpia', dirty: 'Por limpiar', inspect: 'Por revisar' } as const
+
+// ---------- fechas: número de día absoluto (UTC) <-> YYYY-MM-DD ----------
+const DAY = 86400000
+export const fromIso = (s: string) => Math.floor(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / DAY)
+export const toIso = (n: number) => new Date(n * DAY).toISOString().slice(0, 10)
+const d = (n: number) => new Date(n * DAY)
+const WD = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
+const MO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+export const weekday = (n: number) => WD[d(n).getUTCDay()]
+export const isWeekend = (n: number) => [0, 6].includes(d(n).getUTCDay())
+export const dayOfMonth = (n: number) => d(n).getUTCDate()
+export const monthShort = (n: number) => MO[d(n).getUTCMonth()]
+export const fmtDay = (n: number) => `${weekday(n)} ${dayOfMonth(n)} ${monthShort(n)}`
+export const fmtRange = (a: number, b: number) => `${dayOfMonth(a)} ${monthShort(a)} – ${dayOfMonth(b)} ${monthShort(b)}`
+export const nightsOf = (r: Pick<Reservation, 'arrival' | 'departure'>) => fromIso(r.departure) - fromIso(r.arrival)
+
+export const eur = (v: number | string) => {
+  const n = typeof v === 'string' ? parseFloat(v) : v
+  return n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 ? 2 : 0 })
+}
+
+/** Misma regla que el servidor (Pricing): +20 % las noches de viernes y sábado. Solo para mostrar el presupuesto. */
+export function quote(baseRate: string, arrival: number, departure: number) {
+  let total = 0
+  for (let n = arrival; n < departure; n++) {
+    const wd = d(n).getUTCDay()
+    total += wd === 5 || wd === 6 ? parseFloat(baseRate) * 1.2 : parseFloat(baseRate)
+  }
+  return Math.round(total * 100) / 100
+}
+
+export async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+  if (!res.ok) throw new Error(`Error ${res.status}`)
+  return res.json() as Promise<T>
+}
+
+/** Fecha local de hoy en YYYY-MM-DD (no toISOString, que usa UTC). */
+export function todayIso() {
+  const n = new Date()
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
+}

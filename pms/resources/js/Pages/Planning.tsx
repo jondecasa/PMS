@@ -1,0 +1,254 @@
+import { router } from '@inertiajs/react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import Layout, { useUi } from '../components/Layout'
+import {
+  CHANNELS, HK_LABEL, dayOfMonth, eur, fmtRange, fromIso, isWeekend, monthShort, nightsOf, toIso, weekday,
+  type Reservation, type Unit, type UnitType,
+} from '../lib'
+
+interface Props {
+  today: string
+  days: number
+  from: string
+  property: { id: string; name: string }
+  unit_types: UnitType[]
+  units: Unit[]
+  reservations: Reservation[]
+}
+
+export default function PlanningPage(props: Props) {
+  return (
+    <Layout title="Planning" actions={<NewButton {...props} />}>
+      <Planning {...props} />
+    </Layout>
+  )
+}
+
+function NewButton({ units, unit_types, today }: Props) {
+  const ui = useUi()
+  return <button className="btn primary" onClick={() => ui.newReservation({ arrival: today }, units, unit_types)}>Nueva reserva</button>
+}
+
+const LW = 176
+const RH = 46
+const TH = 30
+
+type Row =
+  | { kind: 'type'; id: string; label: string; y: number }
+  | { kind: 'unit'; id: string; label: string; sub: string; y: number; hk: Unit['housekeeping_status'] }
+
+interface Drag {
+  r: Reservation
+  mode: 'move' | 'resize'
+  x0: number
+  y0: number
+  start: number
+  nights: number
+  unitId: string
+  moved: boolean
+}
+
+function Planning({ today: todayIso, days: span, from: fromIsoStr, unit_types, units, reservations }: Props) {
+  const ui = useUi()
+  const today = fromIso(todayIso)
+  const from = fromIso(fromIsoStr)
+  const [cw, setCw] = useState(52)
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const [pending, setPending] = useState<Record<string, { start: number; nights: number; unitId: string }>>({})
+  const [query, setQuery] = useState('')
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  // Cuando llegan datos nuevos del servidor, se descartan los cambios optimistas.
+  useEffect(() => setPending({}), [reservations])
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setCw(Math.max(40, Math.floor((el.clientWidth - LW) / span))))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [span])
+
+  const go = (params: { from?: number; days?: number }) =>
+    router.get('/planning', { from: toIso(params.from ?? from), days: params.days ?? span }, { preserveState: true, preserveScroll: true, replace: true })
+
+  const dayList = useMemo(() => Array.from({ length: span }, (_, i) => from + i), [from, span])
+
+  const rows = useMemo(() => {
+    const out: Row[] = []
+    let y = 0
+    for (const t of unit_types) {
+      out.push({ kind: 'type', id: t.id, label: t.name, y })
+      y += TH
+      for (const u of units.filter(u => u.unit_type_id === t.id)) {
+        out.push({ kind: 'unit', id: u.id, label: u.name, sub: `${t.capacity} pax · ${eur(t.base_rate)}`, y, hk: u.housekeeping_status })
+        y += RH
+      }
+    }
+    return { list: out, height: y }
+  }, [unit_types, units])
+  const unitRows = rows.list.filter((r): r is Extract<Row, { kind: 'unit' }> => r.kind === 'unit')
+
+  const placed = (r: Reservation) => {
+    const live = drag?.r.id === r.id ? drag : pending[r.id]
+    return live ? { start: live.start, nights: live.nights, unitId: live.unitId } : { start: fromIso(r.arrival), nights: nightsOf(r), unitId: r.unit_id }
+  }
+  const clashWith = (id: string, unitId: string, start: number, nights: number) =>
+    reservations.find(o => o.id !== id && ['confirmed', 'checked_in'].includes(o.status) && o.unit_id === unitId
+      && fromIso(o.arrival) < start + nights && start < fromIso(o.departure))
+
+  const occupancy = dayList.map(d => {
+    const n = reservations.filter(r => r.status !== 'checked_out' && fromIso(r.arrival) <= d && d < fromIso(r.departure)).length
+    return units.length ? Math.round((n / units.length) * 100) : 0
+  })
+
+  useEffect(() => {
+    if (!drag) return
+    const move = (e: PointerEvent) => {
+      const dx = e.clientX - drag.x0
+      const moved = drag.moved || Math.abs(dx) > 4 || Math.abs(e.clientY - drag.y0) > 4
+      const dd = Math.round(dx / cw)
+      if (drag.mode === 'resize') return setDrag({ ...drag, moved, nights: Math.max(1, nightsOf(drag.r) + dd) })
+      const body = bodyRef.current!.getBoundingClientRect()
+      const y = e.clientY - body.top
+      const hit = unitRows.find(r => y >= r.y && y < r.y + RH)
+      const inHouse = drag.r.status === 'checked_in'
+      setDrag({ ...drag, moved, unitId: hit ? hit.id : drag.unitId, start: inHouse ? fromIso(drag.r.arrival) : fromIso(drag.r.arrival) + dd })
+    }
+    const up = () => {
+      const d = drag
+      setDrag(null)
+      if (!d.moved) return ui.openReservation(d.r.id)
+      const same = d.start === fromIso(d.r.arrival) && d.nights === nightsOf(d.r) && d.unitId === d.r.unit_id
+      if (same) return
+      // Se ve al instante; el servidor confirma o rechaza (y entonces vuelve a su sitio).
+      setPending(p => ({ ...p, [d.r.id]: { start: d.start, nights: d.nights, unitId: d.unitId } }))
+      router.patch(`/reservas/${d.r.id}/mover`, { unit_id: d.unitId, arrival: toIso(d.start), departure: toIso(d.start + d.nights) }, {
+        preserveScroll: true,
+        preserveState: true,
+        onFinish: () => setPending(p => { const { [d.r.id]: _, ...rest } = p; return rest }),
+      })
+    }
+    addEventListener('pointermove', move)
+    addEventListener('pointerup', up, { once: true })
+    return () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
+  }, [drag, cw, unitRows, ui])
+
+  const startDrag = (e: React.PointerEvent, r: Reservation, mode: Drag['mode']) => {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    e.preventDefault()
+    if (r.status === 'checked_out') return ui.openReservation(r.id)
+    setDrag({ r, mode, x0: e.clientX, y0: e.clientY, start: fromIso(r.arrival), nights: nightsOf(r), unitId: r.unit_id, moved: false })
+  }
+
+  const clickTrack = (e: React.MouseEvent<HTMLDivElement>, unitId: string) => {
+    const start = from + Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / cw)
+    if (start < today) return
+    ui.newReservation({ unit_id: unitId, arrival: toIso(start) }, units, unit_types)
+  }
+
+  const q = query.trim().toLowerCase()
+  const match = (r: Reservation) => !q || r.holder_name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q)
+  const todayX = (today - from) * cw
+
+  return (
+    <section className="planning">
+      <div className="toolbar">
+        <div className="row gap">
+          <button className="btn ghost" onClick={() => go({ from: today - 2 })}>Hoy</button>
+          <div className="seg" role="group" aria-label="Mover rango">
+            <button className="btn ghost icon" aria-label="Semana anterior" onClick={() => go({ from: from - 7 })}>‹</button>
+            <button className="btn ghost icon" aria-label="Semana siguiente" onClick={() => go({ from: from + 7 })}>›</button>
+          </div>
+          <strong className="range">{fmtRange(from, from + span - 1)}</strong>
+        </div>
+        <div className="row gap wrap">
+          <input className="search" placeholder="Buscar huésped o localizador" value={query} onChange={e => setQuery(e.target.value)} aria-label="Buscar reserva" />
+          <div className="seg" role="group" aria-label="Días visibles">
+            {[14, 21, 30].map(n => (
+              <button key={n} className={`btn ghost ${span === n ? 'on' : ''}`} onClick={() => go({ days: n })}>{n} días</button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="legend">
+        {Object.entries(CHANNELS).map(([k, c]) => <span key={k}><i style={{ background: c.color }} />{c.label}</span>)}
+        <span className="muted">Arrastra para mover · tira del borde derecho para cambiar noches · clic en un hueco para reservar</span>
+      </div>
+
+      <div className="plan-scroll" ref={scrollRef}>
+        <div className="plan" style={{ width: LW + span * cw }}>
+          <div className="plan-head" style={{ gridTemplateColumns: `${LW}px repeat(${span}, ${cw}px)` }}>
+            <div className="corner">Unidad</div>
+            {dayList.map(d => (
+              <div key={d} className={`dh ${isWeekend(d) ? 'we' : ''} ${d === today ? 'today' : ''}`}>
+                <small>{weekday(d)}</small>
+                <b>{dayOfMonth(d)}</b>
+                <small className="mo">{dayOfMonth(d) === 1 || d === from ? monthShort(d) : ' '}</small>
+              </div>
+            ))}
+            <div className="corner occ-l">Ocupación</div>
+            {occupancy.map((o, i) => (
+              <div key={i} className="occ" title={`${o} % ocupado`}>
+                <span style={{ height: `${o}%`, background: o >= 90 ? 'var(--hot)' : 'var(--brand-soft)' }} />
+                <em>{o}</em>
+              </div>
+            ))}
+          </div>
+
+          <div className="plan-body" ref={bodyRef} style={{ height: rows.height }}>
+            {rows.list.map(r =>
+              r.kind === 'type' ? (
+                <div key={r.id} className="trow" style={{ top: r.y, height: TH }}><span className="lab">{r.label}</span></div>
+              ) : (
+                <div key={r.id} className="urow" style={{ top: r.y, height: RH }}>
+                  <div className="lab">
+                    <span className={`dot ${r.hk}`} title={HK_LABEL[r.hk]} />
+                    <span><b>{r.label}</b><small>{r.sub}</small></span>
+                  </div>
+                  <div className="track" style={{ left: LW, width: span * cw, backgroundSize: `${cw}px 100%` }} onClick={e => clickTrack(e, r.id)}>
+                    {dayList.map((d, i) => (isWeekend(d) ? <span key={d} className="we-col" style={{ left: i * cw, width: cw }} /> : null))}
+                  </div>
+                </div>
+              ),
+            )}
+
+            {todayX >= 0 && todayX <= span * cw && <div className="today-line" style={{ left: LW + todayX + cw / 2 }} />}
+
+            {reservations.map(r => {
+              const p = placed(r)
+              const row = unitRows.find(u => u.id === p.unitId)
+              if (!row) return null
+              const left = LW + (p.start - from) * cw + cw / 2 + 2
+              const w = p.nights * cw - 4
+              const isDragging = drag?.r.id === r.id && drag.moved
+              const clash = isDragging ? clashWith(r.id, p.unitId, p.start, p.nights) : undefined
+              const ch = CHANNELS[r.channel]
+              const status = r.status === 'checked_in' ? 'en-casa' : r.status === 'checked_out' ? 'salida' : 'confirmada'
+              return (
+                <div
+                  key={r.id}
+                  className={`bar s-${status} ${isDragging ? 'dragging' : ''} ${clash ? 'clash' : ''} ${pending[r.id] ? 'saving' : ''} ${match(r) ? '' : 'dim'}`}
+                  style={{ left, width: w, top: row.y + 6, height: RH - 12, ['--ch' as string]: ch.color }}
+                  onPointerDown={e => startDrag(e, r, 'move')}
+                  onKeyDown={e => { if (e.key === 'Enter') ui.openReservation(r.id) }}
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${r.holder_name}, ${fmtRange(fromIso(r.arrival), fromIso(r.departure))}, ${ch.label}`}
+                  title={`${r.holder_name} · ${p.nights} noches · ${ch.label}`}
+                >
+                  <span className="bar-name">{r.holder_name}</span>
+                  {w > 120 && <span className="bar-meta">{r.adults + r.children} pax · {r.code}</span>}
+                  {r.status !== 'checked_out' && <span className="grip" onPointerDown={e => startDrag(e, r, 'resize')} aria-hidden />}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}

@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Http\Controllers\Web;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Properties\Models\Property;
+use App\Modules\Properties\Models\Unit;
+use App\Modules\Reservations\Actions\CreateReservation;
+use App\Modules\Reservations\Actions\FrontDesk;
+use App\Modules\Reservations\Actions\MoveReservation;
+use App\Modules\Reservations\Models\Reservation;
+use App\Modules\Reservations\PlanningQuery;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** Pantallas de recepción. Todo va filtrado por el cliente activo. */
+class FrontDeskController extends Controller
+{
+    public function __construct(private FrontDesk $desk) {}
+
+    public function today(): Response
+    {
+        $today = now()->toDateString();
+        $property = Property::orderBy('name')->firstOrFail();
+        $units = Unit::with('unitType:id,name')->where('property_id', $property->id)->orderBy('sort')->get();
+
+        $base = Reservation::with('unit:id,name')->where('property_id', $property->id)
+            ->select(PlanningQuery::RESERVATION_FIELDS);
+
+        $arrivals = (clone $base)->where('arrival', $today)->where('status', Reservation::CONFIRMED)->orderBy('holder_name')->get();
+        $departures = (clone $base)->where('departure', $today)->where('status', Reservation::CHECKED_IN)->orderBy('holder_name')->get();
+        $inHouse = (clone $base)->where('status', Reservation::CHECKED_IN)->where('departure', '>', $today)->orderBy('departure')->get();
+
+        $occupied = Reservation::where('property_id', $property->id)->whereIn('status', Reservation::BLOCKING)
+            ->where('arrival', '<=', $today)->where('departure', '>', $today)->count();
+
+        return Inertia::render('Today', [
+            'today' => $today,
+            'property' => $property->only('id', 'name', 'city', 'province'),
+            'stats' => [
+                'units' => $units->count(),
+                'occupied' => $occupied,
+                'arrivals_done' => Reservation::where('property_id', $property->id)->where('arrival', $today)->where('status', Reservation::CHECKED_IN)->count(),
+                'departures_done' => Reservation::where('property_id', $property->id)->where('departure', $today)->where('status', Reservation::CHECKED_OUT)->count(),
+                'ses_pending' => Reservation::where('property_id', $property->id)->where('status', Reservation::CHECKED_IN)->where('ses_status', '!=', 'sent')->count(),
+                'balance_in_house' => number_format(
+                    Reservation::where('property_id', $property->id)->where('status', Reservation::CHECKED_IN)->get(['total', 'paid'])
+                        ->sum(fn ($r) => max(0, (float) $r->total - (float) $r->paid)),
+                    2, '.', ''),
+            ],
+            'arrivals' => $arrivals,
+            'departures' => $departures,
+            'in_house' => $inHouse,
+            'units' => $units->map(fn ($u) => [
+                'id' => $u->id, 'name' => $u->name, 'type' => $u->unitType->name, 'housekeeping_status' => $u->housekeeping_status,
+            ]),
+        ]);
+    }
+
+    public function planning(Request $request, PlanningQuery $planning): Response
+    {
+        $data = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'days' => ['nullable', 'integer', 'in:14,21,30'],
+        ]);
+        $days = (int) ($data['days'] ?? 21);
+
+        return Inertia::render('Planning', [
+            'today' => now()->toDateString(),
+            'days' => $days,
+            ...$planning->get(null, $data['from'] ?? now()->subDays(2)->toDateString(), $days),
+        ]);
+    }
+
+    /** Detalle para el panel lateral (JSON). Sin datos de documentos: esos solo en el check-in. */
+    public function show(Reservation $reservation): JsonResponse
+    {
+        $reservation->load(['unit:id,name,unit_type_id', 'unit.unitType:id,name,capacity', 'guests:id,reservation_id,first_name,last_name,document_type,nationality,is_holder']);
+
+        return response()->json([
+            ...$reservation->toArray(),
+            'nights' => $reservation->nights(),
+            'balance' => $this->desk->balance($reservation),
+        ]);
+    }
+
+    public function store(Request $request, CreateReservation $action): RedirectResponse
+    {
+        $data = $request->validate([
+            'unit_id' => ['required', 'uuid'],
+            'arrival' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'departure' => ['required', 'date_format:Y-m-d', 'after:arrival'],
+            'holder_name' => ['required', 'string', 'max:120'],
+            'holder_email' => ['nullable', 'email'],
+            'holder_phone' => ['nullable', 'string', 'max:32'],
+            'adults' => ['required', 'integer', 'min:1', 'max:20'],
+            'children' => ['nullable', 'integer', 'min:0', 'max:20'],
+            'channel' => ['required', 'in:direct,booking,airbnb,expedia'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $r = $action->handle($data);
+
+        return back()->with('success', "Reserva {$r->code} creada para {$r->holder_name}.")->with('opened', $r->id);
+    }
+
+    public function move(Request $request, Reservation $reservation, MoveReservation $action): RedirectResponse
+    {
+        $data = $request->validate([
+            'unit_id' => ['required', 'uuid'],
+            'arrival' => ['required', 'date_format:Y-m-d'],
+            'departure' => ['required', 'date_format:Y-m-d', 'after:arrival'],
+            'undo' => ['nullable', 'boolean'],
+        ]);
+        $before = $reservation->only('unit_id', 'arrival', 'departure');
+        $r = $action->handle($reservation, $data['unit_id'], $data['arrival'], $data['departure']);
+
+        if ($request->boolean('undo')) {
+            return back()->with('success', 'Cambio deshecho.');
+        }
+
+        return back()->with('success', sprintf('%s: %s – %s en %s · %s €', $r->holder_name, $r->arrival->format('d/m'), $r->departure->format('d/m'), $r->unit->name, number_format((float) $r->total, 2, ',', '.')))
+            ->with('undo', [
+                'id' => $r->id,
+                'unit_id' => $before['unit_id'],
+                'arrival' => $before['arrival']->toDateString(),
+                'departure' => $before['departure']->toDateString(),
+            ]);
+    }
+
+    public function checkIn(Request $request, Reservation $reservation): RedirectResponse
+    {
+        $data = $request->validate([
+            'guests' => ['required', 'array', 'min:1', 'max:20'],
+            'guests.*.first_name' => ['required', 'string', 'max:80'],
+            'guests.*.last_name' => ['required', 'string', 'max:120'],
+            'guests.*.document_type' => ['required', 'in:DNI,NIE,PASAPORTE'],
+            'guests.*.document_number' => ['required', 'string', 'max:20'],
+            'guests.*.nationality' => ['required', 'string', 'size:2'],
+            'guests.*.birth_date' => ['required', 'date_format:Y-m-d', 'before:today'],
+            'guests.*.document_issued_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'guests.*.sex' => ['nullable', 'in:M,F,X'],
+            'signed' => ['accepted'],
+            'payment' => ['required', 'in:card,cash,later'],
+        ], [
+            'signed.accepted' => 'Falta la firma del titular.',
+        ]);
+
+        $balance = $this->desk->balance($reservation);
+        $amount = $data['payment'] === 'later' || bccomp($balance, '0', 2) <= 0 ? null : $balance;
+        $r = $this->desk->checkIn($reservation, $data['guests'], $amount);
+
+        return back()->with('success', "{$r->holder_name} está en casa.")->with('checked_in', $r->id);
+    }
+
+    public function checkOut(Reservation $reservation): RedirectResponse
+    {
+        $r = $this->desk->checkOut($reservation);
+
+        return back()->with('success', "Salida de {$r->holder_name}. {$r->unit->name} pasa a limpieza.");
+    }
+
+    public function pay(Request $request, Reservation $reservation): RedirectResponse
+    {
+        $data = $request->validate(['amount' => ['required', 'numeric', 'min:0.01', 'max:100000']]);
+        $this->desk->pay($reservation, number_format((float) $data['amount'], 2, '.', ''));
+
+        return back()->with('success', 'Cobro registrado.');
+    }
+
+    public function cancel(Reservation $reservation): RedirectResponse
+    {
+        $r = $this->desk->cancel($reservation);
+
+        return back()->with('success', "Reserva {$r->code} cancelada.");
+    }
+
+    public function housekeeping(Request $request, Unit $unit): RedirectResponse
+    {
+        $data = $request->validate(['status' => ['required', 'in:clean,dirty,inspect']]);
+        $unit->update(['housekeeping_status' => $data['status']]);
+
+        return back();
+    }
+}

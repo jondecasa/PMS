@@ -1,0 +1,146 @@
+# PMS: backend por celdas
+
+Laravel 12. Cada **celda** es una instalación completa del PMS (app, colas, Redis y PostgreSQL) que aloja a un grupo de clientes. Todas las celdas ejecutan este mismo código y solo cambia su configuración. El **directorio** es el plano de control global: sabe en qué celda vive cada cliente y decide dónde se crea uno nuevo.
+
+```
+                    ┌──────────────────────────┐
+  login central ──► │ Directorio (control)     │  cells, tenants → celda
+  webhooks OTA  ──► │ /directory/resolve/{slug}│
+                    └────────────┬─────────────┘
+                 alta de cliente │ POST /internal/tenants (token)
+          ┌──────────────────────┼──────────────────────┐
+  ┌───────▼────────┐    ┌────────▼───────┐    ┌─────────▼──────┐
+  │ cell-eu-1      │    │ cell-eu-2      │    │ cell-cadena-x  │
+  │ 200 clientes   │    │ 200 clientes   │    │ 1 cliente      │
+  │ app+colas+PG   │    │ app+colas+PG   │    │ (dedicada)     │
+  └────────────────┘    └────────────────┘    └────────────────┘
+```
+
+## Aislamiento entre clientes dentro de una celda
+
+Hay cinco barreras independientes, de modo que un solo error no basta para cruzar datos:
+
+| # | Barrera | Dónde |
+|---|---|---|
+| 1 | Toda consulta Eloquent se filtra por el cliente activo, y sin cliente activo lanza una excepción. Crear, modificar o borrar filas de otro cliente también lanza una excepción. | `app/Tenancy/Concerns/BelongsToTenant.php` |
+| 2 | Claves foráneas compuestas `(tenant_id, id)`: la base de datos rechaza que una reserva apunte a una unidad de otro cliente, aunque sea con SQL directo. | migración `create_pms_core_tables` |
+| 3 | RLS de PostgreSQL con `FORCE`: sin la variable `app.tenant_id` no se ve ni se escribe ninguna fila. | `app/Tenancy/Database/Rls.php` |
+| 4 | Cifrado por cliente: los documentos de identidad se cifran con una clave propia de cada cliente, envuelta por una clave maestra (KMS en producción). Destruir la clave equivale a un borrado criptográfico. | `app/Tenancy/Encryption/` |
+| 5 | Caché, ficheros, colas y logs llevan siempre el cliente. | `TenantCache`, `TenantStorage`, `TenancyServiceProvider` |
+
+Las pruebas de `tests/Feature/Tenancy/` comprueban cada barrera con dos clientes reales.
+
+### Reglas para escribir código
+
+- Todo modelo con datos de cliente usa `BelongsToTenant` y su tabla lleva `Rls::column($table)` y `Rls::enable('tabla')`.
+- En comandos y procesos sin petición HTTP, ejecuta el código como un cliente concreto con `app(TenantContext::class)->run($tenant, function () { ... })`.
+- Dentro de `run()`, llama a `Job::dispatch()` en un bloque `{ }`. No lo devuelvas con `fn () =>`: el trabajo se encolaría ya fuera del cliente. `run()` lo bloquea con una excepción.
+- Para caché de datos de cliente, usa `TenantCache`. Para ficheros, `TenantStorage`. Nunca `Cache::` ni `Storage::` directamente.
+- `Model::withoutTenancy()` solo para procesos de plataforma auditados.
+- Los datos sensibles van con el cast `TenantEncrypted` y en `$hidden`.
+
+## Puesta en marcha (local)
+
+Necesitas PHP 8.2+ con `pdo_pgsql` (en XAMPP, quitar `;` a `extension=pdo_pgsql` en `php.ini`) y PostgreSQL 15+. En este equipo hay PostgreSQL 18 como servicio `postgresql-x64-18`, en el **puerto 5433**. El PostgreSQL 12 antiguo sigue en el 5432 y no se usa.
+
+```powershell
+cd C:\Codex\PMS\pms
+composer install
+copy .env.example .env
+php artisan key:generate
+# Añade PG_SUPERUSER_PASSWORD=... al .env (contraseña del usuario postgres) y después:
+powershell -ExecutionPolicy Bypass -File scripts\pg-setup.ps1
+php artisan directory:migrate
+php artisan migrate --seed
+php artisan serve
+```
+
+`scripts/pg-setup.ps1` crea el rol `pms` sin superusuario ni `BYPASSRLS`, para que RLS se aplique de verdad. También crea las bases `pms` (celda), `pms_directory` (directorio) y `pms_test` (pruebas), y escribe la conexión en `.env`.
+
+Sin PostgreSQL también funciona con SQLite (`DB_CONNECTION=sqlite`, `DIRECTORY_DB_DRIVER=sqlite`), pero sin RLS ni la restricción de solapes de la base de datos.
+
+### Interfaz de recepción
+
+Es Inertia + React + TypeScript, en `resources/js`. Las pantallas parten del prototipo de `../prototipo`.
+
+```powershell
+npm install
+npm run build          # o "npm run dev" mientras se desarrolla
+php artisan serve --port=8000
+```
+
+1. Abre `http://localhost:8000`: es el dominio central. Escribe `olivar` o `hostal-mar`.
+2. Te lleva a `http://olivar.localhost:8000/login`. Cada cliente tiene su subdominio, y las cookies de sesión no se comparten entre subdominios.
+3. Pantallas:
+   - **Hoy**: llegadas, salidas, huéspedes en casa y limpieza.
+   - **Planning**: arrastrar para mover reservas, con validación en el servidor y opción de deshacer.
+   - **Ficha de reserva**: folio, cobro, check-out y cancelación.
+   - **Check-in**: OCR simulado, firma y pago. Guarda los documentos cifrados y envía el parte a SES.
+
+En local, `CENTRAL_DOMAIN=localhost`: los navegadores resuelven `*.localhost` sin tocar el fichero hosts. Además, `QUEUE_CONNECTION=sync` hace que el parte a SES se envíe al momento. En producción se usa `database` o `redis` con un worker (`php artisan queue:work`).
+
+El seeder crea la celda `cell-local-1` y dos clientes:
+
+| Cliente | Cabecera | Usuario |
+|---|---|---|
+| Casa Rural El Olivar | `X-Tenant: olivar` | recepcion@olivar.test / password |
+| Hostal Brisa del Mar | `X-Tenant: hostal-mar` | recepcion@hostal-mar.test / password |
+
+Ejemplo de uso de la API:
+
+```powershell
+$t = (Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/auth/token -Headers @{ 'X-Tenant'='olivar' } -Body @{ email='recepcion@olivar.test'; password='password' }).token
+Invoke-RestMethod http://127.0.0.1:8000/api/planning -Headers @{ 'X-Tenant'='olivar'; Authorization="Bearer $t" }
+```
+
+En producción el cliente se identifica por subdominio: `olivar.{CENTRAL_DOMAIN}`.
+
+## API
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/api/auth/token` | Token de acceso (Sanctum) |
+| GET | `/api/me` | Usuario actual |
+| GET | `/api/planning?from=YYYY-MM-DD&days=21` | Unidades y reservas del rango |
+| POST | `/api/reservations` | Alta, con comprobación de solapes y capacidad |
+| GET | `/api/reservations/{id}` | Detalle |
+| PATCH | `/api/reservations/{id}/move` | Mover fechas o unidad (planning) |
+| GET | `/directory/resolve/{slug}` | En qué celda vive un cliente |
+| POST | `/internal/tenants` | Alta de cliente en la celda (solo directorio) |
+
+## Comandos
+
+```powershell
+php artisan cell:register cell-eu-2 https://cell-eu-2.pms.example --region=eu-west --capacity=200
+php artisan cell:register cell-cadena-x https://cadena-x.pms.example --dedicated
+php artisan tenant:create "Hotel Ejemplo" --slug=hotel-ejemplo
+php artisan tenant:create "Cadena X" --cell=cell-cadena-x
+```
+
+## Pruebas
+
+```powershell
+php artisan test                                       # SQLite en memoria, rápido
+php artisan test --configuration=phpunit.pgsql.xml     # PostgreSQL (base pms_test), incluye RLS
+```
+
+Las pruebas de RLS (`PostgresRlsTest`) solo corren contra PostgreSQL y con un rol que no sea superusuario. Con SQLite se marcan como omitidas. La suite completa debe pasar en los dos motores.
+
+Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la transacción de la prueba. Envuelve la operación en `DB::transaction(...)` (punto de guardado). Y como RLS filtra también el SQL directo, las consultas con `DB::table()` van dentro de `TenantContext::run()`.
+
+## Requisitos de producción
+
+- PostgreSQL 15+ con la extensión `btree_gist`, que impide reservas solapadas en la propia base de datos.
+- La app conecta con un rol sin `SUPERUSER` ni `BYPASSRLS`. Las migraciones usan otro rol.
+- PgBouncer en modo `session`. En modo `transaction` la variable `app.tenant_id` se mezclaría entre peticiones.
+- `TENANT_MASTER_KEY` propia, o un KMS (pendiente: driver `kms`).
+- Cada celda tiene su propio Redis, su cola y su almacenamiento de ficheros.
+
+## Pendiente
+
+- Interfaz: check-in online del huésped, cargos extra en el folio, varias propiedades por cliente, gestión de usuarios.
+- OCR real de documentos y envío real a SES.Hospedajes (ahora simulado).
+- Driver KMS para las claves de cliente.
+- Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
+- Enrutador de webhooks de Channex y Stripe hacia la celda del cliente.
+- Facturación Verifactu y pagos reales (Stripe, Redsys).

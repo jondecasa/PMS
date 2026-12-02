@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "prototipo", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "prototipo", "run", "dev"], "port": 5173 },
+    { "name": "pms", "runtimeExecutable": "php", "runtimeArgs": ["pms/artisan", "serve", "--host=127.0.0.1", "--port=8000"], "port": 8000, "url": "http://localhost:8000" }
+  ]
+}
