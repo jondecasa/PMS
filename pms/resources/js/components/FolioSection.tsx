@@ -1,0 +1,118 @@
+import { useState } from 'react'
+import { CHARGE_CATEGORIES, eur, type ChargeCategory, type ReservationDetail } from '../lib'
+
+// Atajos frecuentes; el catálogo de productos por alojamiento llegará más adelante.
+const PRESETS: { concept: string; category: ChargeCategory; price: number }[] = [
+  { concept: 'Desayuno', category: 'restauracion', price: 9 },
+  { concept: 'Cena', category: 'restauracion', price: 22 },
+  { concept: 'Minibar', category: 'minibar', price: 4.5 },
+  { concept: 'Parking', category: 'parking', price: 12 },
+  { concept: 'Lavandería', category: 'lavanderia', price: 8 },
+]
+
+type Act = (url: string, data?: Record<string, string>, close?: boolean, onDone?: () => void) => void
+
+/** Folio de la reserva: alojamiento, cargos extra (anulables con motivo), pagos y saldo. */
+export default function FolioSection({ r, busy, act, errors }: { r: ReservationDetail; busy: boolean; act: Act; errors: Record<string, string> }) {
+  const [adding, setAdding] = useState(false)
+  const [concept, setConcept] = useState('')
+  const [category, setCategory] = useState<ChargeCategory>('restauracion')
+  const [quantity, setQuantity] = useState('1')
+  const [price, setPrice] = useState('')
+  const [voiding, setVoiding] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
+
+  const balance = parseFloat(r.balance)
+  const lineTotal = (parseFloat(quantity.replace(',', '.')) || 0) * (parseFloat(price.replace(',', '.')) || 0)
+
+  const preset = (p: (typeof PRESETS)[number]) => {
+    setConcept(p.concept); setCategory(p.category); setPrice(String(p.price)); setQuantity('1'); setAdding(true)
+  }
+  const reset = () => { setConcept(''); setPrice(''); setQuantity('1'); setAdding(false) }
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    act(`/reservas/${r.id}/cargos`, {
+      category, concept, quantity: quantity.replace(',', '.'), unit_price: price.replace(',', '.'),
+    }, false, reset)
+  }
+
+  return (
+    <section className="folio-box">
+      <h3>Folio</h3>
+      <table className="folio">
+        <tbody>
+          <tr><td>Alojamiento · {r.nights} {r.nights === 1 ? 'noche' : 'noches'}</td><td className="num">{eur(r.total)}</td></tr>
+          {r.charges.map(c => (
+            <tr key={c.id} className={c.voided_at ? 'voided' : ''}>
+              <td>
+                <span className="line">{c.concept}{parseFloat(c.quantity) !== 1 ? ` × ${parseFloat(c.quantity).toLocaleString('es-ES')}` : ''}</span>
+                <small className="muted">
+                  {CHARGE_CATEGORIES[c.category].label} · IVA {parseFloat(c.vat_rate)} %{c.author ? ` · ${c.author}` : ''}
+                  {c.voided_at ? ` · anulado por ${c.voided_by ?? '—'}: ${c.void_reason}` : ''}
+                </small>
+                {voiding === c.id && (
+                  <span className="void-row">
+                    <input autoFocus placeholder="Motivo de la anulación" value={reason} onChange={e => setReason(e.target.value)} aria-label="Motivo" />
+                    <button className="btn sm danger" disabled={busy || reason.trim().length < 3}
+                      onClick={() => act(`/cargos/${c.id}/anular`, { reason }, false, () => { setVoiding(null); setReason('') })}>Anular</button>
+                    <button className="btn sm ghost" onClick={() => setVoiding(null)}>No</button>
+                  </span>
+                )}
+              </td>
+              <td className="num">
+                {eur(c.amount)}
+                {r.folio_open && !c.voided_at && voiding !== c.id && (
+                  <button className="link-btn" onClick={() => { setVoiding(c.id); setReason('') }} aria-label={`Anular ${c.concept}`}>anular</button>
+                )}
+              </td>
+            </tr>
+          ))}
+          <tr className="sub"><td>Pagado</td><td className="num">−{eur(r.paid)}</td></tr>
+          <tr className="tot"><td>Pendiente</td><td className="num">{eur(Math.max(0, balance))}</td></tr>
+        </tbody>
+      </table>
+      {errors.reason && <p className="err">{errors.reason}</p>}
+
+      {r.folio_open && (
+        <>
+          <div className="presets" role="group" aria-label="Cargos frecuentes">
+            {PRESETS.map(p => (
+              <button key={p.concept} type="button" className="btn sm ghost" onClick={() => preset(p)}>{p.concept} · {eur(p.price)}</button>
+            ))}
+            {!adding && <button type="button" className="btn sm ghost" onClick={() => setAdding(true)}>Otro cargo…</button>}
+          </div>
+
+          {adding && (
+            <form className="charge-form" onSubmit={submit}>
+              <label className="span2">Concepto
+                <input value={concept} onChange={e => setConcept(e.target.value)} placeholder="p. ej. Cena para dos" autoFocus />
+                {errors.concept && <span className="err">{errors.concept}</span>}
+              </label>
+              <label>Categoría
+                <select value={category} onChange={e => setCategory(e.target.value as ChargeCategory)}>
+                  {Object.entries(CHARGE_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v.label} (IVA {v.vat} %)</option>)}
+                </select>
+              </label>
+              <label>Cantidad
+                <input inputMode="decimal" value={quantity} onChange={e => setQuantity(e.target.value)} />
+                {errors.quantity && <span className="err">{errors.quantity}</span>}
+              </label>
+              <label>Precio unidad (IVA incl.)
+                <input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} placeholder="0,00" />
+                {errors.unit_price && <span className="err">{errors.unit_price}</span>}
+              </label>
+              <div className="charge-total">
+                <span>Total línea</span><b>{eur(Math.round(lineTotal * 100) / 100)}</b>
+              </div>
+              <div className="row gap span2">
+                <button className="btn primary" disabled={busy || !concept.trim() || lineTotal <= 0}>Añadir al folio</button>
+                <button type="button" className="btn ghost" onClick={reset}>Cancelar</button>
+              </div>
+            </form>
+          )}
+        </>
+      )}
+    </section>
+  )
+}

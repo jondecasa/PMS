@@ -41,6 +41,8 @@ Route::middleware('tenant')->group(function () {
         Route::post('reservas/{reservation}/checkout', [FrontDeskController::class, 'checkOut'])->name('reservations.checkout');
         Route::post('reservas/{reservation}/cobro', [FrontDeskController::class, 'pay'])->name('reservations.pay');
         Route::post('reservas/{reservation}/cancelar', [FrontDeskController::class, 'cancel'])->name('reservations.cancel');
+        Route::post('reservas/{reservation}/cargos', [FrontDeskController::class, 'addCharge'])->name('reservations.charges.store');
+        Route::post('cargos/{charge}/anular', [FrontDeskController::class, 'voidCharge'])->name('charges.void');
         Route::get('reservas/{reservation}/huespedes', [FrontDeskController::class, 'guests'])->name('reservations.guests');
         Route::post('reservas/{reservation}/enlace-checkin', [FrontDeskController::class, 'checkinLink'])->name('reservations.checkin-link');
 

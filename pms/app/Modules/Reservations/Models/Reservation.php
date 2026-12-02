@@ -41,6 +41,7 @@ class Reservation extends Model
         'children' => 'integer',
         'total' => 'decimal:2',
         'paid' => 'decimal:2',
+        'extras' => 'decimal:2',
         'checked_in_at' => 'datetime',
         'checked_out_at' => 'datetime',
         'signed_at' => 'datetime',
@@ -60,6 +61,11 @@ class Reservation extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    public function charges(): HasMany
+    {
+        return $this->hasMany(Charge::class)->orderBy('service_date')->orderBy('created_at');
     }
 
     public function guests(): HasMany

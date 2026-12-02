@@ -74,7 +74,7 @@ php artisan serve --port=8000
 3. Pantallas:
    - **Hoy**: llegadas, salidas, huéspedes en casa y limpieza.
    - **Planning**: arrastrar para mover reservas, con validación en el servidor y opción de deshacer.
-   - **Ficha de reserva**: folio, cobro, check-out y cancelación.
+   - **Ficha de reserva**: folio con cargos extra (atajos frecuentes, IVA por categoría y anulación con motivo y autor, nunca borrado), cobro, check-out (exige saldo cero, extras incluidos) y cancelación.
    - **Check-in**: OCR simulado, firma y pago. Guarda los documentos cifrados y envía el parte a SES.
    - **Check-in online del huésped**: desde la ficha de una reserva confirmada se envía por email (o se copia) un enlace `/checkin/{token}` en el subdominio del alojamiento. El huésped registra documentos, firma y hora de llegada desde el móvil, y recepción recibe los datos ya cargados en el check-in.
 
@@ -146,7 +146,7 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 
 ## Pendiente
 
-- Interfaz: cargos extra en el folio, varias propiedades por cliente, gestión de usuarios.
+- Interfaz: catálogo de productos por alojamiento, varias propiedades por cliente, gestión de usuarios.
 - OCR real de documentos y envío real a SES.Hospedajes (ahora simulado).
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).

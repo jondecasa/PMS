@@ -118,8 +118,9 @@ class FrontDesk
         return $r;
     }
 
+    /** Pendiente de cobro: alojamiento + extras no anulados − pagado. */
     public function balance(Reservation $r): string
     {
-        return bcsub((string) $r->total, (string) $r->paid, 2);
+        return bcsub(bcadd((string) $r->total, (string) ($r->extras ?? '0'), 2), (string) $r->paid, 2);
     }
 }

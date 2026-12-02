@@ -17,6 +17,7 @@ export interface Reservation {
   adults: number
   children: number
   total: string
+  extras: string
   paid: string
   notes: string | null
   ses_status: 'pending' | 'queued' | 'sent' | 'failed'
@@ -26,8 +27,36 @@ export interface Reservation {
   unit?: { id: string; name: string }
 }
 
+export type ChargeCategory = 'restauracion' | 'minibar' | 'parking' | 'lavanderia' | 'actividad' | 'otros'
+
+export const CHARGE_CATEGORIES: Record<ChargeCategory, { label: string; vat: number }> = {
+  restauracion: { label: 'Restauración', vat: 10 },
+  minibar: { label: 'Minibar', vat: 10 },
+  parking: { label: 'Parking', vat: 21 },
+  lavanderia: { label: 'Lavandería', vat: 21 },
+  actividad: { label: 'Actividad', vat: 21 },
+  otros: { label: 'Otros', vat: 21 },
+}
+
+export interface Charge {
+  id: string
+  category: ChargeCategory
+  concept: string
+  quantity: string
+  unit_price: string
+  amount: string
+  vat_rate: string
+  service_date: string
+  author: string | null
+  voided_at: string | null
+  voided_by: string | null
+  void_reason: string | null
+}
+
 export interface ReservationDetail extends Reservation {
   nights: number
+  charges: Charge[]
+  folio_open: boolean
   signed_at: string | null
   checkin_link_sent_at: string | null
   balance: string

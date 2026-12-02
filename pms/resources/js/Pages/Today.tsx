@@ -25,7 +25,7 @@ export default function TodayPage(props: Props) {
 
 function Today({ stats, arrivals, departures, in_house, units }: Props) {
   const ui = useUi()
-  const balance = (r: Reservation) => parseFloat(r.total) - parseFloat(r.paid)
+  const balance = (r: Reservation) => parseFloat(r.total) + parseFloat(r.extras ?? '0') - parseFloat(r.paid)
   const kpis = [
     { label: 'Ocupación esta noche', value: `${stats.units ? Math.round((stats.occupied / stats.units) * 100) : 0} %`, sub: `${stats.occupied} de ${stats.units} unidades` },
     { label: 'Llegadas pendientes', value: `${arrivals.length}`, sub: `${stats.arrivals_done} ya en casa` },

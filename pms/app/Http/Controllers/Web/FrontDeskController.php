@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\Unit;
 use App\Modules\Reservations\Actions\CreateReservation;
+use App\Modules\Reservations\Actions\Folio;
 use App\Modules\Reservations\Actions\FrontDesk;
 use App\Modules\Reservations\Actions\MoveReservation;
 use App\Modules\Reservations\Actions\OnlineCheckin;
+use App\Modules\Reservations\Models\Charge;
 use App\Modules\Reservations\Models\Reservation;
 use App\Modules\Reservations\PlanningQuery;
 use Illuminate\Http\JsonResponse;
@@ -48,8 +50,8 @@ class FrontDeskController extends Controller
                 'departures_done' => Reservation::where('property_id', $property->id)->where('departure', $today)->where('status', Reservation::CHECKED_OUT)->count(),
                 'ses_pending' => Reservation::where('property_id', $property->id)->where('status', Reservation::CHECKED_IN)->where('ses_status', '!=', 'sent')->count(),
                 'balance_in_house' => number_format(
-                    Reservation::where('property_id', $property->id)->where('status', Reservation::CHECKED_IN)->get(['total', 'paid'])
-                        ->sum(fn ($r) => max(0, (float) $r->total - (float) $r->paid)),
+                    Reservation::where('property_id', $property->id)->where('status', Reservation::CHECKED_IN)->get(['total', 'extras', 'paid'])
+                        ->sum(fn ($r) => max(0, (float) $r->total + (float) $r->extras - (float) $r->paid)),
                     2, '.', ''),
             ],
             'arrivals' => $arrivals,
@@ -79,13 +81,58 @@ class FrontDeskController extends Controller
     /** Detalle para el panel lateral (JSON). Sin datos de documentos: esos solo en el check-in. */
     public function show(Reservation $reservation): JsonResponse
     {
-        $reservation->load(['unit:id,name,unit_type_id', 'unit.unitType:id,name,capacity', 'guests:id,reservation_id,first_name,last_name,document_type,nationality,is_holder']);
+        $reservation->load([
+            'unit:id,name,unit_type_id', 'unit.unitType:id,name,capacity',
+            'guests:id,reservation_id,first_name,last_name,document_type,nationality,is_holder',
+            'charges.author:id,name', 'charges.voider:id,name',
+        ]);
 
         return response()->json([
             ...$reservation->toArray(),
+            'charges' => $reservation->charges->map(fn (Charge $c) => [
+                'id' => $c->id,
+                'category' => $c->category,
+                'concept' => $c->concept,
+                'quantity' => $c->quantity,
+                'unit_price' => $c->unit_price,
+                'amount' => $c->amount,
+                'vat_rate' => $c->vat_rate,
+                'service_date' => $c->service_date->toDateString(),
+                'author' => $c->author?->name,
+                'voided_at' => $c->voided_at?->toIso8601String(),
+                'voided_by' => $c->voider?->name,
+                'void_reason' => $c->void_reason,
+            ]),
             'nights' => $reservation->nights(),
             'balance' => $this->desk->balance($reservation),
+            'folio_open' => in_array($reservation->status, Folio::OPEN, true),
         ]);
+    }
+
+    public function addCharge(Request $request, Reservation $reservation, Folio $folio): RedirectResponse
+    {
+        $data = $request->validate([
+            'category' => ['required', 'in:'.implode(',', array_keys(Charge::CATEGORIES))],
+            'concept' => ['required', 'string', 'max:120'],
+            'quantity' => ['required', 'numeric', 'min:0.01', 'max:999'],
+            'unit_price' => ['required', 'numeric', 'min:0.01', 'max:10000'],
+            'service_date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $c = $folio->addCharge($reservation, $data, $request->user()->id);
+
+        return back()->with('success', sprintf('Cargo añadido: %s · %s €', $c->concept, number_format((float) $c->amount, 2, ',', '.')));
+    }
+
+    public function voidCharge(Request $request, Charge $charge, Folio $folio): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:200']], [
+            'reason.required' => 'Indica el motivo de la anulación.',
+        ]);
+
+        $c = $folio->voidCharge($charge, $data['reason'], $request->user()->id);
+
+        return back()->with('success', "Cargo anulado: {$c->concept}.");
     }
 
     public function store(Request $request, CreateReservation $action): RedirectResponse
