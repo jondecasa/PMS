@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Properties\Models\Unit;
+use App\Modules\Properties\PropertyAccess;
 use App\Modules\Reservations\Actions\CreateReservation;
 use App\Modules\Reservations\Actions\MoveReservation;
 use App\Modules\Reservations\Models\Reservation;
@@ -16,7 +18,7 @@ class ReservationController extends Controller
         return response()->json($reservation->load('unit:id,name', 'guests'));
     }
 
-    public function store(Request $request, CreateReservation $action): JsonResponse
+    public function store(Request $request, CreateReservation $action, PropertyAccess $access): JsonResponse
     {
         $data = $request->validate([
             'unit_id' => ['required', 'uuid'],
@@ -30,6 +32,7 @@ class ReservationController extends Controller
             'channel' => ['nullable', 'in:direct,booking,airbnb,expedia'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
+        $access->assert($request->user(), Unit::whereKey($data['unit_id'])->value('property_id'));
 
         return response()->json($action->handle($data), 201);
     }

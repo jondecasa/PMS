@@ -2,23 +2,33 @@
 
 namespace App\Models;
 
+use App\Modules\Properties\Models\Property;
 use App\Tenancy\Concerns\BelongsToTenant;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
- * Usuario del equipo de un cliente (recepción, propietario, limpieza).
- * Pertenece a un único cliente; se busca siempre filtrado por él.
+ * Usuario del equipo de un cliente. Pertenece a un único cliente y ve
+ * todos sus alojamientos (all_properties) o solo los asignados.
+ *
+ * @property bool $all_properties
  */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use BelongsToTenant, HasApiTokens, HasFactory, Notifiable;
 
-    protected $fillable = ['name', 'email', 'password', 'role'];
+    public const ROLES = [
+        'propietario' => 'Propietario',
+        'recepcion' => 'Recepción',
+        'limpieza' => 'Limpieza',
+    ];
+
+    protected $fillable = ['name', 'email', 'password', 'role', 'all_properties'];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -27,6 +37,26 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'all_properties' => 'boolean',
         ];
+    }
+
+    public function properties(): BelongsToMany
+    {
+        return $this->belongsToMany(Property::class)->withPivot('tenant_id');
+    }
+
+    /** Sustituye los alojamientos asignados (el pivote lleva tenant_id para RLS). */
+    public function syncProperties(array $propertyIds): void
+    {
+        $this->properties()->sync(
+            collect($propertyIds)->mapWithKeys(fn ($id) => [$id => ['tenant_id' => $this->tenant_id]])->all()
+        );
+    }
+
+    /** Puede gestionar sociedades, alojamientos y equipo. */
+    public function isAdmin(): bool
+    {
+        return $this->role === 'propietario' && $this->all_properties;
     }
 }

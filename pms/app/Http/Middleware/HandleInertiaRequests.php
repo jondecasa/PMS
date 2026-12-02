@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Modules\Properties\PropertyAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -23,7 +24,16 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'tenant' => $tenant?->only('name', 'slug'),
-            'auth' => ['user' => $request->user()?->only('id', 'name', 'email', 'role')],
+            'auth' => [
+                'user' => $request->user()?->only('id', 'name', 'email', 'role'),
+                'is_admin' => (bool) $request->user()?->isAdmin(),
+            ],
+            // Alojamientos que ve el usuario y el seleccionado (null = todos).
+            // Nombre propio: las páginas usan "properties" para lo que muestran.
+            'user_properties' => fn () => $request->user() && $tenant
+                ? app(PropertyAccess::class)->allowed($request->user())->map(fn ($p) => $p->only('id', 'name', 'type'))->values()
+                : [],
+            'selected_property' => fn () => $request->user() && $tenant ? app(PropertyAccess::class)->selected($request) : null,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

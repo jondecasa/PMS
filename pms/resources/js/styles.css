@@ -350,3 +350,37 @@ code { font-size: 13px; background: var(--panel); padding: 1px 5px; border-radiu
 .charge-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel) }
 .charge-total { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; font-size: 13px; color: var(--muted) }
 .charge-total b { font-size: 20px; color: var(--ink) }
+
+/* ---------- selector de alojamiento ---------- */
+.prop-select { display: grid; gap: 4px; padding: 0 6px; color: #cfe3e8 }
+.prop-select span { font-size: 12px; opacity: .8 }
+.prop-select select { background: rgb(255 255 255 / .1); color: #fff; border-color: rgb(255 255 255 / .25); font-weight: 600 }
+.prop-select option { color: #13293d }
+.prop-single { padding: 0 6px; font-size: 13px; font-weight: 600; color: #cfe3e8 }
+.prop-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--brand-soft); color: var(--brand); margin-right: 4px }
+.prow { position: absolute; left: 0; right: 0; background: var(--brand); color: var(--brand-ink) }
+.prow .lab { position: sticky; left: 0; display: inline-block; padding: 7px 12px; font-size: 13px; font-weight: 800 }
+.hk-group { display: grid; gap: 8px }
+.hk-group h3 { font-size: 13px; color: var(--muted) }
+@media (max-width: 900px) { .prop-select { min-width: 200px } }
+
+/* ---------- configuración ---------- */
+.tabs { margin-bottom: 4px; flex-wrap: wrap }
+.settings { display: grid; gap: 14px; align-content: start; max-width: 1000px }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px }
+.card { border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: grid; gap: 10px; align-content: start }
+.card header { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start }
+.type-line { border-top: 1px solid var(--line); padding-top: 8px }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px }
+.chip-unit { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--panel); border: 1px solid var(--line) }
+.panel-form { border: 1px solid var(--brand-soft); border-radius: var(--r); padding: 16px; display: grid; gap: 12px; background: var(--panel) }
+.panel-form.inline { padding: 12px }
+.data { width: 100%; border-collapse: collapse; font-size: 14px }
+.data th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line) }
+.data td { padding: 8px; border-bottom: 1px solid var(--line) }
+.data .num { text-align: right }
+fieldset.access { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px }
+fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted); padding: 0 4px }
+.warn-banner { background: color-mix(in srgb, #d9a400 15%, var(--bg)); color: var(--ink) }
+@media (max-width: 600px) { .data thead { display: none } .data tr { display: grid; padding: 8px 0; border-bottom: 1px solid var(--line) } .data td { border: 0; padding: 2px 0 } .data .num { text-align: left } }
+.settings > .btn { justify-self: start }

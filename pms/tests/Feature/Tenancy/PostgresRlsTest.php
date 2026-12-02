@@ -29,7 +29,7 @@ class PostgresRlsTest extends TestCase
     {
         $tables = collect(DB::select("select tablename from pg_policies where policyname = 'tenant_isolation'"))->pluck('tablename');
 
-        foreach (['users', 'properties', 'unit_types', 'units', 'reservations', 'guests', 'charges'] as $t) {
+        foreach (['users', 'properties', 'unit_types', 'units', 'reservations', 'guests', 'charges', 'legal_entities', 'property_user'] as $t) {
             $this->assertContains($t, $tables, "La tabla {$t} no tiene política RLS");
         }
     }

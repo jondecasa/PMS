@@ -1,0 +1,253 @@
+import { useForm } from '@inertiajs/react'
+import { useState } from 'react'
+import Layout from '../components/Layout'
+import { eur } from '../lib'
+
+interface Entity { id: string; name: string; tax_id: string | null; address: string | null; postal_code: string | null; city: string | null; province: string | null; properties_count: number }
+interface PType { id: string; name: string; capacity: number; base_rate: string; units: string[] }
+interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; unit_types: PType[] }
+interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[] }
+
+interface Props {
+  entities: Entity[]
+  properties: Prop[]
+  users: User[]
+  types: Record<string, string>
+  roles: Record<string, string>
+}
+
+const TABS = [['alojamientos', 'Alojamientos'], ['sociedades', 'Sociedades fiscales'], ['equipo', 'Equipo']] as const
+type Tab = (typeof TABS)[number][0]
+
+/** Configuración del cliente: solo administradores. */
+export default function Settings(props: Props) {
+  const [tab, setTab] = useState<Tab>('alojamientos')
+  return (
+    <Layout title="Configuración">
+      <div className="seg tabs" role="tablist">
+        {TABS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={`btn ghost ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{label}</button>
+        ))}
+      </div>
+      {tab === 'alojamientos' && <Properties {...props} />}
+      {tab === 'sociedades' && <Entities {...props} />}
+      {tab === 'equipo' && <Team {...props} />}
+    </Layout>
+  )
+}
+
+const Err = ({ m }: { m?: string }) => (m ? <span className="err">{m}</span> : null)
+
+// ---------- alojamientos ----------
+
+function Properties({ properties, entities, types }: Props) {
+  const [editing, setEditing] = useState<Prop | 'new' | null>(null)
+  return (
+    <section className="settings">
+      <p className="muted">Cada alojamiento tiene su planning, sus unidades y su código de SES.Hospedajes, y factura a través de su sociedad fiscal.</p>
+      {entities.length === 0 && <p className="banner warn-banner">Crea antes una sociedad fiscal.</p>}
+      <div className="cards">
+        {properties.map(p => (
+          <article key={p.id} className="card">
+            <header>
+              <div>
+                <h2>{p.name}</h2>
+                <p className="muted small">{types[p.type]} · {entities.find(e => e.id === p.legal_entity_id)?.name ?? 'sin sociedad'}{p.city ? ` · ${p.city}` : ''} · SES {p.ses_establishment_code || 'sin código'}</p>
+              </div>
+              <button className="btn sm ghost" onClick={() => setEditing(p)}>Editar</button>
+            </header>
+            {p.unit_types.length === 0 && <p className="muted small">Sin unidades todavía.</p>}
+            {p.unit_types.map(t => (
+              <div key={t.id} className="type-line">
+                <b>{t.name}</b> <span className="muted small">{t.capacity} pax · {eur(t.base_rate)}/noche</span>
+                <div className="chips">{t.units.map(u => <span key={u} className="chip-unit">{u}</span>)}</div>
+              </div>
+            ))}
+            <NewUnitType property={p} />
+          </article>
+        ))}
+      </div>
+      {entities.length > 0 && <button className="btn primary" onClick={() => setEditing('new')}>Nuevo alojamiento</button>}
+      {editing && <PropertyForm p={editing === 'new' ? null : editing} entities={entities} types={types} onDone={() => setEditing(null)} />}
+    </section>
+  )
+}
+
+function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities: Entity[]; types: Record<string, string>; onDone: () => void }) {
+  const f = useForm({
+    name: p?.name ?? '', type: p?.type ?? 'hotel', legal_entity_id: p?.legal_entity_id ?? entities[0]?.id ?? '',
+    ses_establishment_code: p?.ses_establishment_code ?? '', address: p?.address ?? '', city: p?.city ?? '', province: p?.province ?? '',
+  })
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const opts = { preserveScroll: true, onSuccess: onDone }
+    p ? f.put(`/configuracion/alojamientos/${p.id}`, opts) : f.post('/configuracion/alojamientos', opts)
+  }
+  return (
+    <form className="panel-form" onSubmit={submit}>
+      <h3>{p ? `Editar ${p.name}` : 'Nuevo alojamiento'}</h3>
+      <div className="grid2">
+        <label>Nombre<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
+        <label>Tipo
+          <select value={f.data.type} onChange={e => f.setData('type', e.target.value)}>
+            {Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
+        <label>Sociedad fiscal
+          <select value={f.data.legal_entity_id} onChange={e => f.setData('legal_entity_id', e.target.value)}>
+            {entities.map(en => <option key={en.id} value={en.id}>{en.name} ({en.tax_id})</option>)}
+          </select>
+          <Err m={f.errors.legal_entity_id} />
+        </label>
+        <label>Código SES.Hospedajes<input value={f.data.ses_establishment_code} onChange={e => f.setData('ses_establishment_code', e.target.value)} /></label>
+        <label className="span2">Dirección<input value={f.data.address} onChange={e => f.setData('address', e.target.value)} /></label>
+        <label>Localidad<input value={f.data.city} onChange={e => f.setData('city', e.target.value)} /></label>
+        <label>Provincia<input value={f.data.province} onChange={e => f.setData('province', e.target.value)} /></label>
+      </div>
+      <div className="row gap">
+        <button className="btn primary" disabled={f.processing}>Guardar</button>
+        <button type="button" className="btn ghost" onClick={onDone}>Cancelar</button>
+      </div>
+    </form>
+  )
+}
+
+function NewUnitType({ property }: { property: Prop }) {
+  const [open, setOpen] = useState(false)
+  const f = useForm({ name: '', capacity: 2, base_rate: '', units: '' })
+  if (!open) return <button className="btn sm ghost" onClick={() => setOpen(true)}>Añadir tipología y unidades</button>
+  return (
+    <form className="panel-form inline" onSubmit={e => { e.preventDefault(); f.post(`/configuracion/alojamientos/${property.id}/tipologias`, { preserveScroll: true, onSuccess: () => { f.reset(); setOpen(false) } }) }}>
+      <div className="grid2">
+        <label>Tipología<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder="Apartamento 2 dormitorios" autoFocus /><Err m={f.errors.name} /></label>
+        <label>Capacidad (pax)<input type="number" min={1} value={f.data.capacity} onChange={e => f.setData('capacity', +e.target.value)} /><Err m={f.errors.capacity} /></label>
+        <label>Precio base / noche (€)<input inputMode="decimal" value={f.data.base_rate} onChange={e => f.setData('base_rate', e.target.value.replace(',', '.'))} /><Err m={f.errors.base_rate} /></label>
+        <label>Unidades (separadas por comas)<input value={f.data.units} onChange={e => f.setData('units', e.target.value)} placeholder="A1, A2, A3" /><Err m={f.errors.units} /></label>
+      </div>
+      <div className="row gap">
+        <button className="btn primary sm" disabled={f.processing}>Añadir</button>
+        <button type="button" className="btn ghost sm" onClick={() => setOpen(false)}>Cancelar</button>
+      </div>
+    </form>
+  )
+}
+
+// ---------- sociedades ----------
+
+function Entities({ entities }: Props) {
+  const [editing, setEditing] = useState<Entity | 'new' | null>(null)
+  return (
+    <section className="settings">
+      <p className="muted">Cada sociedad (NIF) tendrá sus propias series de facturas y su registro en Verifactu. Un hotel y unos apartamentos del mismo dueño pueden ser sociedades distintas.</p>
+      <table className="data">
+        <thead><tr><th>Razón social</th><th>NIF</th><th>Localidad</th><th className="num">Alojamientos</th><th /></tr></thead>
+        <tbody>
+          {entities.map(en => (
+            <tr key={en.id}>
+              <td>{en.name}</td><td>{en.tax_id}</td><td>{en.city}</td><td className="num">{en.properties_count}</td>
+              <td className="num"><button className="btn sm ghost" onClick={() => setEditing(en)}>Editar</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button className="btn primary" onClick={() => setEditing('new')}>Nueva sociedad</button>
+      {editing && <EntityForm en={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />}
+    </section>
+  )
+}
+
+function EntityForm({ en, onDone }: { en: Entity | null; onDone: () => void }) {
+  const f = useForm({ name: en?.name ?? '', tax_id: en?.tax_id ?? '', address: en?.address ?? '', postal_code: en?.postal_code ?? '', city: en?.city ?? '', province: en?.province ?? '' })
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const opts = { preserveScroll: true, onSuccess: onDone }
+    en ? f.put(`/configuracion/sociedades/${en.id}`, opts) : f.post('/configuracion/sociedades', opts)
+  }
+  return (
+    <form className="panel-form" onSubmit={submit}>
+      <h3>{en ? `Editar ${en.name}` : 'Nueva sociedad fiscal'}</h3>
+      <div className="grid2">
+        <label>Razón social<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
+        <label>NIF / CIF<input value={f.data.tax_id} onChange={e => f.setData('tax_id', e.target.value.toUpperCase())} /><Err m={f.errors.tax_id} /></label>
+        <label className="span2">Dirección fiscal<input value={f.data.address} onChange={e => f.setData('address', e.target.value)} /></label>
+        <label>Código postal<input value={f.data.postal_code} onChange={e => f.setData('postal_code', e.target.value)} /></label>
+        <label>Localidad<input value={f.data.city} onChange={e => f.setData('city', e.target.value)} /></label>
+        <label>Provincia<input value={f.data.province} onChange={e => f.setData('province', e.target.value)} /></label>
+      </div>
+      <div className="row gap">
+        <button className="btn primary" disabled={f.processing}>Guardar</button>
+        <button type="button" className="btn ghost" onClick={onDone}>Cancelar</button>
+      </div>
+    </form>
+  )
+}
+
+// ---------- equipo ----------
+
+function Team({ users, properties, roles }: Props) {
+  const [editing, setEditing] = useState<User | 'new' | null>(null)
+  const names = (ids: string[]) => properties.filter(p => ids.includes(p.id)).map(p => p.name).join(', ')
+  return (
+    <section className="settings">
+      <p className="muted">Cada persona ve solo los alojamientos que le asignes. Los propietarios con acceso a todos gestionan esta configuración.</p>
+      <table className="data">
+        <thead><tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Alojamientos</th><th /></tr></thead>
+        <tbody>
+          {users.map(u => (
+            <tr key={u.id}>
+              <td>{u.name}</td><td>{u.email}</td><td>{roles[u.role] ?? u.role}</td>
+              <td>{u.all_properties ? <b>Todos</b> : names(u.property_ids) || <span className="err">Ninguno</span>}</td>
+              <td className="num"><button className="btn sm ghost" onClick={() => setEditing(u)}>Editar</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button className="btn primary" onClick={() => setEditing('new')}>Nuevo usuario</button>
+      {editing && <UserForm u={editing === 'new' ? null : editing} properties={properties} roles={roles} onDone={() => setEditing(null)} />}
+    </section>
+  )
+}
+
+function UserForm({ u, properties, roles, onDone }: { u: User | null; properties: Prop[]; roles: Record<string, string>; onDone: () => void }) {
+  const f = useForm({
+    name: u?.name ?? '', email: u?.email ?? '', password: '', role: u?.role ?? 'recepcion',
+    all_properties: u?.all_properties ?? false, property_ids: u?.property_ids ?? ([] as string[]),
+  })
+  const toggle = (id: string) =>
+    f.setData('property_ids', f.data.property_ids.includes(id) ? f.data.property_ids.filter(x => x !== id) : [...f.data.property_ids, id])
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const opts = { preserveScroll: true, onSuccess: onDone }
+    u ? f.put(`/configuracion/equipo/${u.id}`, opts) : f.post('/configuracion/equipo', opts)
+  }
+  return (
+    <form className="panel-form" onSubmit={submit}>
+      <h3>{u ? `Accesos de ${u.name}` : 'Nuevo usuario'}</h3>
+      <div className="grid2">
+        <label>Nombre<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
+        <label>Email<input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value)} /><Err m={f.errors.email} /></label>
+        <label>Rol
+          <select value={f.data.role} onChange={e => f.setData('role', e.target.value)}>
+            {Object.entries(roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
+        <label>{u ? 'Nueva contraseña (opcional)' : 'Contraseña inicial'}
+          <input type="password" autoComplete="new-password" value={f.data.password} onChange={e => f.setData('password', e.target.value)} placeholder="Mínimo 10 caracteres" />
+          <Err m={f.errors.password} />
+        </label>
+      </div>
+      <fieldset className="access">
+        <legend>Alojamientos a los que accede</legend>
+        <label className="check"><input type="checkbox" checked={f.data.all_properties} onChange={e => f.setData('all_properties', e.target.checked)} /> Todos, también los que se creen en el futuro</label>
+        {!f.data.all_properties && properties.map(p => (
+          <label key={p.id} className="check"><input type="checkbox" checked={f.data.property_ids.includes(p.id)} onChange={() => toggle(p.id)} /> {p.name}</label>
+        ))}
+        <Err m={f.errors.property_ids} />
+      </fieldset>
+      <div className="row gap">
+        <button className="btn primary" disabled={f.processing}>Guardar</button>
+        <button type="button" className="btn ghost" onClick={onDone}>Cancelar</button>
+      </div>
+    </form>
+  )
+}

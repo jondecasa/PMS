@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\Unit;
+use App\Modules\Properties\PropertyAccess;
 use App\Modules\Reservations\Actions\CreateReservation;
 use App\Modules\Reservations\Actions\Folio;
 use App\Modules\Reservations\Actions\FrontDesk;
@@ -22,35 +22,33 @@ use Inertia\Response;
 /** Pantallas de recepción. Todo va filtrado por el cliente activo. */
 class FrontDeskController extends Controller
 {
-    public function __construct(private FrontDesk $desk) {}
+    public function __construct(private FrontDesk $desk, private PropertyAccess $access) {}
 
-    public function today(): Response
+    /** Hoy: del alojamiento seleccionado o de todos los que ve el usuario (vista conjunta). */
+    public function today(Request $request): Response
     {
         $today = now()->toDateString();
-        $property = Property::orderBy('name')->firstOrFail();
-        $units = Unit::with('unitType:id,name')->where('property_id', $property->id)->orderBy('sort')->get();
+        $ids = $this->access->scopeIds($request);
+        $units = Unit::with('unitType:id,name', 'property:id,name')->whereIn('property_id', $ids)
+            ->orderBy('property_id')->orderBy('sort')->get();
 
-        $base = Reservation::with('unit:id,name')->where('property_id', $property->id)
-            ->select(PlanningQuery::RESERVATION_FIELDS);
+        $in = fn () => Reservation::whereIn('property_id', $ids);
+        $base = $in()->with('unit:id,name', 'property:id,name')->select(PlanningQuery::RESERVATION_FIELDS);
 
         $arrivals = (clone $base)->where('arrival', $today)->where('status', Reservation::CONFIRMED)->orderBy('holder_name')->get();
         $departures = (clone $base)->where('departure', $today)->where('status', Reservation::CHECKED_IN)->orderBy('holder_name')->get();
         $inHouse = (clone $base)->where('status', Reservation::CHECKED_IN)->where('departure', '>', $today)->orderBy('departure')->get();
 
-        $occupied = Reservation::where('property_id', $property->id)->whereIn('status', Reservation::BLOCKING)
-            ->where('arrival', '<=', $today)->where('departure', '>', $today)->count();
-
         return Inertia::render('Today', [
             'today' => $today,
-            'property' => $property->only('id', 'name', 'city', 'province'),
             'stats' => [
                 'units' => $units->count(),
-                'occupied' => $occupied,
-                'arrivals_done' => Reservation::where('property_id', $property->id)->where('arrival', $today)->where('status', Reservation::CHECKED_IN)->count(),
-                'departures_done' => Reservation::where('property_id', $property->id)->where('departure', $today)->where('status', Reservation::CHECKED_OUT)->count(),
-                'ses_pending' => Reservation::where('property_id', $property->id)->where('status', Reservation::CHECKED_IN)->where('ses_status', '!=', 'sent')->count(),
+                'occupied' => $in()->whereIn('status', Reservation::BLOCKING)->where('arrival', '<=', $today)->where('departure', '>', $today)->count(),
+                'arrivals_done' => $in()->where('arrival', $today)->where('status', Reservation::CHECKED_IN)->count(),
+                'departures_done' => $in()->where('departure', $today)->where('status', Reservation::CHECKED_OUT)->count(),
+                'ses_pending' => $in()->where('status', Reservation::CHECKED_IN)->where('ses_status', '!=', 'sent')->count(),
                 'balance_in_house' => number_format(
-                    Reservation::where('property_id', $property->id)->where('status', Reservation::CHECKED_IN)->get(['total', 'extras', 'paid'])
+                    $in()->where('status', Reservation::CHECKED_IN)->get(['total', 'extras', 'paid'])
                         ->sum(fn ($r) => max(0, (float) $r->total + (float) $r->extras - (float) $r->paid)),
                     2, '.', ''),
             ],
@@ -58,7 +56,8 @@ class FrontDeskController extends Controller
             'departures' => $departures,
             'in_house' => $inHouse,
             'units' => $units->map(fn ($u) => [
-                'id' => $u->id, 'name' => $u->name, 'type' => $u->unitType->name, 'housekeeping_status' => $u->housekeeping_status,
+                'id' => $u->id, 'name' => $u->name, 'type' => $u->unitType->name,
+                'property' => $u->property->name, 'housekeeping_status' => $u->housekeeping_status,
             ]),
         ]);
     }
@@ -74,15 +73,29 @@ class FrontDeskController extends Controller
         return Inertia::render('Planning', [
             'today' => now()->toDateString(),
             'days' => $days,
-            ...$planning->get(null, $data['from'] ?? now()->subDays(2)->toDateString(), $days),
+            ...$planning->get($this->access->scopeIds($request), $data['from'] ?? now()->subDays(2)->toDateString(), $days),
         ]);
+    }
+
+    /** Cambia el alojamiento seleccionado ('all' = vista conjunta de los que puede ver). */
+    public function selectProperty(Request $request): RedirectResponse
+    {
+        $value = $request->validate(['property' => ['required', 'string']])['property'];
+        if ($value === 'all') {
+            $request->session()->forget(PropertyAccess::SESSION_KEY);
+        } else {
+            $this->access->assert($request->user(), $value);
+            $request->session()->put(PropertyAccess::SESSION_KEY, $value);
+        }
+
+        return back();
     }
 
     /** Detalle para el panel lateral (JSON). Sin datos de documentos: esos solo en el check-in. */
     public function show(Reservation $reservation): JsonResponse
     {
         $reservation->load([
-            'unit:id,name,unit_type_id', 'unit.unitType:id,name,capacity',
+            'unit:id,name,unit_type_id', 'unit.unitType:id,name,capacity', 'property:id,name',
             'guests:id,reservation_id,first_name,last_name,document_type,nationality,is_holder',
             'charges.author:id,name', 'charges.voider:id,name',
         ]);
@@ -149,6 +162,8 @@ class FrontDeskController extends Controller
             'channel' => ['required', 'in:direct,booking,airbnb,expedia'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
+        // Solo en unidades de sus alojamientos (una unidad ajena responde 404).
+        $this->access->assert($request->user(), Unit::whereKey($data['unit_id'])->value('property_id'));
 
         $r = $action->handle($data);
 

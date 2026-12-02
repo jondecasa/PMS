@@ -24,6 +24,10 @@ class MoveReservation
 
         return $this->create->guardOverlap(fn () => DB::transaction(function () use ($reservation, $unitId, $arrival, $departure) {
             $unit = Unit::with('unitType')->lockForUpdate()->findOrFail($unitId);
+            if ($unit->property_id !== $reservation->property_id) {
+                // Otro alojamiento puede ser otra sociedad, con otras tarifas y otro registro en SES.
+                throw new UnitNotAvailable('No se puede mover una reserva a otro alojamiento: cancélala y créala allí.');
+            }
             $this->create->assertFree($unit, $arrival, $departure, $reservation->id);
 
             $reservation->fill([

@@ -6,6 +6,7 @@ use App\Directory\Models\Cell;
 use App\Directory\Models\DirectoryTenant;
 use App\Directory\Services\TenantProvisioner;
 use App\Models\User;
+use App\Modules\Properties\Models\LegalEntity;
 use App\Modules\Properties\Models\Property;
 use App\Modules\Reservations\Actions\CreateReservation;
 use App\Modules\Reservations\Models\Reservation;
@@ -16,27 +17,51 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Datos de demostración: una celda local y dos clientes con sus alojamientos.
- * Usuario de cada cliente: recepcion@{slug}.test / password
+ * Datos de demostración: una celda local y dos clientes.
+ *
+ * - olivar: un dueño con DOS sociedades y DOS alojamientos (casa rural y
+ *   apartamentos) gestionados juntos, y una recepcionista que solo ve los
+ *   apartamentos.
+ * - hostal-mar: un alojamiento.
+ *
+ * Contraseña de todos los usuarios de demo: password
  */
 class DatabaseSeeder extends Seeder
 {
     private const TENANTS = [
         'olivar' => [
-            'name' => 'Casa Rural El Olivar',
-            'city' => 'Cabezuela del Valle', 'province' => 'Cáceres',
-            'types' => [
-                ['Habitación doble', 2, 85, ['Almendro', 'Castaño', 'Cerezo', 'Encina', 'Nogal', 'Roble']],
-                ['Suite con chimenea', 3, 130, ['Suite Olivo', 'Suite Higuera']],
-                ['Apartamento 4 pax', 4, 150, ['El Pajar', 'La Cuadra']],
+            'name' => 'Grupo El Olivar',
+            'entities' => [
+                ['Olivar Turismo Rural SL', 'B10234567', 'Cabezuela del Valle', [
+                    ['Casa Rural El Olivar', 'rural', 'Cabezuela del Valle', 'Cáceres', [
+                        ['Habitación doble', 2, 85, ['Almendro', 'Castaño', 'Cerezo', 'Encina', 'Nogal', 'Roble']],
+                        ['Suite con chimenea', 3, 130, ['Suite Olivo', 'Suite Higuera']],
+                    ]],
+                ]],
+                ['Pajar Apartamentos SL', 'B10765432', 'Jerte', [
+                    ['Apartamentos El Pajar', 'apartamentos', 'Jerte', 'Cáceres', [
+                        ['Apartamento 1 dormitorio', 2, 95, ['Pajar 1', 'Pajar 2', 'Pajar 3']],
+                        ['Apartamento 4 pax', 4, 150, ['El Granero', 'La Cuadra']],
+                    ]],
+                ]],
+            ],
+            'users' => [
+                ['Propietario', 'recepcion@olivar.test', 'propietario', null],
+                ['Recepción apartamentos', 'apartamentos@olivar.test', 'recepcion', ['Apartamentos El Pajar']],
             ],
         ],
         'hostal-mar' => [
             'name' => 'Hostal Brisa del Mar',
-            'city' => 'Conil de la Frontera', 'province' => 'Cádiz',
-            'types' => [
-                ['Individual', 1, 55, ['101', '102']],
-                ['Doble', 2, 75, ['201', '202', '203', '204']],
+            'entities' => [
+                ['Brisa del Mar Hostelería SL', 'B11223344', 'Conil de la Frontera', [
+                    ['Hostal Brisa del Mar', 'hostal', 'Conil de la Frontera', 'Cádiz', [
+                        ['Individual', 1, 55, ['101', '102']],
+                        ['Doble', 2, 75, ['201', '202', '203', '204']],
+                    ]],
+                ]],
+            ],
+            'users' => [
+                ['Propietario', 'recepcion@hostal-mar.test', 'propietario', null],
             ],
         ],
     ];
@@ -61,29 +86,40 @@ class DatabaseSeeder extends Seeder
             $tenant = Tenant::find($entry->id)
                 ?? app(TenantRegistry::class)->createLocal($entry->id, $entry->slug, $entry->name);
 
-            app(TenantContext::class)->run($tenant, fn () => $this->seedTenant($slug, $spec));
-            $this->command?->info("Cliente {$spec['name']}: recepcion@{$slug}.test / password");
+            app(TenantContext::class)->run($tenant, fn () => $this->seedTenant($spec));
+            foreach ($spec['users'] as [, $email]) {
+                $this->command?->info("{$spec['name']}: {$email} / password");
+            }
         }
     }
 
-    private function seedTenant(string $slug, array $spec): void
+    private function seedTenant(array $spec): void
     {
         if (Property::exists()) {
             return;
         }
 
-        User::create(['name' => 'Recepción', 'email' => "recepcion@{$slug}.test", 'password' => 'password', 'role' => 'propietario']);
-
-        $property = Property::create([
-            'name' => $spec['name'], 'city' => $spec['city'], 'province' => $spec['province'],
-        ]);
-
         $units = collect();
-        $sort = 0;
-        foreach ($spec['types'] as [$name, $capacity, $rate, $unitNames]) {
-            $type = $property->unitTypes()->create(['name' => $name, 'capacity' => $capacity, 'base_rate' => $rate]);
-            foreach ($unitNames as $u) {
-                $units->push($property->units()->create(['unit_type_id' => $type->id, 'name' => $u, 'sort' => $sort++]));
+        foreach ($spec['entities'] as [$entityName, $taxId, $entityCity, $properties]) {
+            $entity = LegalEntity::create(['name' => $entityName, 'tax_id' => $taxId, 'city' => $entityCity]);
+            foreach ($properties as [$name, $type, $city, $province, $types]) {
+                $property = Property::create([
+                    'name' => $name, 'type' => $type, 'legal_entity_id' => $entity->id, 'city' => $city, 'province' => $province,
+                ]);
+                $sort = 0;
+                foreach ($types as [$typeName, $capacity, $rate, $unitNames]) {
+                    $t = $property->unitTypes()->create(['name' => $typeName, 'capacity' => $capacity, 'base_rate' => $rate]);
+                    foreach ($unitNames as $u) {
+                        $units->push($property->units()->create(['unit_type_id' => $t->id, 'name' => $u, 'sort' => $sort++]));
+                    }
+                }
+            }
+        }
+
+        foreach ($spec['users'] as [$name, $email, $role, $only]) {
+            $user = User::create(['name' => $name, 'email' => $email, 'password' => 'password', 'role' => $role, 'all_properties' => $only === null]);
+            if ($only) {
+                $user->syncProperties(Property::whereIn('name', $only)->pluck('id')->all());
             }
         }
 
