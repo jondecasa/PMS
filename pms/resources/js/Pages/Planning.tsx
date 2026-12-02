@@ -241,7 +241,7 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, unit_types, u
                   title={`${r.holder_name} · ${p.nights} noches · ${ch.label}`}
                 >
                   <span className="bar-name">{r.holder_name}</span>
-                  {w > 120 && <span className="bar-meta">{r.adults + r.children} pax · {r.code}</span>}
+                  {w > 120 && <span className="bar-meta">{r.adults + r.children} pax · {r.online_checkin_at && r.status === 'confirmed' ? 'pre-check-in' : r.code}</span>}
                   {r.status !== 'checked_out' && <span className="grip" onPointerDown={e => startDrag(e, r, 'resize')} aria-hidden />}
                 </div>
               )

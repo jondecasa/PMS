@@ -8,6 +8,7 @@ use App\Modules\Properties\Models\Unit;
 use App\Modules\Reservations\Actions\CreateReservation;
 use App\Modules\Reservations\Actions\FrontDesk;
 use App\Modules\Reservations\Actions\MoveReservation;
+use App\Modules\Reservations\Actions\OnlineCheckin;
 use App\Modules\Reservations\Models\Reservation;
 use App\Modules\Reservations\PlanningQuery;
 use Illuminate\Http\JsonResponse;
@@ -134,15 +135,7 @@ class FrontDeskController extends Controller
     public function checkIn(Request $request, Reservation $reservation): RedirectResponse
     {
         $data = $request->validate([
-            'guests' => ['required', 'array', 'min:1', 'max:20'],
-            'guests.*.first_name' => ['required', 'string', 'max:80'],
-            'guests.*.last_name' => ['required', 'string', 'max:120'],
-            'guests.*.document_type' => ['required', 'in:DNI,NIE,PASAPORTE'],
-            'guests.*.document_number' => ['required', 'string', 'max:20'],
-            'guests.*.nationality' => ['required', 'string', 'size:2'],
-            'guests.*.birth_date' => ['required', 'date_format:Y-m-d', 'before:today'],
-            'guests.*.document_issued_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
-            'guests.*.sex' => ['nullable', 'in:M,F,X'],
+            ...FrontDesk::guestRules(),
             'signed' => ['accepted'],
             'payment' => ['required', 'in:card,cash,later'],
         ], [
@@ -154,6 +147,38 @@ class FrontDeskController extends Controller
         $r = $this->desk->checkIn($reservation, $data['guests'], $amount);
 
         return back()->with('success', "{$r->holder_name} está en casa.")->with('checked_in', $r->id);
+    }
+
+    /**
+     * Datos completos de los huéspedes (descifrados) para revisarlos en el
+     * check-in de recepción. Solo personal autenticado del cliente.
+     */
+    public function guests(Reservation $reservation): JsonResponse
+    {
+        return response()->json($reservation->guests()->orderByDesc('is_holder')->get()->map(fn ($g) => [
+            'first_name' => $g->first_name,
+            'last_name' => $g->last_name,
+            'document_type' => $g->document_type,
+            'document_number' => $g->document_number,
+            'nationality' => $g->nationality,
+            'birth_date' => $g->birth_date,
+            'document_issued_at' => $g->document_issued_at?->toDateString() ?? '',
+            'sex' => $g->sex ?? 'X',
+        ]));
+    }
+
+    /** Genera el enlace de check-in online y, si se pide, lo envía por email al titular. */
+    public function checkinLink(Request $request, Reservation $reservation, OnlineCheckin $online): RedirectResponse
+    {
+        $url = $online->issueLink($reservation);
+
+        if ($request->boolean('send')) {
+            $online->sendLink($reservation, $url);
+
+            return back()->with('success', "Enlace de check-in enviado a {$reservation->holder_email}.")->with('checkin_link', $url);
+        }
+
+        return back()->with('success', 'Enlace generado. Los enlaces anteriores de esta reserva dejan de funcionar.')->with('checkin_link', $url);
     }
 
     public function checkOut(Reservation $reservation): RedirectResponse

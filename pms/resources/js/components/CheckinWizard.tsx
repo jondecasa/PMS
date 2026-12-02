@@ -20,6 +20,11 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
     getJson<ReservationDetail>(`/reservas/${id}`).then(d => {
       setR(d)
       setGuests(Array.from({ length: Math.max(1, d.adults) }, emptyGuest))
+      // Si el huésped hizo el check-in online, se cargan sus datos para revisarlos y la firma ya consta.
+      if (d.online_checkin_at) {
+        setSigned(true)
+        getJson<GuestForm[]>(`/reservas/${id}/huespedes`).then(gs => gs.length && setGuests(gs))
+      }
       const b = Math.max(0, parseFloat(d.balance))
       setDue(b)
       setPay(b > 0 ? 'card' : 'later')
@@ -71,6 +76,7 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
         <div className="wz-body">
           {step === 0 && (
             <>
+              {r.online_checkin_at && <p className="banner">El huésped completó el check-in online{r.eta ? ` (llega ${r.eta})` : ''}. Revisa sus datos con el documento original y continúa.</p>}
               {guests.map((g, i) => (
                 <section key={i} className="guest-card">
                   <h3>Huésped {i + 1}{i === 0 ? ' · titular' : ''} {guestOk(g) && <span className="ok">Datos completos</span>}</h3>
@@ -85,7 +91,7 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
           {step === 1 && (
             <>
               <p>Firma del titular, {guests[0].first_name} {guests[0].last_name}, aceptando las condiciones de la estancia y el tratamiento de datos.</p>
-              <SignaturePad onChange={setSigned} />
+              {r.online_checkin_at ? <p className="banner">Firmado online por el huésped antes de llegar.</p> : <SignaturePad onChange={setSigned} />}
               {errors.signed && <p className="err">{errors.signed}</p>}
             </>
           )}

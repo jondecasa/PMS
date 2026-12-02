@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Web\CentralLoginController;
 use App\Http\Controllers\Web\FrontDeskController;
+use App\Http\Controllers\Web\GuestCheckinController;
 use App\Http\Controllers\Web\SessionController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,6 +18,12 @@ Route::domain(config('cells.central_domain'))->group(function () {
 | Subdominio de cada cliente ({slug}.pms.example): recepción.
 */
 Route::middleware('tenant')->group(function () {
+    // Check-in online del huésped: público, con enlace secreto y límite de peticiones.
+    Route::middleware('throttle:30,1')->group(function () {
+        Route::get('checkin/{token}', [GuestCheckinController::class, 'show'])->name('guest.checkin');
+        Route::post('checkin/{token}', [GuestCheckinController::class, 'store']);
+    });
+
     Route::get('login', [SessionController::class, 'create'])->name('login');
     Route::post('login', [SessionController::class, 'store'])->middleware('throttle:10,1');
 
@@ -34,6 +41,8 @@ Route::middleware('tenant')->group(function () {
         Route::post('reservas/{reservation}/checkout', [FrontDeskController::class, 'checkOut'])->name('reservations.checkout');
         Route::post('reservas/{reservation}/cobro', [FrontDeskController::class, 'pay'])->name('reservations.pay');
         Route::post('reservas/{reservation}/cancelar', [FrontDeskController::class, 'cancel'])->name('reservations.cancel');
+        Route::get('reservas/{reservation}/huespedes', [FrontDeskController::class, 'guests'])->name('reservations.guests');
+        Route::post('reservas/{reservation}/enlace-checkin', [FrontDeskController::class, 'checkinLink'])->name('reservations.checkin-link');
 
         Route::patch('unidades/{unit}/limpieza', [FrontDeskController::class, 'housekeeping'])->name('units.housekeeping');
     });

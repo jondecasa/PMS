@@ -26,20 +26,8 @@ class FrontDesk
         }
 
         DB::transaction(function () use ($r, $guests, $amount) {
-            $r->guests()->delete(); // si había datos del check-in online, se sustituyen por los revisados
-            foreach (array_values($guests) as $i => $g) {
-                $r->guests()->create([
-                    'is_holder' => $i === 0,
-                    'first_name' => $g['first_name'],
-                    'last_name' => $g['last_name'],
-                    'document_type' => $g['document_type'],
-                    'document_number' => $g['document_number'],
-                    'birth_date' => $g['birth_date'],
-                    'document_issued_at' => $g['document_issued_at'] ?? null,
-                    'nationality' => strtoupper($g['nationality']),
-                    'sex' => $g['sex'] ?? null,
-                ]);
-            }
+            // Si había datos del check-in online, se sustituyen por los revisados en recepción.
+            $this->storeGuests($r, $guests);
 
             $r->forceFill([
                 'status' => Reservation::CHECKED_IN,
@@ -54,6 +42,46 @@ class FrontDesk
         SendTravellerReport::dispatch($r->id);
 
         return $r->refresh();
+    }
+
+    /**
+     * Sustituye los huéspedes registrados de una reserva. Documento y fecha de
+     * nacimiento quedan cifrados con la clave del cliente (cast TenantEncrypted).
+     *
+     * @param  array<int, array<string, mixed>>  $guests
+     */
+    public function storeGuests(Reservation $r, array $guests): void
+    {
+        $r->guests()->delete();
+        foreach (array_values($guests) as $i => $g) {
+            $r->guests()->create([
+                'is_holder' => $i === 0,
+                'first_name' => $g['first_name'],
+                'last_name' => $g['last_name'],
+                'document_type' => $g['document_type'],
+                'document_number' => $g['document_number'],
+                'birth_date' => $g['birth_date'],
+                'document_issued_at' => $g['document_issued_at'] ?? null,
+                'nationality' => strtoupper($g['nationality']),
+                'sex' => $g['sex'] ?? null,
+            ]);
+        }
+    }
+
+    /** Reglas de validación de los huéspedes, compartidas por recepción y check-in online. */
+    public static function guestRules(): array
+    {
+        return [
+            'guests' => ['required', 'array', 'min:1', 'max:20'],
+            'guests.*.first_name' => ['required', 'string', 'max:80'],
+            'guests.*.last_name' => ['required', 'string', 'max:120'],
+            'guests.*.document_type' => ['required', 'in:DNI,NIE,PASAPORTE'],
+            'guests.*.document_number' => ['required', 'string', 'max:20'],
+            'guests.*.nationality' => ['required', 'string', 'size:2'],
+            'guests.*.birth_date' => ['required', 'date_format:Y-m-d', 'before:today'],
+            'guests.*.document_issued_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'guests.*.sex' => ['nullable', 'in:M,F,X'],
+        ];
     }
 
     public function checkOut(Reservation $r): Reservation

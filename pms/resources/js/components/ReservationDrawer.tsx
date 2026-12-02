@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react'
 import { useCallback, useEffect, useState } from 'react'
-import { CHANNELS, STATUS_LABEL, eur, fmtDay, fromIso, getJson, todayIso, type ReservationDetail } from '../lib'
+import { CHANNELS, STATUS_LABEL, eur, fmtDay, fromIso, getJson, todayIso, type ReservationDetail, type Shared } from '../lib'
 import { useUi } from './Layout'
 
 export default function ReservationDrawer({ id, onClose }: { id: string; onClose: () => void }) {
@@ -9,6 +9,8 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [link, setLink] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
 
   const load = useCallback(() => {
     getJson<ReservationDetail>(`/reservas/${id}`).then(setR).catch(() => setFailed(true))
@@ -26,7 +28,11 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
     router.post(url, data, {
       preserveScroll: true,
       preserveState: true,
-      onSuccess: () => (close ? onClose() : load()),
+      onSuccess: page => {
+        const l = (page.props as unknown as Shared).flash?.checkin_link
+        if (l) { setLink(l); setCopied(false) }
+        close ? onClose() : load()
+      },
       onFinish: () => setBusy(false),
     })
   }
@@ -68,6 +74,11 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
                 {r.notes && (<><dt>Notas</dt><dd className="note">{r.notes}</dd></>)}
                 <dt>Registrados</dt>
                 <dd>{r.guests.length ? r.guests.map(g => `${g.first_name} ${g.last_name} (${g.document_type}, ${g.nationality})`).join(' · ') : 'Se registran en el check-in'}</dd>
+                <dt>Check-in online</dt>
+                <dd>
+                  {r.online_checkin_at ? `Completado por el huésped${r.eta ? ` · llega ${r.eta}` : ''}`
+                    : r.checkin_link_sent_at ? 'Enlace enviado, pendiente de completar' : 'Sin enviar'}
+                </dd>
                 <dt>Parte de viajeros</dt>
                 <dd>
                   {r.ses_status === 'sent' ? `Enviado a SES.Hospedajes · acuse ${r.ses_reference}`
@@ -76,6 +87,22 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
                         : 'Se envía al hacer el check-in (plazo 24 h)'}
                 </dd>
               </dl>
+
+              {r.status === 'confirmed' && !r.online_checkin_at && r.departure >= todayIso() && (
+                <div className="online-box">
+                  <div className="row gap wrap">
+                    <button className="btn sm ghost" disabled={busy || !r.holder_email} title={r.holder_email ? '' : 'La reserva no tiene email'} onClick={() => act(`/reservas/${r.id}/enlace-checkin`, { send: '1' })}>Enviar enlace por email</button>
+                    <button className="btn sm ghost" disabled={busy} onClick={() => act(`/reservas/${r.id}/enlace-checkin`)}>Generar enlace para copiar</button>
+                  </div>
+                  {link && (
+                    <div className="link-row">
+                      <input readOnly value={link} aria-label="Enlace de check-in online" onFocus={e => e.target.select()} />
+                      <button className="btn sm primary" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true)).catch(() => setCopied(false))}>{copied ? 'Copiado' : 'Copiar'}</button>
+                    </div>
+                  )}
+                  <small className="muted">El enlace caduca el día de salida. Generar uno nuevo anula el anterior.</small>
+                </div>
+              )}
 
               <h3>Folio</h3>
               <table className="folio">
