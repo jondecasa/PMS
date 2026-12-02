@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { CHANNELS, STATUS_LABEL, eur, fmtDay, fromIso, getJson, todayIso, type ReservationDetail, type Shared } from '../lib'
 import { useUi } from './Layout'
 import FolioSection from './FolioSection'
+import InvoiceBox from './InvoiceBox'
 
 export default function ReservationDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const ui = useUi()
@@ -112,6 +113,7 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
               )}
 
               <FolioSection r={r} busy={busy} act={act} errors={errors} />
+              <InvoiceBox r={r} busy={busy} act={act} errors={errors} />
             </div>
 
             <footer className="dr-foot">

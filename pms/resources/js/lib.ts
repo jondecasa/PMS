@@ -59,6 +59,9 @@ export interface ReservationDetail extends Reservation {
   nights: number
   charges: Charge[]
   folio_open: boolean
+  invoice: { id: string; number: string; type: string; total: string; status: string } | null
+  invoices: { id: string; number: string; type: string; total: string; status: string; issue_date: string }[]
+  can_invoice: boolean
   signed_at: string | null
   checkin_link_sent_at: string | null
   balance: string
@@ -86,6 +89,7 @@ export interface Shared {
     opened: string | null
     checked_in: string | null
     checkin_link: string | null
+    invoice: string | null
   }
   errors: Record<string, string>
   [key: string]: unknown

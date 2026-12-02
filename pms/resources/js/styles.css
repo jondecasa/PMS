@@ -384,3 +384,47 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .warn-banner { background: color-mix(in srgb, #d9a400 15%, var(--bg)); color: var(--ink) }
 @media (max-width: 600px) { .data thead { display: none } .data tr { display: grid; padding: 8px 0; border-bottom: 1px solid var(--line) } .data td { border: 0; padding: 2px 0 } .data .num { text-align: left } }
 .settings > .btn { justify-self: start }
+
+/* ---------- facturas ---------- */
+.settings.wide { max-width: 1200px }
+.chains { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px }
+.dim-row td { color: var(--muted) }
+.invoice-box { display: grid; gap: 8px }
+.inv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px }
+.invoice-page { min-height: 100vh; background: var(--panel); padding: 20px clamp(12px, 3vw, 40px) 40px; display: grid; gap: 16px; justify-items: center; align-content: start }
+.invoice-tools, .invoice-page > .panel-form, .inv-records { width: min(860px, 100%) }
+.invoice-tools { display: flex; gap: 8px; align-items: center }
+.invoice-sheet { position: relative; width: min(860px, 100%); background: #fff; color: #13293d; border-radius: 8px; box-shadow: var(--shadow); padding: 40px 44px; display: grid; gap: 22px; color-scheme: light; --muted: #5b6f7c; --line: #dfe6e9 }
+.inv-head { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap }
+.inv-head h1 { font-size: 22px }
+.inv-head p { font-size: 14px }
+.inv-meta { display: grid; gap: 3px; text-align: right; font-size: 14px }
+.inv-number { font-size: 22px; font-weight: 800 }
+.inv-customer { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px }
+.inv-customer small { color: var(--muted); font-weight: 700 }
+.inv-lines, .inv-totals { width: 100%; border-collapse: collapse; font-size: 14px }
+.inv-lines th { text-align: left; font-size: 12px; color: var(--muted); border-bottom: 2px solid #13293d; padding: 6px 4px }
+.inv-lines td { padding: 8px 4px; border-bottom: 1px solid var(--line) }
+.inv-lines .num, .inv-totals .num { text-align: right; white-space: nowrap }
+.inv-bottom { display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: start }
+.inv-totals { max-width: 340px; justify-self: end }
+.inv-totals td { padding: 5px 4px }
+.inv-totals .tot td { font-size: 18px; font-weight: 800; border-top: 2px solid #13293d; padding-top: 8px }
+.inv-qr { display: grid; justify-items: center; gap: 4px; text-align: center; max-width: 170px }
+.inv-qr .qr svg { width: 34mm; height: 34mm; display: block }
+.inv-qr b { letter-spacing: .04em }
+.inv-qr small { font-size: 11px; color: var(--muted) }
+.inv-desc, .inv-note { font-size: 13px; color: var(--muted) }
+.stamp { position: absolute; top: 30px; right: 50%; transform: translateX(50%) rotate(-8deg); border: 3px solid var(--hot); color: var(--hot); font-weight: 800; font-size: 22px; padding: 4px 16px; border-radius: 6px; opacity: .8 }
+.inv-records { display: grid; gap: 8px }
+.record { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--bg) }
+.record summary { cursor: pointer }
+.record code { font-size: 12px; overflow-wrap: anywhere }
+.xml { max-height: 320px; overflow: auto; font-size: 12px; background: var(--panel); padding: 10px; border-radius: 6px }
+@media (max-width: 600px) { .invoice-sheet { padding: 22px 18px } .inv-bottom { grid-template-columns: 1fr } .inv-meta { text-align: left } }
+@media print {
+  .no-print { display: none !important }
+  .invoice-page { background: #fff; padding: 0 }
+  .invoice-sheet { box-shadow: none; padding: 0; width: 100% }
+}
+.data td a b, .data td:nth-child(2) { white-space: nowrap }

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\CentralLoginController;
 use App\Http\Controllers\Web\FrontDeskController;
 use App\Http\Controllers\Web\GuestCheckinController;
+use App\Http\Controllers\Web\InvoiceController;
 use App\Http\Controllers\Web\SettingsController;
 use App\Http\Controllers\Web\SessionController;
 use Illuminate\Support\Facades\Route;
@@ -35,6 +36,13 @@ Route::middleware('tenant')->group(function () {
         Route::get('hoy', [FrontDeskController::class, 'today'])->name('today');
         Route::get('planning', [FrontDeskController::class, 'planning'])->name('planning');
         Route::post('alojamiento', [FrontDeskController::class, 'selectProperty'])->name('property.select');
+
+        // Facturación (Verifactu).
+        Route::get('facturas', [InvoiceController::class, 'index'])->name('invoices');
+        Route::get('facturas/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+        Route::post('reservas/{reservation}/facturar', [InvoiceController::class, 'storeForReservation'])->name('reservations.invoice');
+        Route::post('facturas/{invoice}/rectificar', [InvoiceController::class, 'rectify'])->name('invoices.rectify');
+        Route::post('facturas/{invoice}/anular', [InvoiceController::class, 'void'])->name('invoices.void');
 
         // Configuración del cliente: solo administradores (propietario con acceso a todo).
         Route::middleware('can:admin')->prefix('configuracion')->group(function () {

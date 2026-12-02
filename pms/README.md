@@ -160,6 +160,22 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 - `TENANT_MASTER_KEY` propia, o un KMS (pendiente: driver `kms`).
 - Cada celda tiene su propio Redis, su cola y su almacenamiento de ficheros.
 
+## Facturación con Verifactu
+
+Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.000 € en hostelería) o completa (F1, con nombre y NIF del cliente). Entran el alojamiento al 10 % y los extras con su tipo de IVA.
+
+- **Numeración:** por sociedad, serie y año (`S2026-000001`, `F2026-…`, `R2026-…`), correlativa y sin huecos. Se asigna con la serie bloqueada.
+- **Registros Verifactu:** cada factura genera un registro de alta (o de anulación). Cada registro lleva la huella SHA-256 encadenada con el anterior **de la misma sociedad**. La huella está verificada con los ejemplos oficiales de la AEAT (`tests/Unit/VerifactuHasherTest.php`). Se guardan la cadena exacta de entrada y el XML del registro.
+- **Inmutabilidad:** facturas, líneas y registros no se modifican ni se borran. Para devolver o corregir importes se emite una rectificativa por diferencias (R4/R5), y una factura emitida por error se anula con un registro de anulación. Una vez facturada la reserva, el folio queda cerrado.
+- **Cadena verificable:** en «Facturas» se recalculan todas las huellas de cada sociedad. Cualquier manipulación directa en la base de datos se detecta.
+- **Factura imprimible:** incluye el QR tributario (cotejo en la sede de la AEAT) y la leyenda VERI*FACTU.
+
+**Antes de producción:**
+- `VERIFACTU_MODE=simulated`: hoy los registros se aceptan con un CSV ficticio. Falta el envío SOAP a la AEAT con el certificado electrónico de cada sociedad, primero en su entorno de pruebas.
+- Validar el XML contra el XSD oficial.
+- Rellenar los datos del fabricante (`VERIFACTU_PRODUCER_*`) y presentar la declaración responsable del sistema.
+- Revisar con un asesor fiscal: casos de reservas cobradas por OTAs, tasa turística y exenciones.
+
 ## Pendiente
 
 - Interfaz: catálogo de productos por alojamiento, edición y baja de unidades, invitación de usuarios por email.
@@ -167,4 +183,5 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
 - Enrutador de webhooks de Channex y Stripe hacia la celda del cliente.
-- Facturación Verifactu y pagos reales (Stripe, Redsys).
+- Verifactu: envío real a la AEAT (SOAP con certificado), validación contra XSD, facturas fuera de reservas (TPV) y rectificativas parciales.
+- Pagos reales (Stripe, Redsys).
