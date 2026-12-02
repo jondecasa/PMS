@@ -11,7 +11,7 @@ class PlanningQuery
 {
     public const RESERVATION_FIELDS = [
         'id', 'unit_id', 'code', 'arrival', 'departure', 'status', 'channel', 'holder_name',
-        'holder_email', 'holder_phone', 'adults', 'children', 'total', 'paid', 'notes', 'ses_status', 'ses_reference',
+        'holder_email', 'holder_phone', 'adults', 'children', 'total', 'extras', 'paid', 'notes', 'ses_status', 'ses_reference',
         'online_checkin_at', 'eta',
     ];
 

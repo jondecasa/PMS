@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react'
 import { useCallback, useEffect, useState } from 'react'
 import { CHANNELS, STATUS_LABEL, eur, fmtDay, fromIso, getJson, todayIso, type ReservationDetail, type Shared } from '../lib'
 import { useUi } from './Layout'
+import FolioSection from './FolioSection'
 
 export default function ReservationDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const ui = useUi()
@@ -23,16 +24,22 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
     return () => removeEventListener('keydown', k)
   }, [onClose])
 
-  const act = (url: string, data: Record<string, string> = {}, close = false) => {
+  const [errors, setErrors] = useState<Record<string, string>>({})
+
+  const act = (url: string, data: Record<string, string> = {}, close = false, onDone?: () => void) => {
     setBusy(true)
+    setErrors({})
     router.post(url, data, {
       preserveScroll: true,
       preserveState: true,
       onSuccess: page => {
         const l = (page.props as unknown as Shared).flash?.checkin_link
         if (l) { setLink(l); setCopied(false) }
+        if (Object.keys((page.props as unknown as Shared).errors ?? {}).length) return
+        onDone?.()
         close ? onClose() : load()
       },
+      onError: errs => setErrors(errs),
       onFinish: () => setBusy(false),
     })
   }
@@ -104,14 +111,7 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
                 </div>
               )}
 
-              <h3>Folio</h3>
-              <table className="folio">
-                <tbody>
-                  <tr><td>Alojamiento · {r.nights} noches</td><td className="num">{eur(r.total)}</td></tr>
-                  <tr className="sub"><td>Pagado</td><td className="num">−{eur(r.paid)}</td></tr>
-                  <tr className="tot"><td>Pendiente</td><td className="num">{eur(Math.max(0, balance))}</td></tr>
-                </tbody>
-              </table>
+              <FolioSection r={r} busy={busy} act={act} errors={errors} />
             </div>
 
             <footer className="dr-foot">
