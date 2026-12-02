@@ -63,6 +63,12 @@ class Reservation extends Model
         return $this->belongsTo(Unit::class);
     }
 
+    /** Factura vigente de la reserva (null si no hay o se rectificó/anuló). */
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(\App\Modules\Invoicing\Models\Invoice::class);
+    }
+
     public function charges(): HasMany
     {
         return $this->hasMany(Charge::class)->orderBy('service_date')->orderBy('created_at');

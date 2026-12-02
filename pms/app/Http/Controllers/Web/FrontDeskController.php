@@ -95,9 +95,9 @@ class FrontDeskController extends Controller
     public function show(Reservation $reservation): JsonResponse
     {
         $reservation->load([
-            'unit:id,name,unit_type_id', 'unit.unitType:id,name,capacity', 'property:id,name',
+            'unit:id,name,unit_type_id', 'unit.unitType:id,name,capacity', 'property:id,name,legal_entity_id',
             'guests:id,reservation_id,first_name,last_name,document_type,nationality,is_holder',
-            'charges.author:id,name', 'charges.voider:id,name',
+            'charges.author:id,name', 'charges.voider:id,name', 'invoice', 'property.legalEntity:id,name,tax_id',
         ]);
 
         return response()->json([
@@ -118,7 +118,13 @@ class FrontDeskController extends Controller
             ]),
             'nights' => $reservation->nights(),
             'balance' => $this->desk->balance($reservation),
-            'folio_open' => in_array($reservation->status, Folio::OPEN, true),
+            'folio_open' => in_array($reservation->status, Folio::OPEN, true) && ! $reservation->invoice_id,
+            'invoice' => $reservation->invoice?->only('id', 'number', 'type', 'total', 'status'),
+            'invoices' => \App\Modules\Invoicing\Models\Invoice::where('reservation_id', $reservation->id)
+                ->orderBy('created_at')->get(['id', 'number', 'type', 'total', 'status', 'issue_date']),
+            'can_invoice' => ! $reservation->invoice_id
+                && in_array($reservation->status, [Reservation::CONFIRMED, Reservation::CHECKED_IN, Reservation::CHECKED_OUT], true)
+                && (bool) $reservation->property->legalEntity?->tax_id,
         ]);
     }
 

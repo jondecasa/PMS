@@ -70,6 +70,9 @@ class Folio
         if (! in_array($r->status, self::OPEN, true)) {
             throw new UnitNotAvailable('El folio está cerrado: la reserva ya salió o está cancelada.');
         }
+        if ($r->invoice_id) {
+            throw new UnitNotAvailable('La reserva ya está facturada: para cambiar el folio, emite una rectificativa.');
+        }
     }
 
     private function recalculate(Reservation $r): void

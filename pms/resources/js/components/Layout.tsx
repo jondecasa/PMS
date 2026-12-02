@@ -16,6 +16,7 @@ export const useUi = () => useContext(UiCtx)!
 const NAV = [
   { href: '/hoy', label: 'Hoy', hint: 'Llegadas, salidas y limpieza', match: '/hoy' },
   { href: '/planning', label: 'Planning', hint: 'Calendario de ocupación', match: '/planning' },
+  { href: '/facturas', label: 'Facturas', hint: 'Verifactu', match: '/facturas' },
 ]
 
 interface Toast { id: number; text: string; tone: 'ok' | 'error'; undo?: Shared['flash']['undo'] }
