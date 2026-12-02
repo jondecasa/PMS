@@ -45,7 +45,12 @@ class Reservation extends Model
         'checked_out_at' => 'datetime',
         'signed_at' => 'datetime',
         'ses_sent_at' => 'datetime',
+        'checkin_link_sent_at' => 'datetime',
+        'online_checkin_at' => 'datetime',
     ];
+
+    /** El hash del enlace de check-in nunca sale del servidor. */
+    protected $hidden = ['checkin_token_hash'];
 
     public function property(): BelongsTo
     {

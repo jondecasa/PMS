@@ -21,11 +21,15 @@ export interface Reservation {
   notes: string | null
   ses_status: 'pending' | 'queued' | 'sent' | 'failed'
   ses_reference: string | null
+  online_checkin_at: string | null
+  eta: string | null
   unit?: { id: string; name: string }
 }
 
 export interface ReservationDetail extends Reservation {
   nights: number
+  signed_at: string | null
+  checkin_link_sent_at: string | null
   balance: string
   unit: { id: string; name: string; unit_type: { name: string; capacity: number } }
   guests: { id: string; first_name: string; last_name: string; document_type: string; nationality: string; is_holder: boolean }[]
@@ -43,6 +47,7 @@ export interface Shared {
     undo: { id: string; unit_id: string; arrival: string; departure: string } | null
     opened: string | null
     checked_in: string | null
+    checkin_link: string | null
   }
   errors: Record<string, string>
   [key: string]: unknown

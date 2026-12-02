@@ -30,6 +30,7 @@ class HandleInertiaRequests extends Middleware
                 'undo' => fn () => $request->session()->get('undo'),
                 'opened' => fn () => $request->session()->get('opened'),
                 'checked_in' => fn () => $request->session()->get('checked_in'),
+                'checkin_link' => fn () => $request->session()->get('checkin_link'),
             ],
         ];
     }

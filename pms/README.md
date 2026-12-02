@@ -76,6 +76,14 @@ php artisan serve --port=8000
    - **Planning**: arrastrar para mover reservas, con validación en el servidor y opción de deshacer.
    - **Ficha de reserva**: folio, cobro, check-out y cancelación.
    - **Check-in**: OCR simulado, firma y pago. Guarda los documentos cifrados y envía el parte a SES.
+   - **Check-in online del huésped**: desde la ficha de una reserva confirmada se envía por email (o se copia) un enlace `/checkin/{token}` en el subdominio del alojamiento. El huésped registra documentos, firma y hora de llegada desde el móvil, y recepción recibe los datos ya cargados en el check-in.
+
+Seguridad del enlace de check-in online:
+- Token aleatorio de 48 caracteres; en la base de datos solo se guarda su SHA-256.
+- Solo funciona en el subdominio de su alojamiento.
+- Caduca con la salida o la cancelación, y generar uno nuevo anula el anterior.
+- Se puede enviar una sola vez, con límite de 30 peticiones por minuto.
+- La página nunca muestra datos personales guardados: solo el nombre de pila, las fechas y la unidad.
 
 En local, `CENTRAL_DOMAIN=localhost`: los navegadores resuelven `*.localhost` sin tocar el fichero hosts. Además, `QUEUE_CONNECTION=sync` hace que el parte a SES se envíe al momento. En producción se usa `database` o `redis` con un worker (`php artisan queue:work`).
 
@@ -138,7 +146,7 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 
 ## Pendiente
 
-- Interfaz: check-in online del huésped, cargos extra en el folio, varias propiedades por cliente, gestión de usuarios.
+- Interfaz: cargos extra en el folio, varias propiedades por cliente, gestión de usuarios.
 - OCR real de documentos y envío real a SES.Hospedajes (ahora simulado).
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).

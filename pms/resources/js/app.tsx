@@ -6,7 +6,8 @@ import './styles.css'
 const pages = import.meta.glob('./Pages/**/*.tsx', { eager: true })
 
 createInertiaApp({
-  title: title => (title ? `${title} · Recepción` : 'Recepción'),
+  // Las páginas del huésped no llevan el sufijo "Recepción".
+  title: title => (!title ? 'Recepción' : title.startsWith('Check-in online') ? title : `${title} · Recepción`),
   resolve: name => {
     const page = pages[`./Pages/${name}.tsx`]
     if (!page) throw new Error(`Página no encontrada: ${name}`)

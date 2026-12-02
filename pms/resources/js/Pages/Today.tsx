@@ -49,6 +49,7 @@ function Today({ stats, arrivals, departures, in_house, units }: Props) {
                 <b>{r.holder_name}</b>
                 <small>
                   {r.unit?.name} · {nightsOf(r)} n · {r.adults + r.children} pax
+                  {r.status === 'confirmed' && r.online_checkin_at ? ` · pre-check-in hecho${r.eta ? `, llega ${r.eta}` : ''}` : ''}
                   {r.status !== 'confirmed' ? ` · ${STATUS_LABEL[r.status]}` : ''}
                   {balance(r) > 0 ? ` · debe ${eur(balance(r))}` : ''}
                 </small>

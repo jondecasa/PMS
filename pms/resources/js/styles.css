@@ -318,3 +318,21 @@ label .err { font-weight: 600 }
 label.check { display: flex; align-items: center; gap: 8px; font-weight: 500 }
 label.check input { width: 18px; min-height: 0; accent-color: var(--brand) }
 code { font-size: 13px; background: var(--panel); padding: 1px 5px; border-radius: 4px }
+
+/* ---------- check-in online del huésped (móvil, siempre en claro) ---------- */
+.guest-page { min-height: 100vh; background: #e9f1f3; color-scheme: light; --bg: #fff; --panel: #f5f8f9; --line: #e2e9ec; --ink: #13293d; --muted: #5b6f7c; --brand: #0f4c5c; --brand-ink: #fff; --brand-soft: #cfe3e8; color: var(--ink) }
+.guest-shell { max-width: 480px; margin: 0 auto; background: #fff; min-height: 100vh; box-shadow: var(--shadow) }
+.guest-shell h1 { font-size: 24px }
+.guest-shell .grid2 { grid-template-columns: 1fr }
+.guest-shell .scanner { grid-template-columns: 1fr }
+.guest-shell .pad { padding: 20px 20px 32px }
+.guest-shell label.check { align-items: flex-start; font-size: 14px; color: var(--ink) }
+.guest-shell label.check input { margin-top: 3px }
+.btn.grow { flex: 1 }
+.pad > .row { margin-top: 6px }
+.btn.block + .btn.block { margin-top: 8px }
+@media (min-width: 520px) { .guest-page { padding: 24px 0 } .guest-shell { min-height: auto; border-radius: 20px; overflow: hidden } }
+.online-box { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--brand-soft); border-radius: var(--r) }
+.link-row { display: flex; gap: 8px }
+.link-row input { font-size: 13px; min-height: 32px; padding: 4px 8px }
+.badge-online { font-size: 11px; font-weight: 700; color: var(--ok) }
