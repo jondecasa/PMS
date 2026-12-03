@@ -222,6 +222,9 @@ class FrontDeskController extends Controller
             'signed.accepted' => 'Falta la firma del titular.',
         ]);
 
+        if ($errors = FrontDesk::guestErrors($data['guests'], $reservation->arrival->toDateString())) {
+            throw \Illuminate\Validation\ValidationException::withMessages($errors);
+        }
         $balance = $this->desk->balance($reservation);
         $amount = $data['payment'] === 'later' || bccomp($balance, '0', 2) <= 0 ? null : $balance;
         $r = $this->desk->checkIn($reservation, $data['guests'], $amount);
@@ -244,7 +247,47 @@ class FrontDeskController extends Controller
             'birth_date' => $g->birth_date,
             'document_issued_at' => $g->document_issued_at?->toDateString() ?? '',
             'sex' => $g->sex ?? 'X',
+            'second_last_name' => $g->second_last_name ?? '',
+            'document_support' => $g->document_support ?? '',
+            'address' => $g->address ?? '',
+            'postal_code' => $g->postal_code ?? '',
+            'country' => $g->country ?? '',
+            'municipality_code' => $g->municipality_code ?? '',
+            'municipality_name' => $g->municipality_name ?? '',
+            'phone' => $g->phone ?? '',
+            'email' => $g->email ?? '',
+            'kinship' => $g->kinship ?? '',
         ]));
+    }
+
+    /**
+     * Reenvía el parte de viajeros a SES.Hospedajes tras un rechazo o con
+     * datos que faltaban. Si llegan huéspedes, sustituyen a los registrados.
+     */
+    public function resendTravellerReport(Request $request, Reservation $reservation): RedirectResponse
+    {
+        if (! in_array($reservation->status, [Reservation::CHECKED_IN, Reservation::CHECKED_OUT], true)) {
+            return back()->with('error', __('El parte se envía al hacer el check-in.'));
+        }
+        if (in_array($reservation->ses_status, ['sent', 'submitted'], true)) {
+            return back()->with('error', __('El parte ya está enviado.'));
+        }
+
+        if ($request->has('guests')) {
+            $data = $request->validate(FrontDesk::guestRules());
+            if ($errors = FrontDesk::guestErrors($data['guests'], $reservation->arrival->toDateString())) {
+                throw \Illuminate\Validation\ValidationException::withMessages($errors);
+            }
+            $this->desk->storeGuests($reservation, $data['guests']);
+        }
+
+        $reservation->forceFill(['ses_status' => 'queued', 'ses_error' => null, 'ses_lot' => null])->save();
+        \App\Modules\Reservations\Jobs\SendTravellerReport::dispatch($reservation->id);
+        $reservation->refresh();
+
+        return $reservation->ses_status === 'failed'
+            ? back()->with('error', __('El parte sigue sin poder enviarse: :error', ['error' => $reservation->ses_error]))
+            : back()->with('success', __('Parte de viajeros enviado a SES.Hospedajes.'));
     }
 
     /** Genera el enlace de check-in online y, si se pide, lo envía por email al titular. */

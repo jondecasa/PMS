@@ -562,3 +562,11 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .profile-link:hover { background: rgb(255 255 255 / .08) }
 .profile-link.on { background: rgb(255 255 255 / .12) }
 .settings.narrow { max-width: 760px }
+
+/* ---------- Parte de viajeros (SES.Hospedajes) ---------- */
+.guest-sub { margin-top: 6px; display: flex; align-items: center; gap: 10px; font-size: 14px }
+.ses-error { margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--hot) 11%, var(--bg)); color: var(--ink); font-size: 13px; white-space: pre-line }
+.ses-actions { margin-top: 8px }
+.ses-edit { grid-column: 1 / -1; display: grid; gap: 12px; margin-top: 6px }
+.ses-guest { border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin: 0 }
+.ses-guest legend { font-weight: 700; padding: 0 6px }

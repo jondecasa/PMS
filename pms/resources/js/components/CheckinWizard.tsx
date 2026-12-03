@@ -20,11 +20,12 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
   useEffect(() => {
     getJson<ReservationDetail>(`/reservas/${id}`).then(d => {
       setR(d)
-      setGuests(Array.from({ length: Math.max(1, d.adults) }, emptyGuest))
+      // El primer huésped hereda el contacto de la reserva.
+      setGuests(Array.from({ length: Math.max(1, d.adults + (d.children ?? 0)) }, (_, i) => i === 0 ? { ...emptyGuest(), phone: d.holder_phone ?? '', email: d.holder_email ?? '' } : emptyGuest()))
       // Si el huésped hizo el check-in online, se cargan sus datos para revisarlos y la firma ya consta.
       if (d.online_checkin_at) {
         setSigned(true)
-        getJson<GuestForm[]>(`/reservas/${id}/huespedes`).then(gs => gs.length && setGuests(gs))
+        getJson<GuestForm[]>(`/reservas/${id}/huespedes`).then(gs => gs.length && setGuests(gs.map(g => ({ ...emptyGuest(), ...g }))))
       }
       const b = Math.max(0, parseFloat(d.balance))
       setDue(b)
@@ -57,7 +58,7 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
     return <div className="overlay center"><div className="wizard"><div className="wz-body"><p className="muted">{t('Cargando…')}</p></div></div></div>
   }
 
-  const canNext = step === 0 ? guests.every(guestOk) : step === 1 ? signed : true
+  const canNext = step === 0 ? guests.every((g, i) => guestOk(g, r.arrival, i === 0)) : step === 1 ? signed : true
 
   return (
     <div className="overlay center">
@@ -80,9 +81,9 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
               {r.online_checkin_at && <p className="banner">{r.eta ? t('El huésped completó el check-in online (llega :eta). Revisa sus datos con el documento original y continúa.', { eta: r.eta }) : t('El huésped completó el check-in online. Revisa sus datos con el documento original y continúa.')}</p>}
               {guests.map((g, i) => (
                 <section key={i} className="guest-card">
-                  <h3>{t('Huésped')} {i + 1}{i === 0 ? t(' · titular') : ''} {guestOk(g) && <span className="ok">{t('Datos completos')}</span>}</h3>
+                  <h3>{t('Huésped')} {i + 1}{i === 0 ? t(' · titular') : ''} {guestOk(g, r.arrival, i === 0) && <span className="ok">{t('Datos completos')}</span>}</h3>
                   {!g.document_number && <DocScanner onScan={() => setGuests(gs => gs.map((x, j) => (j === i ? sampleGuest(i, r.holder_name) : x)))} />}
-                  <GuestFields g={g} errors={guestErrors(i)} onChange={ng => setGuests(gs => gs.map((x, j) => (j === i ? ng : x)))} />
+                  <GuestFields g={g} errors={guestErrors(i)} arrival={r.arrival} first={guests[0]} contactRequired={i === 0} onChange={ng => setGuests(gs => gs.map((x, j) => (j === i ? ng : x)))} />
                 </section>
               ))}
               <p className="muted small">{t('Datos del parte de viajeros (RD 933/2021). El número de documento y la fecha de nacimiento se guardan cifrados con la clave de este alojamiento.')}</p>
@@ -123,7 +124,9 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
               <ul className="checks">
                 <li className="ok">{tn(guests.length, ':n huésped registrado con documento cifrado', ':n huéspedes registrados con documento cifrado')}</li>
                 <li className={r.ses_status === 'sent' ? 'ok' : ''}>
-                  {r.ses_status === 'sent' ? t('Parte enviado a SES.Hospedajes · acuse :ses_reference', { ses_reference: r.ses_reference }) : t('Parte de viajeros en cola de envío')}
+                  {r.ses_status === 'sent' ? t('Parte enviado a SES.Hospedajes · comunicación :ses_reference', { ses_reference: r.ses_reference })
+                    : r.ses_status === 'failed' ? <span className="err">{t('Parte no enviado: :error', { error: r.ses_error ?? '' })}</span>
+                      : t('Parte de viajeros enviado; esperando la respuesta del Ministerio')}
                 </li>
                 <li className="ok">{pay === 'later' || due === 0 ? t('Sin cobro ahora') : (pay === 'card' ? t('Cobrados :amount con tarjeta', { amount: eur(due) }) : t('Cobrados :amount en efectivo', { amount: eur(due) }))}</li>
               </ul>

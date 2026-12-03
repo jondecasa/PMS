@@ -56,6 +56,9 @@ class GuestCheckinController extends Controller
             'consent.accepted' => 'Necesitamos tu conformidad para registrar los datos.',
         ]);
 
+        if ($errors = FrontDesk::guestErrors($data['guests'], $r->arrival->toDateString())) {
+            throw \Illuminate\Validation\ValidationException::withMessages($errors);
+        }
         $this->online->complete($r, $data['guests'], $data['eta']);
 
         return back();

@@ -91,6 +91,7 @@ class FolioChargesTest extends TestCase
             'guests' => [[
                 'first_name' => 'Pierre', 'last_name' => 'Lefèvre', 'document_type' => 'PASAPORTE', 'document_number' => '19AB12345',
                 'nationality' => 'FR', 'birth_date' => '1980-05-02', 'sex' => 'M',
+                'address' => '3 rue de Rivoli', 'postal_code' => '75001', 'country' => 'FR', 'municipality_name' => 'Paris', 'phone' => '+33600000000',
             ]],
             'signed' => true, 'payment' => 'card', // paga el alojamiento
         ])->assertSessionHas('checked_in');

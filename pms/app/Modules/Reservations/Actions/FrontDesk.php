@@ -5,7 +5,10 @@ namespace App\Modules\Reservations\Actions;
 use App\Modules\Reservations\Exceptions\UnitNotAvailable;
 use App\Modules\Reservations\Jobs\SendTravellerReport;
 use App\Modules\Reservations\Models\Reservation;
+use App\Modules\Ses\Codes;
+use App\Modules\Ses\Countries;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 /** Operaciones de recepción sobre una reserva: entrada, salida, cobro y cancelación. */
 class FrontDesk
@@ -59,11 +62,21 @@ class FrontDesk
                 'first_name' => $g['first_name'],
                 'last_name' => $g['last_name'],
                 'document_type' => $g['document_type'],
-                'document_number' => $g['document_number'],
+                'document_number' => $g['document_number'] ?? null,
                 'birth_date' => $g['birth_date'],
                 'document_issued_at' => $g['document_issued_at'] ?? null,
                 'nationality' => strtoupper($g['nationality']),
                 'sex' => $g['sex'] ?? null,
+                'second_last_name' => $g['second_last_name'] ?? null,
+                'document_support' => isset($g['document_support']) ? strtoupper($g['document_support']) : null,
+                'address' => $g['address'] ?? null,
+                'postal_code' => $g['postal_code'] ?? null,
+                'country' => isset($g['country']) ? strtoupper($g['country']) : null,
+                'municipality_code' => strtoupper($g['country'] ?? '') === 'ES' ? ($g['municipality_code'] ?? null) : null,
+                'municipality_name' => $g['municipality_name'] ?? null,
+                'phone' => $g['phone'] ?? null,
+                'email' => $g['email'] ?? null,
+                'kinship' => $g['kinship'] ?? null,
             ]);
         }
     }
@@ -76,12 +89,51 @@ class FrontDesk
             'guests.*.first_name' => ['required', 'string', 'max:80'],
             'guests.*.last_name' => ['required', 'string', 'max:120'],
             'guests.*.document_type' => ['required', 'in:DNI,NIE,PASAPORTE'],
-            'guests.*.document_number' => ['required', 'string', 'max:20'],
+            'guests.*.document_number' => ['nullable', 'string', 'max:20'], // obligatorio para adultos: guestErrors()
             'guests.*.nationality' => ['required', 'string', 'size:2'],
             'guests.*.birth_date' => ['required', 'date_format:Y-m-d', 'before:today'],
             'guests.*.document_issued_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'guests.*.sex' => ['nullable', 'in:M,F,X'],
+            // Datos del parte de viajeros de SES.Hospedajes (RD 933/2021).
+            'guests.*.second_last_name' => ['nullable', 'required_if:guests.*.document_type,DNI,NIE', 'string', 'max:50'],
+            'guests.*.document_support' => ['nullable', 'string', 'max:9'], // obligatorio con DNI/NIE: guestErrors()
+            'guests.*.address' => ['required', 'string', 'max:100'],
+            'guests.*.postal_code' => ['required', 'string', 'max:20'],
+            'guests.*.country' => ['required', 'string', 'size:2', Rule::in(array_keys(Countries::ALPHA3))],
+            'guests.*.municipality_code' => ['nullable', 'required_if:guests.*.country,ES', 'digits:5'],
+            'guests.*.municipality_name' => ['nullable', 'required_unless:guests.*.country,ES', 'string', 'max:100'],
+            'guests.*.phone' => ['nullable', 'string', 'max:20'],
+            'guests.*.email' => ['nullable', 'email', 'max:250'],
+            'guests.0.phone' => ['nullable', 'required_without:guests.0.email', 'string', 'max:20'],
+            'guests.*.kinship' => ['nullable', Rule::in(array_keys(Codes::KINSHIP))],
         ];
+    }
+
+    /**
+     * Comprobaciones entre campos de los huéspedes: los menores necesitan su
+     * parentesco con un adulto del grupo (RD 933/2021).
+     *
+     * @param  array<int, array<string, mixed>>  $guests
+     * @return array<string, string>  campo => error
+     */
+    public static function guestErrors(array $guests, string $arrival): array
+    {
+        $errors = [];
+        $adultOn = \Carbon\CarbonImmutable::parse($arrival)->subYears(18)->toDateString();
+        foreach (array_values($guests) as $i => $g) {
+            $minor = ($g['birth_date'] ?? '') > $adultOn;
+            if (! $minor && empty($g['document_number'])) {
+                $errors["guests.{$i}.document_number"] = __('Falta el número de documento.');
+            }
+            if (! empty($g['document_number']) && in_array($g['document_type'] ?? '', Codes::SPANISH_DOCUMENTS, true) && empty($g['document_support'])) {
+                $errors["guests.{$i}.document_support"] = __('Falta el número de soporte del documento.');
+            }
+            if ($minor && empty($g['kinship'])) {
+                $errors["guests.{$i}.kinship"] = __('Es menor de edad: indica su parentesco con un adulto del grupo.');
+            }
+        }
+
+        return $errors;
     }
 
     public function checkOut(Reservation $r): Reservation

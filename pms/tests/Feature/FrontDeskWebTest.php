@@ -43,6 +43,8 @@ class FrontDeskWebTest extends TestCase
         return [
             'first_name' => $name, 'last_name' => 'Prueba', 'document_type' => 'DNI', 'document_number' => '48213765K',
             'nationality' => 'ES', 'birth_date' => '1988-04-12', 'document_issued_at' => '2021-06-03', 'sex' => 'F',
+            'second_last_name' => 'Gómez', 'document_support' => 'BAA123456',
+            'address' => 'C/ Mayor 1', 'postal_code' => '28013', 'country' => 'ES', 'municipality_code' => '28079', 'phone' => '600000000',
         ];
     }
 
@@ -137,7 +139,7 @@ class FrontDeskWebTest extends TestCase
                 'guests' => [['first_name' => 'Lucía']],
                 'payment' => 'card',
             ])
-            ->assertSessionHasErrors(['signed', 'guests.0.document_number', 'guests.0.birth_date']);
+            ->assertSessionHasErrors(['signed', 'guests.0.birth_date', 'guests.0.address', 'guests.0.postal_code']);
     }
 
     public function test_no_se_puede_hacer_check_in_de_una_llegada_futura(): void

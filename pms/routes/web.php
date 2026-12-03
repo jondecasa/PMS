@@ -71,6 +71,7 @@ Route::middleware('tenant')->group(function () {
             Route::post('reservas/{reservation}/cancelar', [FrontDeskController::class, 'cancel'])->name('reservations.cancel');
             Route::get('reservas/{reservation}/huespedes', [FrontDeskController::class, 'guests'])->name('reservations.guests');
             Route::post('reservas/{reservation}/enlace-checkin', [FrontDeskController::class, 'checkinLink'])->name('reservations.checkin-link');
+            Route::post('reservas/{reservation}/parte-ses', [FrontDeskController::class, 'resendTravellerReport'])->name('reservations.ses');
         });
 
         // Cobros con tarjeta (enlace de pago, fianzas).
@@ -112,6 +113,8 @@ Route::middleware('tenant')->group(function () {
             Route::post('sociedades/{entity}/certificado', [\App\Http\Controllers\Web\FiscalSettingsController::class, 'storeCertificate'])->middleware('throttle:10,1');
             Route::post('sociedades/{entity}/certificado-pruebas', [\App\Http\Controllers\Web\FiscalSettingsController::class, 'testCertificate'])->middleware('throttle:6,1');
             Route::delete('sociedades/{entity}/certificado', [\App\Http\Controllers\Web\FiscalSettingsController::class, 'destroyCertificate']);
+            // Credenciales del servicio web de SES.Hospedajes (parte de viajeros).
+            Route::put('sociedades/{entity}/ses', [\App\Http\Controllers\Web\FiscalSettingsController::class, 'updateSes']);
             Route::post('alojamientos', [SettingsController::class, 'storeProperty']);
             Route::put('alojamientos/{property}', [SettingsController::class, 'updateProperty']);
             Route::post('tipologias', [SettingsController::class, 'storeUnitType']);

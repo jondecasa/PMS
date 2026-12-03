@@ -23,8 +23,9 @@ export interface Reservation {
   extras: string
   paid: string
   notes: string | null
-  ses_status: 'pending' | 'queued' | 'sent' | 'failed'
+  ses_status: 'pending' | 'queued' | 'submitted' | 'sent' | 'failed'
   ses_reference: string | null
+  ses_error?: string | null
   online_checkin_at: string | null
   eta: string | null
   unit?: { id: string; name: string }

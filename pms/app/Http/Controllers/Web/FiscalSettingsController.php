@@ -48,6 +48,37 @@ class FiscalSettingsController extends Controller
             : __(':name factura con Verifactu.', ['name' => $entity->name]));
     }
 
+    /**
+     * Credenciales del servicio web de SES.Hospedajes de la sociedad (arrendador).
+     * La contraseña se guarda cifrada; vacía = se mantiene la que había.
+     */
+    public function updateSes(Request $request, LegalEntity $entity): RedirectResponse
+    {
+        $data = $request->validate([
+            'ses_landlord_code' => ['nullable', 'string', 'regex:/^\d{10}$/'],
+            'ses_ws_user' => ['nullable', 'required_with:ses_landlord_code', 'string', 'max:50'],
+            'ses_ws_password' => ['nullable', 'string', 'max:200'],
+        ], ['ses_landlord_code.regex' => __('El código de arrendador tiene 10 dígitos.')]);
+
+        $data += ['ses_landlord_code' => null, 'ses_ws_user' => null, 'ses_ws_password' => null];
+        if (! $data['ses_landlord_code']) {
+            $entity->update(['ses_landlord_code' => null, 'ses_ws_user' => null, 'ses_ws_password' => null]);
+
+            return back()->with('success', __('Credenciales de SES.Hospedajes de :name borradas.', ['name' => $entity->name]));
+        }
+        if (! $entity->ses_ws_password && ! $data['ses_ws_password']) {
+            throw ValidationException::withMessages(['ses_ws_password' => __('Falta la contraseña del servicio web.')]);
+        }
+
+        $entity->update(array_filter([
+            'ses_landlord_code' => $data['ses_landlord_code'],
+            'ses_ws_user' => $data['ses_ws_user'],
+            'ses_ws_password' => $data['ses_ws_password'] ?: null,
+        ]));
+
+        return back()->with('success', __('Credenciales de SES.Hospedajes de :name guardadas.', ['name' => $entity->name]));
+    }
+
     public function storeCertificate(Request $request, LegalEntity $entity): RedirectResponse
     {
         $request->validate([

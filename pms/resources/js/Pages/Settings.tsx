@@ -285,6 +285,7 @@ interface Entity {
   id: string; name: string; tax_id: string | null; address: string | null; postal_code: string | null; city: string | null; province: string | null; properties_count: number
   tax_system: 'verifactu' | 'ticketbai'; tbai_territory: string | null; tbai_certificate_info: CertInfo | null
   invoices_count: number; suggested_territory: string | null
+  ses_landlord_code: string | null; ses_ws_user: string | null; ses_has_password: boolean
 }
 interface PType { id: string; name: string; capacity: number; base_rate: string; description: string | null; units_count: number; properties: string[] }
 interface PUnit {
@@ -309,6 +310,7 @@ interface Props {
   payment_accounts: PayItem[]
   payments_mode: 'stripe' | 'simulated'
   tbai: { mode: 'simulated' | 'pruebas' | 'produccion'; territories: Record<string, string> }
+  ses: { mode: 'simulated' | 'pruebas' | 'produccion' }
 }
 
 const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
@@ -591,15 +593,17 @@ function NewUnits({ property, types }: { property: Prop; types: PType[] }) {
 
 // ---------- sociedades ----------
 
-function Entities({ entities, tbai }: Props) {
+function Entities({ entities, tbai, ses: { mode: sesMode } }: Props) {
   const [editing, setEditing] = useState<Entity | 'new' | null>(null)
   const [fiscal, setFiscal] = useState<string | null>(null)
+  const [ses, setSes] = useState<string | null>(null)
   const fiscalEntity = entities.find(e => e.id === fiscal)
+  const sesEntity = entities.find(e => e.id === ses)
   return (
     <section className="settings">
       <p className="muted">{t('Cada sociedad (NIF) tiene sus propias series de facturas y su sistema fiscal: Verifactu en territorio común o TicketBAI si su domicilio fiscal está en Araba, Bizkaia o Gipuzkoa.')}</p>
       <table className="data">
-        <thead><tr><th>{t('Razón social')}</th><th>{t('NIF')}</th><th>{t('Localidad')}</th><th className="num">{t('Alojamientos')}</th><th>{t('Facturación')}</th><th /></tr></thead>
+        <thead><tr><th>{t('Razón social')}</th><th>{t('NIF')}</th><th>{t('Localidad')}</th><th className="num">{t('Alojamientos')}</th><th>{t('Facturación')}</th><th>{t('SES.Hospedajes')}</th><th /></tr></thead>
         <tbody>
           {entities.map(en => (
             <tr key={en.id}>
@@ -609,9 +613,11 @@ function Entities({ entities, tbai }: Props) {
                 {en.tax_system === 'ticketbai' && !en.tbai_certificate_info && <><br /><small className="err">{t('Falta el certificado')}</small></>}
                 {en.tax_system === 'verifactu' && en.suggested_territory && <><br /><small className="err">{t('Domicilio en :territory: le corresponde TicketBAI', { territory: tbai.territories[en.suggested_territory] })}</small></>}
               </td>
+              <td>{en.ses_landlord_code ? <>{t('Arrendador')} {en.ses_landlord_code}</> : <small className={sesMode === 'simulated' ? 'muted' : 'err'}>{t('Sin credenciales')}</small>}</td>
               <td className="num">
-                <button className="btn sm ghost" onClick={() => { setFiscal(null); setEditing(en) }}>{t('Editar')}</button>{' '}
-                <button className="btn sm ghost" onClick={() => { setEditing(null); setFiscal(en.id) }}>{t('Sistema fiscal')}</button>
+                <button className="btn sm ghost" onClick={() => { setFiscal(null); setSes(null); setEditing(en) }}>{t('Editar')}</button>{' '}
+                <button className="btn sm ghost" onClick={() => { setEditing(null); setSes(null); setFiscal(en.id) }}>{t('Sistema fiscal')}</button>{' '}
+                <button className="btn sm ghost" onClick={() => { setEditing(null); setFiscal(null); setSes(en.id) }}>{t('SES.Hospedajes')}</button>
               </td>
             </tr>
           ))}
@@ -620,7 +626,31 @@ function Entities({ entities, tbai }: Props) {
       <button className="btn primary" onClick={() => { setFiscal(null); setEditing('new') }}>{t('Nueva sociedad')}</button>
       {editing && <EntityForm en={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />}
       {fiscalEntity && <FiscalForm key={fiscalEntity.id} en={fiscalEntity} tbai={tbai} onDone={() => setFiscal(null)} />}
+      {sesEntity && <SesForm key={sesEntity.id} en={sesEntity} mode={sesMode} onDone={() => setSes(null)} />}
     </section>
+  )
+}
+
+/** Credenciales del servicio web de SES.Hospedajes (parte de viajeros) de una sociedad. */
+function SesForm({ en, mode, onDone }: { en: Entity; mode: string; onDone: () => void }) {
+  const f = useForm({ ses_landlord_code: en.ses_landlord_code ?? '', ses_ws_user: en.ses_ws_user ?? '', ses_ws_password: '' })
+  const save = (e: React.FormEvent) => { e.preventDefault(); f.put(`/configuracion/sociedades/${en.id}/ses`, { preserveScroll: true, onSuccess: () => f.setData('ses_ws_password', '') }) }
+  return (
+    <form className="panel-form" onSubmit={save}>
+      <h3>{t('SES.Hospedajes de :name', { name: en.name })}</h3>
+      <p className="small muted">{t('El parte de viajeros se envía con las credenciales del servicio web que da el Ministerio del Interior al registrar la sociedad como arrendador en SES.Hospedajes (distintas de las del portal). El código de cada establecimiento se pone en el alojamiento.')}</p>
+      {mode === 'simulated' && <p className="banner">{t('Modo simulado: los partes se validan pero no se envían al Ministerio.')}</p>}
+      <div className="grid2">
+        <label>{t('Código de arrendador')}<input value={f.data.ses_landlord_code} maxLength={10} inputMode="numeric" placeholder="0000000000" onChange={e => f.setData('ses_landlord_code', e.target.value.replace(/\D/g, ''))} /><Err m={f.errors.ses_landlord_code} /></label>
+        <label>{t('Usuario del servicio web')}<input value={f.data.ses_ws_user} onChange={e => f.setData('ses_ws_user', e.target.value)} autoComplete="off" /><Err m={f.errors.ses_ws_user} /></label>
+        <label className="span2">{t('Contraseña del servicio web')}<input type="password" value={f.data.ses_ws_password} onChange={e => f.setData('ses_ws_password', e.target.value)} autoComplete="new-password" placeholder={en.ses_has_password ? t('Guardada · déjala vacía para mantenerla') : ''} /><Err m={f.errors.ses_ws_password} /></label>
+      </div>
+      <p className="small muted">{t('La contraseña se guarda cifrada con la clave de tu cuenta y nunca se muestra. Para quitar las credenciales, vacía el código de arrendador y guarda.')}</p>
+      <div className="row gap">
+        <button className="btn primary" disabled={f.processing}>{t('Guardar')}</button>
+        <button type="button" className="btn ghost" onClick={onDone}>{t('Cerrar')}</button>
+      </div>
+    </form>
   )
 }
 

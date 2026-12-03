@@ -20,13 +20,14 @@ class LegalEntity extends Model
 
     protected $guarded = ['id', 'tenant_id'];
 
-    /** El certificado y su contraseña nunca salen hacia el navegador. */
-    protected $hidden = ['tbai_certificate', 'tbai_certificate_password'];
+    /** El certificado y las contraseñas nunca salen hacia el navegador. */
+    protected $hidden = ['tbai_certificate', 'tbai_certificate_password', 'ses_ws_password'];
 
     protected $casts = [
         'tbai_certificate' => TenantEncrypted::class,
         'tbai_certificate_password' => TenantEncrypted::class,
         'tbai_certificate_info' => 'array',
+        'ses_ws_password' => TenantEncrypted::class,
     ];
 
     public function usesTicketBai(): bool

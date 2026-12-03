@@ -5,6 +5,7 @@ import { useUi } from './Layout'
 import FolioSection from './FolioSection'
 import InvoiceBox from './InvoiceBox'
 import CardPayments from './CardPayments'
+import SesReport from './SesReport'
 import { useCan } from './useCan'
 import { t, tn } from '../i18n'
 
@@ -91,13 +92,7 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
                   {r.online_checkin_at ? (r.eta ? t('Completado por el huésped · llega :eta', { eta: r.eta }) : t('Completado por el huésped'))
                     : r.checkin_link_sent_at ? t('Enlace enviado, pendiente de completar') : t('Sin enviar')}
                 </dd>
-                <dt>{t('Parte de viajeros')}</dt>
-                <dd>
-                  {r.ses_status === 'sent' ? t('Enviado a SES.Hospedajes · acuse :ses_reference', { ses_reference: r.ses_reference })
-                    : r.ses_status === 'queued' ? t('En cola de envío a SES.Hospedajes')
-                      : r.ses_status === 'failed' ? t('Envío fallido: revisar')
-                        : t('Se envía al hacer el check-in (plazo 24 h)')}
-                </dd>
+                <SesReport r={r} canManage={can('reservations.manage')} onDone={load} />
               </dl>
 
               {can('reservations.manage') && r.status === 'confirmed' && !r.online_checkin_at && r.departure >= todayIso() && (
