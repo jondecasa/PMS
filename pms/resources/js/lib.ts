@@ -198,4 +198,4 @@ export function todayIso() {
 
 export type Permission =
   | 'frontdesk.view' | 'reservations.manage' | 'folio.manage' | 'invoices.view'
-  | 'invoices.issue' | 'invoices.correct' | 'housekeeping' | 'settings' | 'payments.refund' | 'reports.view'
+  | 'invoices.issue' | 'invoices.correct' | 'housekeeping' | 'settings' | 'payments.refund' | 'rates.manage' | 'reports.view'

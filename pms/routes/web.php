@@ -84,6 +84,12 @@ Route::middleware('tenant')->group(function () {
             Route::patch('reservas/{reservation}/idioma', [\App\Http\Controllers\Web\GuestEmailsController::class, 'locale']);
         });
 
+        // Calendario de precios: precio por noche de cada tipología y fecha.
+        Route::middleware('can:rates.manage')->group(function () {
+            Route::get('tarifas', [\App\Http\Controllers\Web\RatesCalendarController::class, 'index'])->name('rates');
+            Route::post('tarifas', [\App\Http\Controllers\Web\RatesCalendarController::class, 'update'])->name('rates.update');
+        });
+
         // Cobros con tarjeta (enlace de pago, fianzas).
         Route::middleware('can:folio.manage')->group(function () {
             Route::post('reservas/{reservation}/cobros-tarjeta', [\App\Http\Controllers\Web\GuestPaymentController::class, 'store']);

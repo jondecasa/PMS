@@ -4,6 +4,7 @@ namespace App\Modules\Rates;
 
 use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\Unit;
+use App\Modules\Rates\Models\DailyRate;
 use App\Modules\Rates\Models\RatePlan;
 use App\Modules\Rates\Models\RateSeason;
 use Carbon\CarbonImmutable;
@@ -12,6 +13,8 @@ use Illuminate\Support\Collection;
 /**
  * Precio de una estancia, noche a noche:
  *
+ *   0. Calendario: si la tipología tiene precio fijado para esa fecha
+ *      (DailyRate), ese es el precio de la noche y no se aplican 1 a 3.
  *   1. Precio base: el de la unidad o, si no tiene, el de su tipología.
  *   2. Temporada: si una cubre la noche, su precio fijo o su % sobre la base.
  *      Si coinciden varias, manda la de la tipología y, entre iguales, la más
@@ -27,7 +30,7 @@ use Illuminate\Support\Collection;
 class RateEngine
 {
     /**
-     * @return array{total: string, nights: array<int, array{date: string, price: string, season: string|null}>, violations: array<int, string>, plan_id: string|null}
+     * @return array{total: string, nights: array<int, array{date: string, price: string, season: string|null, source: string}>, violations: array<int, string>, plan_id: string|null}
      */
     public function quote(Unit $unit, string $arrival, string $departure, int $adults = 2, int $children = 0, ?RatePlan $plan = null): array
     {
@@ -36,6 +39,7 @@ class RateEngine
         $type = $unit->unitType;
         $seasons = $this->seasons($property, $unit->unit_type_id, $arrival, $departure);
         $weekend = 1 + (float) ($property->weekend_percent ?? 20) / 100;
+        $calendar = $this->calendar($property->id, [$unit->unit_type_id], $arrival, $departure)[$unit->unit_type_id] ?? [];
         $extras = $this->extraGuests($type->included_guests, $adults, $children, (float) $type->extra_adult, (float) $type->extra_child);
 
         $nights = [];
@@ -44,14 +48,20 @@ class RateEngine
             $date = $night->toDateString();
             $season = $this->pick($seasons, $date);
 
-            $price = (float) $unit->rate();
-            if ($season?->price !== null) {
-                $price = (float) $season->price;
-            } elseif ($season?->percent !== null) {
-                $price *= 1 + (float) $season->percent / 100;
-            }
-            if ($night->isFriday() || $night->isSaturday()) {
-                $price *= $weekend;
+            if (isset($calendar[$date])) {
+                $price = (float) $calendar[$date];
+                $source = 'calendar';
+            } else {
+                $price = (float) $unit->rate();
+                $source = $season ? 'season' : 'base';
+                if ($season?->price !== null) {
+                    $price = (float) $season->price;
+                } elseif ($season?->percent !== null) {
+                    $price *= 1 + (float) $season->percent / 100;
+                }
+                if ($night->isFriday() || $night->isSaturday()) {
+                    $price *= $weekend;
+                }
             }
             $price += $extras;
             if ($plan) {
@@ -59,7 +69,7 @@ class RateEngine
             }
             $price = round(max(0, $price), 2);
 
-            $nights[] = ['date' => $date, 'price' => number_format($price, 2, '.', ''), 'season' => $season?->name];
+            $nights[] = ['date' => $date, 'price' => number_format($price, 2, '.', ''), 'season' => $season?->name, 'source' => $source];
             $total += $price;
         }
 
@@ -69,6 +79,26 @@ class RateEngine
             'violations' => $this->violations($seasons, $arrival, $departure, count($nights)),
             'plan_id' => $plan?->id,
         ];
+    }
+
+    /**
+     * Precios fijados en el calendario de un alojamiento entre dos fechas ([from, to)).
+     *
+     * @param  array<int, string>  $unitTypeIds
+     * @return array<string, array<string, string>>  tipología => fecha => precio
+     */
+    public function calendar(string $propertyId, array $unitTypeIds, string $from, string $to): array
+    {
+        $out = [];
+        DailyRate::where('property_id', $propertyId)
+            ->whereIn('unit_type_id', $unitTypeIds)
+            ->whereDate('date', '>=', $from)->whereDate('date', '<', $to)
+            ->get(['unit_type_id', 'date', 'price'])
+            ->each(function (DailyRate $r) use (&$out) {
+                $out[$r->unit_type_id][$r->date->toDateString()] = (string) $r->price;
+            });
+
+        return $out;
     }
 
     /** Planes que se pueden elegir en un alojamiento (el de por defecto, primero). */
