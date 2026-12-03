@@ -86,7 +86,7 @@ function Today({ stats, arrivals, departures, in_house, units, joint }: Props & 
 
       <div className="cols">
         <List title="Llegadas de hoy" empty="No quedan llegadas pendientes" items={arrivals} action={can('reservations.manage') ? 'Check-in' : undefined} onAction={r => ui.startCheckin(r.id)} />
-        <List title="Salidas de hoy" empty="No quedan salidas pendientes" items={departures} action="Ver folio" onAction={r => ui.openReservation(r.id)} />
+        <List title="Salidas de hoy" empty="No quedan salidas pendientes" items={departures} action="Ver ficha" onAction={r => ui.openReservation(r.id)} />
         <List title="En casa" empty="Nadie alojado" items={in_house} />
       </div>
 
