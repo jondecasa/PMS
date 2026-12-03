@@ -81,6 +81,14 @@ class PlatformController extends Controller
         return back()->with('success', __('Tarifa del cliente cambiada. Se aplica desde la próxima foto mensual.'));
     }
 
+    public function css(Request $request, string $client): RedirectResponse
+    {
+        $data = $request->validate(['booking_css' => ['nullable', 'string', 'max:20000']]);
+        $this->clients->setBookingCss($this->clients->find($client), $data['booking_css'] ?? null);
+
+        return back()->with('success', __('Estilo del motor de reservas guardado.'));
+    }
+
     public function retry(SubscriptionCharge $charge): RedirectResponse
     {
         $this->clients->find($charge->tenant_id); // solo cobros de clientes

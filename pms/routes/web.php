@@ -33,10 +33,18 @@ Route::middleware('tenant')->group(function () {
     Route::middleware('throttle:60,1')->prefix('pago/{token}')->group(function () {
         Route::get('/', [\App\Http\Controllers\Web\PublicPaymentController::class, 'show']);
         Route::post('iniciar', [\App\Http\Controllers\Web\PublicPaymentController::class, 'start']);
+        Route::post('reintentar', [\App\Http\Controllers\Web\PublicPaymentController::class, 'retry'])->middleware('throttle:10,1');
         Route::get('ok', [\App\Http\Controllers\Web\PublicPaymentController::class, 'back']);
         Route::get('ko', [\App\Http\Controllers\Web\PublicPaymentController::class, 'back']);
         Route::post('notificacion', [\App\Http\Controllers\Web\PublicPaymentController::class, 'notify']); // Redsys, servidor a servidor
         Route::match(['get', 'post'], 'simulado', [\App\Http\Controllers\Web\PublicPaymentController::class, 'simulated']);
+    });
+
+    // Motor de reservas de la web del alojamiento: público, sin login.
+    Route::middleware('throttle:60,1')->group(function () {
+        Route::get('booking', [\App\Http\Controllers\Web\BookingEngineController::class, 'index']);
+        Route::get('booking-{slug}', [\App\Http\Controllers\Web\BookingEngineController::class, 'show'])->where('slug', '[a-z0-9-]+');
+        Route::post('booking-{slug}', [\App\Http\Controllers\Web\BookingEngineController::class, 'store'])->where('slug', '[a-z0-9-]+')->middleware('throttle:10,1');
     });
 
     Route::get('login', [SessionController::class, 'create'])->name('login');
@@ -117,6 +125,7 @@ Route::middleware('tenant')->group(function () {
             Route::get('clientes/{client}', [\App\Http\Controllers\Web\PlatformController::class, 'show'])->whereUuid('client');
             Route::put('clientes/{client}/estado', [\App\Http\Controllers\Web\PlatformController::class, 'status'])->whereUuid('client');
             Route::put('clientes/{client}/tarifa', [\App\Http\Controllers\Web\PlatformController::class, 'plan'])->whereUuid('client');
+            Route::put('clientes/{client}/css', [\App\Http\Controllers\Web\PlatformController::class, 'css'])->whereUuid('client');
             Route::post('cobros/{charge}/reintentar', [\App\Http\Controllers\Web\PlatformController::class, 'retry'])->middleware('throttle:10,1');
             Route::get('tarifas', [\App\Http\Controllers\Web\PlatformController::class, 'priceLists']);
             Route::post('tarifas', [\App\Http\Controllers\Web\PlatformController::class, 'storePriceList']);
@@ -153,6 +162,8 @@ Route::middleware('tenant')->group(function () {
             Route::post('tarifas/temporadas', [\App\Http\Controllers\Web\RatesController::class, 'storeSeason']);
             Route::put('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'updateSeason']);
             Route::delete('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'destroySeason']);
+            // Motor de reservas de la web de cada alojamiento.
+            Route::put('motor-reservas/{property}', [\App\Http\Controllers\Web\BookingSettingsController::class, 'update']);
             // Emails al huésped: cuándo se envía cada uno y con qué texto.
             Route::put('emails/{property}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateProperty']);
             Route::put('emails/{property}/{kind}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateKind'])->whereIn('kind', \App\Modules\GuestEmails\GuestEmails::KINDS);

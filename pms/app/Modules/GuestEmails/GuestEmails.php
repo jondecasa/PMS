@@ -184,7 +184,7 @@ class GuestEmails
             return;
         }
         $rule = $this->rule($r->property_id, 'confirmation');
-        if ($rule->enabled && ($rule->include_channels || $r->channel === 'direct') && $r->holder_email) {
+        if ($rule->enabled && ($rule->include_channels || in_array($r->channel, Reservation::OWN_CHANNELS, true)) && $r->holder_email) {
             $this->send($r, 'confirmation');
         }
     }
@@ -220,7 +220,7 @@ class GuestEmails
                     ->whereDate('arrival', '<=', $today->addDays($rule->offset_days)->toDateString());
             }
             if (! $rule->include_channels) {
-                $q->where('channel', 'direct');
+                $q->whereIn('channel', Reservation::OWN_CHANNELS);
             }
 
             foreach ($q->get() as $r) {

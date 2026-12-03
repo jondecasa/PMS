@@ -1,7 +1,7 @@
 import { Head, router } from '@inertiajs/react'
 import { useState } from 'react'
 import { eur, fmtDay, fromIso } from '../lib'
-import { t } from '../i18n'
+import { intlLocale, t } from '../i18n'
 import LangSwitch from '../components/LangSwitch'
 
 interface Props {
@@ -12,16 +12,19 @@ interface Props {
   stay: { arrival: string; departure: string }
   redsys_form: { action: string; fields: Record<string, string> } | null
   simulated?: boolean
+  booking: { code: string; status: string; hold_expires_at: string | null; email: string | null; room: string | null; total: string; path: string } | null
 }
 
 /**
  * Pago con tarjeta del huésped. Los datos de la tarjeta se introducen en la
  * página segura de Stripe o del banco (Redsys), nunca en el PMS.
  */
-export default function GuestPay({ token, payment: p, property, first_name, stay, redsys_form, simulated }: Props) {
+export default function GuestPay({ token, payment: p, property, first_name, stay, redsys_form, simulated, booking }: Props) {
   const [busy, setBusy] = useState(false)
   const preauth = p.kind === 'preauth'
   const done = p.status === 'paid' || p.status === 'authorized'
+  const holdUntil = booking?.hold_expires_at ? new Date(booking.hold_expires_at) : null
+  const canRetry = booking?.status === 'pending' && !!holdUntil && holdUntil > new Date()
 
   return (
     <div className="guest-page">
@@ -31,25 +34,50 @@ export default function GuestPay({ token, payment: p, property, first_name, stay
         <header className="flow-hero">
           <small>{property}</small>
           <b>{t('Hola,')} {first_name}</b>
-          <span>{fmtDay(fromIso(stay.arrival))} → {fmtDay(fromIso(stay.departure))}</span>
+          <span>{fmtDay(fromIso(stay.arrival))} → {fmtDay(fromIso(stay.departure))}{booking?.room ? ` · ${booking.room}` : ''}</span>
         </header>
 
         <main className="pad">
           {done ? (
             <div className="done-box">
               <div className="big-ok" aria-hidden><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" /><path d="M15 27l7 7 15-16" /></svg></div>
-              <h1>{preauth ? t('Fianza registrada') : t('¡Pago recibido!')}</h1>
-              <p>{preauth ? t('Hemos retenido :p0 en tu tarjeta. No es un cobro: se libera al terminar la estancia.', { p0: eur(p.amount) }) : t('Hemos recibido :p0. ¡Gracias!', { p0: eur(p.amount) })}</p>
+              {booking ? (
+                <>
+                  <h1>{t('¡Reserva confirmada!')}</h1>
+                  <p>{t('Localizador')} <b>{booking.code}</b></p>
+                  <p>{t('Hemos recibido :p0. Te hemos enviado los datos de la reserva a :email.', { p0: eur(p.amount), email: booking.email ?? '' })}</p>
+                  {parseFloat(p.amount) < parseFloat(booking.total) && <p className="small muted">{t('El resto (:p0) se paga en el alojamiento.', { p0: eur(parseFloat(booking.total) - parseFloat(p.amount)) })}</p>}
+                </>
+              ) : (
+                <>
+                  <h1>{preauth ? t('Fianza registrada') : t('¡Pago recibido!')}</h1>
+                  <p>{preauth ? t('Hemos retenido :p0 en tu tarjeta. No es un cobro: se libera al terminar la estancia.', { p0: eur(p.amount) }) : t('Hemos recibido :p0. ¡Gracias!', { p0: eur(p.amount) })}</p>
+                </>
+              )}
             </div>
           ) : p.status === 'expired' ? (
-            <p className="banner warn-banner">{t('Este enlace ha caducado. Pide uno nuevo al alojamiento.')}</p>
+            booking ? (
+              <>
+                <p className="banner warn-banner">{t('El plazo para pagar ha terminado y la reserva se ha cancelado.')}</p>
+                <a className="btn primary block" href={booking.path}>{t('Volver a buscar')}</a>
+              </>
+            ) : <p className="banner warn-banner">{t('Este enlace ha caducado. Pide uno nuevo al alojamiento.')}</p>
           ) : p.status !== 'pending' ? (
             <>
               <p className="banner danger-banner">{t('El pago no se ha completado')}{p.failure ? `: ${p.failure}` : '.'}</p>
-              <p className="small muted">{t('Puedes pedir al alojamiento un enlace nuevo.')}</p>
+              {canRetry ? (
+                <button className="btn primary block" disabled={busy} onClick={() => { setBusy(true); router.post(`/pago/${token}/reintentar`, {}, { onFinish: () => setBusy(false) }) }}>{t('Volver a intentarlo')}</button>
+              ) : booking ? (
+                <a className="btn primary block" href={booking.path}>{t('Volver a buscar')}</a>
+              ) : (
+                <p className="small muted">{t('Puedes pedir al alojamiento un enlace nuevo.')}</p>
+              )}
             </>
           ) : (
             <>
+              {booking && holdUntil && (
+                <p className="banner">{t('Reserva :code: guardamos tu habitación hasta las :time. Si no se completa el pago, se cancela sola.', { code: booking.code, time: holdUntil.toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' }) })}</p>
+              )}
               <h1>{preauth ? t('Fianza') : t('Pago')} {t('de')} {eur(p.amount)}</h1>
               <p>{p.description}</p>
               {preauth && <p className="small muted">{t('Es una retención en tu tarjeta, no un cobro. Se libera al terminar la estancia si todo está en orden.')}</p>}

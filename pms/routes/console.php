@@ -43,3 +43,9 @@ Schedule::command('channex:sync')->everyMinute()->onOneServer()->withoutOverlapp
 | hora, en su zona horaria). La confirmación sale al crear la reserva.
 */
 Schedule::command('guest-emails:send')->hourlyAt(5)->onOneServer()->withoutOverlapping();
+
+/*
+| Motor de reservas: cada minuto se cancelan las reservas web que no se
+| pagaron en su plazo (30 minutos) y se liberan sus unidades.
+*/
+Schedule::command('booking:expire')->everyMinute()->onOneServer()->withoutOverlapping();

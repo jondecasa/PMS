@@ -92,6 +92,35 @@ Las reservas de Booking.com, Airbnb, Expedia y demás canales entran solas en el
   2. `CHANNEX_BASE_URL`: staging o `https://app.channex.io/api/v1`.
   3. En Channex, un webhook de reservas hacia `https://<directorio>/directory/webhooks/channex` con la cabecera `X-Channex-Secret`.
 
+## Motor de reservas (web del alojamiento)
+
+Cada alojamiento tiene su página pública de reservas, sin login ni comisiones. La dirección es `{cliente}.dominio/booking-{alojamiento}`, por ejemplo `olivar.kaku.com/booking-apartamentos-el-pajar`. Si el cliente tiene varios alojamientos, `/booking` muestra la lista.
+
+1. **Búsqueda:** el huésped elige fechas y personas. Ve las tipologías con alguna unidad libre, al precio de la más barata.
+   - El precio es el de la tarifa por defecto, con temporadas y fin de semana.
+   - Si una restricción no se cumple (estancia mínima, cerrado a llegadas), la tipología aparece con el motivo y no se puede reservar.
+2. **Reserva:** deja sus datos y acepta las condiciones. La reserva nace **pendiente de pago** (canal «Web propia»).
+   - Ocupa la unidad 30 minutos: no se ofrece a nadie más, recepción no puede usarla y se descuenta de la disponibilidad que va a Channex.
+   - En PostgreSQL, la restricción de solapamiento incluye `pending`.
+3. **Pago:** con tarjeta, en Stripe o Redsys, por el % que fije el alojamiento. El resto se cobra en el alojamiento.
+   - Si se rechaza, puede reintentarlo mientras dure el plazo.
+   - Al confirmarse el pago, la reserva pasa a confirmada y aparece en el planning. El huésped recibe un email con localizador, fechas, tipología, importes y sus comentarios.
+4. **Sin pagar a tiempo:** `booking:expire` (cada minuto) cancela la reserva y libera la unidad.
+   - Si un pago llega tarde y la unidad sigue libre, la reserva se recupera.
+   - Si la unidad ya está ocupada, el pago se devuelve solo.
+
+**Configuración → Motor de reservas**, por alojamiento:
+- **Activación:** solo se puede activar con una cuenta de cobro activa.
+- **Opciones:** el final de la dirección, el % que se paga al reservar y las condiciones. Si hay condiciones, el huésped tiene que aceptarlas.
+- **Para la web:** enlace y botón HTML listos para copiar.
+
+**Estilo por cliente:** desde **Plataforma → ficha del cliente → Estilo del motor de reservas** se pone CSS propio para sus páginas de reserva.
+- Se guarda en el directorio (`tenants.booking_css`).
+- La página usa las variables `--brand`, `--bg` y `--ink` y la clase `.booking-page`.
+- Se neutraliza cualquier `</style` para que el CSS no pueda cerrar la etiqueta.
+
+En la demo, el motor está activo en los dos alojamientos de `olivar` con una cuenta de cobro simulada (solo si no hay `STRIPE_SECRET`).
+
 ## Emails al huésped
 
 En **Configuración → Emails**, por alojamiento, se activan y se redactan los emails que recibe el huésped sin que nadie tenga que acordarse:
@@ -278,6 +307,7 @@ php artisan demo:reset olivar
 php artisan housekeeping:stayovers --now  # revisión nocturna ya, sin esperar a las 4:00
 php artisan channex:sync            # envía a Channex lo cambiado y recoge reservas (--all: todo el horizonte)
 php artisan guest-emails:send       # emails automáticos al huésped que tocan ahora
+php artisan booking:expire          # cancela las reservas web no pagadas a tiempo
 ```
 
 ### Cuentas de demostración

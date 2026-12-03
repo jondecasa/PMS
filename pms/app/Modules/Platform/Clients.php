@@ -106,7 +106,23 @@ class Clients
                 ]),
             'snapshots' => UsageSnapshot::where('tenant_id', $t->id)->orderByDesc('period')->limit(12)
                 ->get(['period', 'billable_units', 'properties', 'monthly_amount', 'price_list']),
+            'booking_css' => $t->booking_css,
+            // Páginas de reserva activas (solo si el cliente vive en esta celda).
+            'booking_urls' => $local ? app(\App\Tenancy\TenantContext::class)->run($local, fn () => \App\Modules\Properties\Models\Property::where('booking_enabled', true)->orderBy('name')->get()
+                ->map(fn ($p) => ['name' => $p->name, 'url' => $this->tenantUrl($t->slug, $p->bookingPath())])->all()) : [],
         ];
+    }
+
+    /** Guarda el CSS propio del motor de reservas del cliente. */
+    public function setBookingCss(DirectoryTenant $t, ?string $css): void
+    {
+        $t->forceFill(['booking_css' => $css ?: null])->save();
+        \Illuminate\Support\Facades\Cache::forget("booking-css:{$t->id}");
+    }
+
+    private function tenantUrl(string $slug, string $path): string
+    {
+        return \App\Http\Controllers\Web\CentralLoginController::tenantUrl(request(), $slug).$path;
     }
 
     /** Suspende o reactiva la cuenta: el directorio y su celda (deja de abrir y de facturarse). */

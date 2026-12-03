@@ -120,7 +120,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
               <label>{t('Niños')}<input type="number" min={0} max={8} value={data.children} onChange={e => setData('children', Math.max(0, +e.target.value || 0))} /></label>
               <label>{t('Canal')}
                 <select value={data.channel} onChange={e => setData('channel', e.target.value as Channel)}>
-                  {Object.entries(CHANNELS).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
+                  {Object.entries(CHANNELS).filter(([k]) => k !== 'web').map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
                 </select>
               </label>
               {plans && plans.length > 1 && (

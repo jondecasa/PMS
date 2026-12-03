@@ -142,7 +142,10 @@ class GuestPayments
             ])->save();
 
             if ($r['status'] === 'paid') {
-                $this->desk->pay(Reservation::lockForUpdate()->findOrFail($p->reservation_id), (string) $p->amount, 'online', $p->id);
+                $reservation = Reservation::lockForUpdate()->findOrFail($p->reservation_id);
+                $this->desk->pay($reservation, (string) $p->amount, 'online', $p->id);
+                // Reserva del motor web: el pago la confirma.
+                app(\App\Modules\BookingEngine\BookingEngine::class)->paid($reservation, $p);
             }
 
             return true;
