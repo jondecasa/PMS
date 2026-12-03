@@ -4,6 +4,7 @@ import { CHANNELS, STATUS_LABEL, eur, fmtDay, fromIso, getJson, todayIso, type R
 import { useUi } from './Layout'
 import FolioSection from './FolioSection'
 import InvoiceBox from './InvoiceBox'
+import CardPayments from './CardPayments'
 import { useCan } from './useCan'
 
 export default function ReservationDrawer({ id, onClose }: { id: string; onClose: () => void }) {
@@ -115,6 +116,7 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
               )}
 
               <FolioSection r={{ ...r, folio_open: r.folio_open && can('folio.manage') }} busy={busy} act={act} errors={errors} />
+              <CardPayments r={r} onChanged={load} />
               <InvoiceBox r={{ ...r, can_invoice: r.can_invoice && can('invoices.issue') }} busy={busy} act={act} errors={errors} />
             </div>
 

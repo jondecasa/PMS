@@ -22,6 +22,7 @@ class Roles
         'invoices.issue' => 'Emitir facturas',
         'invoices.correct' => 'Rectificar y anular facturas',
         'housekeeping' => 'Estado de limpieza de las unidades',
+        'payments.refund' => 'Devolver cobros con tarjeta',
         'settings' => 'Configuración: sociedades, alojamientos y equipo',
     ];
 
@@ -34,7 +35,7 @@ class Roles
         'gerente' => [
             'label' => 'Gerente',
             'description' => 'Toda la recepción y la facturación, también rectificar y anular. Sin configuración.',
-            'permissions' => ['frontdesk.view', 'reservations.manage', 'folio.manage', 'invoices.view', 'invoices.issue', 'invoices.correct', 'housekeeping'],
+            'permissions' => ['frontdesk.view', 'reservations.manage', 'folio.manage', 'invoices.view', 'invoices.issue', 'invoices.correct', 'housekeeping', 'payments.refund'],
         ],
         'recepcion' => [
             'label' => 'Recepción',

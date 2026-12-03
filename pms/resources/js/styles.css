@@ -334,7 +334,8 @@ code { font-size: 13px; background: var(--panel); padding: 1px 5px; border-radiu
 @media (min-width: 520px) { .guest-page { padding: 24px 0 } .guest-shell { min-height: auto; border-radius: 20px; overflow: hidden } }
 .online-box { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--brand-soft); border-radius: var(--r) }
 .link-row { display: flex; gap: 8px }
-.link-row input { font-size: 13px; min-height: 32px; padding: 4px 8px }
+.link-row input { font-size: 13px; min-height: 32px; padding: 4px 8px; flex: 1; min-width: 0 }
+.link-row .btn { flex-shrink: 0 }
 .badge-online { font-size: 11px; font-weight: 700; color: var(--ok) }
 
 /* ---------- folio ---------- */
@@ -483,3 +484,11 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .charge-st.paid { background: color-mix(in srgb, var(--ok) 18%, var(--bg)); color: var(--ok) }
 .charge-st.failed { background: color-mix(in srgb, var(--hot) 18%, var(--bg)); color: var(--hot) }
 .charge-st.open { background: var(--brand-soft); color: var(--brand) }
+
+/* ---------- cobros con tarjeta ---------- */
+.card-box { display: grid; gap: 8px }
+.amount-input { width: 110px; text-align: right }
+.pay-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.pay-list li { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px }
+.pay-list li > div:first-child { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.sim-card { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--brand-soft); border-radius: 10px }

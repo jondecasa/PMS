@@ -29,6 +29,16 @@ Route::middleware('tenant')->group(function () {
         Route::post('checkin/{token}', [GuestCheckinController::class, 'store']);
     });
 
+    // Pago con tarjeta del huésped: público, con enlace secreto.
+    Route::middleware('throttle:60,1')->prefix('pago/{token}')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Web\PublicPaymentController::class, 'show']);
+        Route::post('iniciar', [\App\Http\Controllers\Web\PublicPaymentController::class, 'start']);
+        Route::get('ok', [\App\Http\Controllers\Web\PublicPaymentController::class, 'back']);
+        Route::get('ko', [\App\Http\Controllers\Web\PublicPaymentController::class, 'back']);
+        Route::post('notificacion', [\App\Http\Controllers\Web\PublicPaymentController::class, 'notify']); // Redsys, servidor a servidor
+        Route::match(['get', 'post'], 'simulado', [\App\Http\Controllers\Web\PublicPaymentController::class, 'simulated']);
+    });
+
     Route::get('login', [SessionController::class, 'create'])->name('login');
     Route::post('login', [SessionController::class, 'store'])->middleware('throttle:10,1');
 
@@ -57,6 +67,14 @@ Route::middleware('tenant')->group(function () {
             Route::get('reservas/{reservation}/huespedes', [FrontDeskController::class, 'guests'])->name('reservations.guests');
             Route::post('reservas/{reservation}/enlace-checkin', [FrontDeskController::class, 'checkinLink'])->name('reservations.checkin-link');
         });
+
+        // Cobros con tarjeta (enlace de pago, fianzas).
+        Route::middleware('can:folio.manage')->group(function () {
+            Route::post('reservas/{reservation}/cobros-tarjeta', [\App\Http\Controllers\Web\GuestPaymentController::class, 'store']);
+            Route::post('cobros-tarjeta/{payment}/capturar', [\App\Http\Controllers\Web\GuestPaymentController::class, 'capture']);
+            Route::post('cobros-tarjeta/{payment}/liberar', [\App\Http\Controllers\Web\GuestPaymentController::class, 'release']);
+        });
+        Route::post('cobros-tarjeta/{payment}/devolver', [\App\Http\Controllers\Web\GuestPaymentController::class, 'refund'])->middleware('can:payments.refund');
 
         // Folio: cargos y cobros.
         Route::middleware('can:folio.manage')->group(function () {
@@ -92,6 +110,12 @@ Route::middleware('tenant')->group(function () {
             Route::get('suscripcion/metodo-pago/ok', [\App\Http\Controllers\Web\SubscriptionController::class, 'setupDone']);
             Route::post('suscripcion/portal', [\App\Http\Controllers\Web\SubscriptionController::class, 'portal']);
             Route::put('suscripcion/datos', [\App\Http\Controllers\Web\SubscriptionController::class, 'details']);
+            // Cobros a huéspedes: cuenta de cobro de cada sociedad.
+            Route::post('cobros/{entity}/stripe', [\App\Http\Controllers\Web\PaymentAccountController::class, 'connectStripe']);
+            Route::get('cobros/{entity}/stripe', [\App\Http\Controllers\Web\PaymentAccountController::class, 'connectStripe']); // refresh_url de Stripe
+            Route::get('cobros/{entity}/stripe/vuelta', [\App\Http\Controllers\Web\PaymentAccountController::class, 'stripeReturn']);
+            Route::put('cobros/{entity}/redsys', [\App\Http\Controllers\Web\PaymentAccountController::class, 'saveRedsys']);
+            Route::delete('cobros/{entity}', [\App\Http\Controllers\Web\PaymentAccountController::class, 'disable']);
             Route::get('suscripcion/facturas/{charge}', [\App\Http\Controllers\Web\SubscriptionController::class, 'invoice'])->whereNumber('charge');
         });
     });

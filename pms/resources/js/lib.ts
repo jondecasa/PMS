@@ -62,6 +62,11 @@ export interface ReservationDetail extends Reservation {
   invoice: { id: string; number: string; type: string; total: string; status: string } | null
   invoices: { id: string; number: string; type: string; total: string; status: string; issue_date: string }[]
   can_invoice: boolean
+  payment_account: { provider: 'stripe' | 'redsys'; summary: string } | null
+  card_payments: {
+    id: string; kind: 'charge' | 'preauth'; amount: string; captured_amount: string; refunded_amount: string
+    status: string; status_label: string; provider: string; failure_message: string | null; refundable: string; created_at: string
+  }[]
   signed_at: string | null
   checkin_link_sent_at: string | null
   balance: string
@@ -91,6 +96,7 @@ export interface Shared {
     checked_in: string | null
     checkin_link: string | null
     invoice: string | null
+    payment_link: string | null
   }
   errors: Record<string, string>
   [key: string]: unknown
@@ -158,4 +164,4 @@ export function todayIso() {
 
 export type Permission =
   | 'frontdesk.view' | 'reservations.manage' | 'folio.manage' | 'invoices.view'
-  | 'invoices.issue' | 'invoices.correct' | 'housekeeping' | 'settings'
+  | 'invoices.issue' | 'invoices.correct' | 'housekeeping' | 'settings' | 'payments.refund'
