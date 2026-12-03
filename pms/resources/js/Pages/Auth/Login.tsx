@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react'
 import { t } from '../../i18n'
 import LangSwitch from '../../components/LangSwitch'
+import { BRAND, Logo } from '../../brand'
 
 /** Inicio de sesión en el subdominio del alojamiento. */
 export default function Login({ tenant, demo }: { tenant: { name: string; slug: string }; demo: boolean }) {
@@ -11,9 +12,7 @@ export default function Login({ tenant, demo }: { tenant: { name: string; slug: 
       <Head title={t('Entrar · :name', { name: tenant.name })} />
       <LangSwitch className="lang-corner" />
       <form className="auth-card" onSubmit={e => { e.preventDefault(); form.post('/login', { onFinish: () => form.reset('password') }) }}>
-        <span className="logo big" aria-hidden>
-          <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="currentColor" /><path d="M8 22V12l8-5 8 5v10h-5v-6h-6v6z" fill="#fff" /></svg>
-        </span>
+        <div className="auth-brand"><Logo className="logo big" /><b>{BRAND}</b></div>
         <h1>{tenant.name}</h1>
         <p className="muted">{t('Recepción')}</p>
         <label>{t('Email')}

@@ -20,14 +20,14 @@ use Illuminate\Support\Str;
 class PlatformSetup extends Command
 {
     protected $signature = 'platform:setup
-        {name : Razón social de la empresa del PMS}
+        {name : Razón social de la empresa de Kaku}
         {tax_id : NIF/CIF}
         {--address= : Dirección fiscal}
         {--city= : Localidad}
         {--postal-code=}
         {--email= : Usuario administrador (por defecto admin@{slug}.test)}';
 
-    protected $description = 'Configura la empresa que factura la suscripción del PMS (Verifactu)';
+    protected $description = 'Configura la empresa que factura la suscripción de Kaku (Verifactu)';
 
     public function handle(TenantProvisioner $provisioner, TenantContext $context): int
     {
@@ -43,7 +43,7 @@ class PlatformSetup extends Command
                 'city' => $this->option('city'),
                 'postal_code' => $this->option('postal-code'),
             ]));
-            Property::firstOrCreate(['legal_entity_id' => $entity->id], ['name' => 'Servicios del PMS', 'type' => 'hotel']);
+            Property::firstOrCreate(['legal_entity_id' => $entity->id], ['name' => 'Servicios de '.config('app.name'), 'type' => 'hotel']);
 
             $email = $this->option('email') ?: "admin@{$slug}.test";
             if (! User::where('email', $email)->exists()) {

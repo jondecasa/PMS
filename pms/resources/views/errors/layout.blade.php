@@ -28,7 +28,7 @@
 </head>
 <body>
 <main>
-    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#b2593e"/><path d="M8 22V12l8-5 8 5v10h-5v-6h-6v6z" fill="#fff"/></svg>
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#161816"/><path d="M11 8.5v15" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><path d="M11.5 17 21.5 8.5" stroke="#c8694a" stroke-width="3.6" stroke-linecap="round"/><path d="M15 15.5 21.5 23.5" stroke="#93b39d" stroke-width="3.6" stroke-linecap="round"/></svg>
     <div class="code">{{ __('Error :code', ['code' => ($code ?? '') ?: (isset($exception) ? $exception->getStatusCode() : 500)]) }}</div>
     <h1>@yield('title')</h1>
     <p>@yield('message')</p>

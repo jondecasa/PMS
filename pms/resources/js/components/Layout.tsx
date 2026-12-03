@@ -6,6 +6,7 @@ import NewReservation, { type Prefill } from './NewReservation'
 import CheckinWizard from './CheckinWizard'
 import { lazy, t } from '../i18n'
 import LangSwitch from './LangSwitch'
+import { BRAND, Logo } from '../brand'
 
 interface Ui {
   openReservation: (id: string) => void
@@ -67,11 +68,9 @@ export default function Layout({ title, actions, children }: { title: string; ac
       <div className="shell">
         <aside className="side">
           <div className="brand">
-            <span className="logo" aria-hidden>
-              <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="currentColor" /><path d="M8 22V12l8-5 8 5v10h-5v-6h-6v6z" fill="#fff" /></svg>
-            </span>
+            <Logo />
             <div>
-              <strong>{t('Recepción')}</strong>
+              <strong>{BRAND}</strong>
               <small>{tenant?.name}</small>
             </div>
           </div>

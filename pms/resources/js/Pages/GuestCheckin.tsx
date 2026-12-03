@@ -48,7 +48,7 @@ export default function GuestCheckin({ token, property, reservation: r, etas, er
 
   return (
     <div className="guest-page">
-      {/* El « ·» final evita el sufijo «· Recepción» (ver app.tsx). */}
+      {/* El « ·» final evita el sufijo de la marca (ver app.tsx). */}
       <Head title={t('Check-in online · :property', { property }) + ' ·'} />
       <div className="guest-shell">
         <LangSwitch className="lang-corner" />

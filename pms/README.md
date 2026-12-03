@@ -1,6 +1,8 @@
-# PMS: backend por celdas
+# Kaku: backend por celdas
 
-Laravel 12. Cada **celda** es una instalación completa del PMS (app, colas, Redis y PostgreSQL) que aloja a un grupo de clientes. Todas las celdas ejecutan este mismo código y solo cambia su configuración. El **directorio** es el plano de control global: sabe en qué celda vive cada cliente y decide dónde se crea uno nuevo.
+**Kaku** es el PMS para alojamientos en España. El nombre sale de `APP_NAME`; el icono está en `resources/js/brand.tsx` (propuestas en `docs/marca/iconos.html`).
+
+Laravel 12. Cada **celda** es una instalación completa de Kaku (app, colas, Redis y PostgreSQL) que aloja a un grupo de clientes. Todas las celdas ejecutan este mismo código y solo cambia su configuración. El **directorio** es el plano de control global: sabe en qué celda vive cada cliente y decide dónde se crea uno nuevo.
 
 ```
                     ┌──────────────────────────┐

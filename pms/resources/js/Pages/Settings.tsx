@@ -35,13 +35,13 @@ interface PayItem {
 
 /**
  * Dónde cobra cada sociedad (y, si se quiere, cada alojamiento) los pagos con
- * tarjeta de sus huéspedes. El dinero va directo a su cuenta; el PMS no cobra comisión.
+ * tarjeta de sus huéspedes. El dinero va directo a su cuenta; Kaku no cobra comisión.
  */
 function GuestPaymentAccounts({ items, mode }: { items: PayItem[]; mode: 'stripe' | 'simulated' }) {
   return (
     <section className="settings">
       <p className="muted">
-        {t('Cada sociedad cobra en su propia cuenta:')} <b>{t('Stripe')}</b> {t('(conectas tu cuenta de Stripe) o')} <b>{t('Redsys')}</b> {t('(el TPV virtual que te da tu banco). Un alojamiento puede tener además')} <b>{t('su propia cuenta')}</b> {t('(por ejemplo, su TPV): entonces cobra en ella y no en la de su sociedad. El dinero de tus huéspedes va directo a tu banco. El PMS no lo toca ni cobra comisión.')}
+        {t('Cada sociedad cobra en su propia cuenta:')} <b>{t('Stripe')}</b> {t('(conectas tu cuenta de Stripe) o')} <b>{t('Redsys')}</b> {t('(el TPV virtual que te da tu banco). Un alojamiento puede tener además')} <b>{t('su propia cuenta')}</b> {t('(por ejemplo, su TPV): entonces cobra en ella y no en la de su sociedad. El dinero de tus huéspedes va directo a tu banco. Kaku no lo toca ni cobra comisión.')}
       </p>
       {mode === 'simulated' && <p className="banner warn-banner">{t('Stripe en modo simulado (sin STRIPE_SECRET): la conexión y los pagos con Stripe se simulan. Redsys puede usar su entorno de pruebas real.')}</p>}
       {items.map(it => (
@@ -124,7 +124,7 @@ function PayAccountEditor({ a, base, onCancel, compact }: { a: PayAccount | null
           </div>
           {choice === 'stripe' && (
             <div className="role-box">
-              <p className="role-help">{t('Te llevamos a Stripe para conectar tu cuenta (o crearla): datos de la empresa e IBAN. Las comisiones de Stripe las cobra Stripe; el PMS no añade ninguna.')}</p>
+              <p className="role-help">{t('Te llevamos a Stripe para conectar tu cuenta (o crearla): datos de la empresa e IBAN. Las comisiones de Stripe las cobra Stripe; Kaku no añade ninguna.')}</p>
               <button className="btn sm primary" onClick={() => router.post(`${base}/stripe`)}>{t('Conectar con Stripe')}</button>
             </div>
           )}
