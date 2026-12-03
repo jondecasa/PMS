@@ -28,13 +28,31 @@ final class PriceList
 
     public static function current(): self
     {
-        return self::version(config('billing.current'));
+        return self::version(self::currentVersion());
+    }
+
+    /**
+     * Versión vigente (la que contratan los clientes nuevos): la marcada en
+     * el directorio o, si aún no hay tarifas guardadas, la de config/billing.php.
+     */
+    public static function currentVersion(): string
+    {
+        return StoredPriceList::where('is_current', true)->value('version') ?? config('billing.current');
     }
 
     public static function version(?string $version): self
     {
-        $version ??= config('billing.current');
-        $c = config("billing.price_lists.{$version}") ?? throw new InvalidArgumentException("Tarifa {$version} desconocida.");
+        $version ??= self::currentVersion();
+        $c = StoredPriceList::find($version)?->definition()
+            ?? config("billing.price_lists.{$version}")
+            ?? throw new InvalidArgumentException("Tarifa {$version} desconocida.");
+
+        return self::fromDefinition($version, $c);
+    }
+
+    /** Construye (y valida) una tarifa a partir de su definición, guardada o no. */
+    public static function fromDefinition(string $version, array $c): self
+    {
         $tiers = isset($c['linear']) ? self::linearTiers($c['linear']['first'], $c['linear']['last'], $c['linear']['until_unit']) : $c['tiers'];
 
         return new self($version, $c['name'], $c['base_fee'], $c['floor_per_unit'], $tiers, $c['annual_discount'], $c['vat_rate']);

@@ -3,30 +3,19 @@
 namespace App\Modules\Reservations;
 
 use App\Modules\Properties\Models\Unit;
-use App\Modules\Properties\Models\UnitType;
-use Carbon\CarbonImmutable;
+use App\Modules\Rates\Models\RatePlan;
+use App\Modules\Rates\RateEngine;
 
 /**
- * Tarifa provisional: precio base por noche (el de la unidad o, si no tiene,
- * el de su tipología), +20 % viernes y sábado.
- * Se sustituirá por planes de tarifa, temporadas y restricciones.
+ * Precio de una estancia en una unidad. El cálculo (temporadas, fin de semana,
+ * personas extra, plan de tarifa) está en RateEngine.
  */
 class Pricing
 {
-    public const WEEKEND_SURCHARGE = 1.2;
+    public function __construct(private RateEngine $engine) {}
 
-    public function quote(Unit|UnitType $unit, string $arrival, string $departure): string
+    public function quote(Unit $unit, string $arrival, string $departure, int $adults = 2, int $children = 0, ?RatePlan $plan = null): string
     {
-        $total = 0.0;
-        $rate = (float) ($unit instanceof Unit ? $unit->rate() : $unit->base_rate);
-        $night = CarbonImmutable::parse($arrival);
-        $end = CarbonImmutable::parse($departure);
-
-        while ($night->lt($end)) {
-            $total += $night->isFriday() || $night->isSaturday() ? $rate * self::WEEKEND_SURCHARGE : $rate;
-            $night = $night->addDay();
-        }
-
-        return number_format($total, 2, '.', '');
+        return $this->engine->quote($unit, $arrival, $departure, $adults, $children, $plan)['total'];
     }
 }

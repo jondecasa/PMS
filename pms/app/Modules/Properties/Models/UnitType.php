@@ -20,7 +20,7 @@ class UnitType extends Model
     use BelongsToTenant, HasUuids;
 
     protected $guarded = ['id', 'tenant_id'];
-    protected $casts = ['capacity' => 'integer', 'base_rate' => 'decimal:2'];
+    protected $casts = ['capacity' => 'integer', 'base_rate' => 'decimal:2', 'included_guests' => 'integer', 'extra_adult' => 'decimal:2', 'extra_child' => 'decimal:2'];
 
     public function units(): HasMany
     {

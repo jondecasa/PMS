@@ -21,6 +21,7 @@ const NAV: { href: string; label: string; hint: string; match: string; perm: Per
   { href: '/planning', label: 'Planning', hint: 'Calendario de ocupación', match: '/planning', perm: 'frontdesk.view' },
   { href: '/limpieza', label: 'Limpieza', hint: 'Estado de las unidades', match: '/limpieza', perm: 'housekeeping' },
   { href: '/facturas', label: 'Facturas', hint: 'Verifactu y TicketBAI', match: '/facturas', perm: 'invoices.view' },
+  { href: '/informes', label: 'Informes', hint: 'Ocupación, ingresos y caja', match: '/informes', perm: 'reports.view' },
   { href: '/configuracion', label: 'Configuración', hint: 'Sociedades, alojamientos y equipo', match: '/configuracion', perm: 'settings' },
 ])
 
@@ -96,6 +97,12 @@ export default function Layout({ title, actions, children }: { title: string; ac
                 </Link>
               )
             })}
+            {auth.is_platform && (
+              <Link href="/plataforma" className={page.url.startsWith('/plataforma') ? 'on' : ''} aria-current={page.url.startsWith('/plataforma') ? 'page' : undefined}>
+                <span>{t('Plataforma')}</span>
+                <small>{t('Clientes, cobros y tarifas')}</small>
+              </Link>
+            )}
           </nav>
           <div className="side-foot">
             {page.props.demo && (

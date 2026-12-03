@@ -34,7 +34,7 @@ class PlanningQuery
             ->get();
 
         $reservations = Reservation::whereIn('property_id', $propertyIds)
-            ->whereIn('status', [...Reservation::BLOCKING, Reservation::CHECKED_OUT])
+            ->whereIn('status', [...Reservation::OCCUPYING, Reservation::CHECKED_OUT])
             ->between($from->toDateString(), $to->toDateString())
             ->orderBy('arrival')
             ->get(self::RESERVATION_FIELDS);

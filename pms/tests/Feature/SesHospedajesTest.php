@@ -100,7 +100,8 @@ class SesHospedajesTest extends TestCase
 
     public function test_el_xml_del_parte_sigue_la_especificacion(): void
     {
-        $r = $this->checkedIn([$this->adult(), $this->child()], ['paid' => '300.00']);
+        $r = $this->checkedIn([$this->adult(), $this->child()]);
+        $this->as(fn () => app(\App\Modules\Reservations\Actions\FrontDesk::class)->pay($r, '300.00', 'cash'));
         $this->as(fn () => $r->property->update(['ses_establishment_code' => '1234567890']));
         $xml = $this->as(fn () => app(TravellerReport::class)->xml($r->fresh(['guests', 'property'])));
 
@@ -130,6 +131,23 @@ class SesHospedajesTest extends TestCase
         $this->assertNull($v('//persona[2]/numeroDocumento'));
         $this->assertSame('HJ', $v('//persona[2]/parentesco'));
         $this->assertSame('666666666', $v('//persona[2]/telefono'));
+    }
+
+    public function test_el_tipo_de_pago_sale_de_la_forma_de_cobro(): void
+    {
+        $r = $this->checkedIn([$this->adult()]);
+        $type = fn () => $this->as(fn () => app(TravellerReport::class)->paymentType($r->fresh()));
+        $pay = fn (string $amount, string $method) => $this->as(fn () => app(\App\Modules\Reservations\Actions\FrontDesk::class)->pay($r->fresh(), $amount, $method));
+
+        $this->assertSame('DESTI', $type());
+        $pay('50.00', 'cash');
+        $pay('200.00', 'transfer');
+        $this->assertSame('TRANS', $type());
+        // Una devolución resta: lo que más suma pasa a ser el efectivo.
+        $pay('-180.00', 'transfer');
+        $this->assertSame('EFECT', $type());
+        $pay('100.00', 'online');
+        $this->assertSame('TARJT', $type());
     }
 
     public function test_pago_por_plataforma_y_domicilio_extranjero(): void

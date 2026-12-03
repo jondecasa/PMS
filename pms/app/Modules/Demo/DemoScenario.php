@@ -23,7 +23,7 @@ class DemoScenario
     public const GUESTS = ['Marta Gil', 'Andrés Vidal', 'Lucía Martín', 'Pierre Lefèvre', 'Emma Schneider', 'Carmen Ruiz', 'John Miller', 'Sofía Puig', 'Giulia Romano', 'Diego Fernández'];
 
     /** Tablas de operativa, en orden de borrado (hijas antes que padres). */
-    private const WIPE = ['guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'housekeeping_logs'];
+    private const WIPE = ['guest_email_logs', 'payments', 'guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'housekeeping_logs'];
 
     public function __construct(private CreateReservation $create, private TenantContext $context) {}
 
@@ -39,7 +39,8 @@ class DemoScenario
             throw new RuntimeException("La cuenta {$tenant->slug} no es de demostración: no se regenera.");
         }
 
-        return $this->context->run($tenant, fn () => DB::transaction(function () use ($tenant) {
+        // Sin emails automáticos a los huéspedes de mentira.
+        return \App\Modules\GuestEmails\GuestEmails::muted(fn () => $this->context->run($tenant, fn () => DB::transaction(function () use ($tenant) {
             foreach (self::WIPE as $table) {
                 // Con el cliente activo y filtrando por él: aunque falle RLS, solo toca esta cuenta.
                 DB::table($table)->where('tenant_id', $tenant->id)->delete();
@@ -47,7 +48,7 @@ class DemoScenario
             Unit::query()->update(['housekeeping_status' => 'clean']);
 
             return $this->populate();
-        }));
+        })));
     }
 
     /** Crea las reservas de demo en las unidades disponibles. Requiere cliente activo. */
@@ -75,12 +76,43 @@ class DemoScenario
 
         // Estado coherente con las fechas: lo pasado ya salió, lo que empezó está en casa.
         $today = today()->toDateString();
-        Reservation::where('departure', '<', $today)->update(['status' => Reservation::CHECKED_OUT, 'paid' => DB::raw('total'), 'ses_status' => 'sent']);
+        Reservation::where('departure', '<', $today)->update(['status' => Reservation::CHECKED_OUT, 'ses_status' => 'sent']);
         Reservation::where('arrival', '<', $today)->where('departure', '>=', $today)
             ->update(['status' => Reservation::CHECKED_IN, 'ses_status' => 'sent', 'ses_reference' => 'SES-DEMO', 'checked_in_at' => now()->subDay()]);
-        // Las de OTA que cobra el canal (Airbnb, Expedia) llegan pagadas.
-        Reservation::whereIn('channel', ['airbnb', 'expedia'])->update(['paid' => DB::raw('total')]);
+        // Pagadas: las ya terminadas (con tarjeta o en efectivo al salir) y las de OTA
+        // que cobra el canal (Airbnb, Expedia). Cada una con su cobro en la caja.
+        $paid = Reservation::where(fn ($q) => $q->where('departure', '<', $today)->orWhereIn('channel', ['airbnb', 'expedia']))->get();
+        foreach ($paid as $n => $r) {
+            $ota = in_array($r->channel, ['airbnb', 'expedia'], true);
+            $r->forceFill(['paid' => $r->total])->save();
+            \App\Modules\Reservations\Models\Payment::create([
+                'property_id' => $r->property_id, 'reservation_id' => $r->id, 'amount' => $r->total,
+                'method' => $ota ? 'channel' : ($n % 3 === 0 ? 'cash' : 'card'),
+                'paid_at' => $ota ? $r->created_at : $r->departure->copy()->setTime(10, 30 + $n % 20),
+            ]);
+        }
+
+        $this->enableBookingEngine();
 
         return $i;
+    }
+
+    /**
+     * Motor de reservas listo para enseñar: cuenta de cobro simulada en cada
+     * sociedad (solo si no hay Stripe de verdad configurado) y la página de
+     * reservas activa en cada alojamiento.
+     */
+    private function enableBookingEngine(): void
+    {
+        if (config('services.stripe.secret')) {
+            return;
+        }
+        foreach (\App\Modules\Properties\Models\LegalEntity::all() as $entity) {
+            \App\Modules\Payments\Models\PaymentAccount::firstOrCreate(
+                ['legal_entity_id' => $entity->id, 'property_id' => null],
+                ['provider' => 'stripe', 'status' => 'active', 'stripe_account_id' => 'acct_demo_'.substr($entity->id, -8), 'environment' => 'test'],
+            );
+        }
+        \App\Modules\Properties\Models\Property::whereNotNull('legal_entity_id')->update(['booking_enabled' => true]);
     }
 }

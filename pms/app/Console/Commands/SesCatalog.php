@@ -45,7 +45,7 @@ class SesCatalog extends Command
             }
 
             $used = array_merge(array_values(Codes::DOCUMENT), array_values(Codes::SEX), array_keys(Codes::KINSHIP),
-                [Codes::PAYMENT_CASH, Codes::PAYMENT_CARD, Codes::PAYMENT_PLATFORM, Codes::PAYMENT_AT_DESTINATION]);
+                array_values(Codes::PAYMENT_BY_METHOD), [Codes::PAYMENT_AT_DESTINATION]);
             $this->table(['Código', 'Descripción', 'Usado en Kaku'], collect($rows)
                 ->map(fn ($desc, $code) => [$code, $desc, in_array($code, $used, true) ? 'sí' : ''])->values()->all());
 

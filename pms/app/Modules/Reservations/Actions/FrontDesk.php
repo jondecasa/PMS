@@ -7,6 +7,7 @@ use App\Modules\Reservations\Jobs\SendTravellerReport;
 use App\Modules\Reservations\Models\Reservation;
 use App\Modules\Ses\Codes;
 use App\Modules\Ses\Countries;
+use App\Modules\Reservations\Models\Payment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
@@ -19,7 +20,7 @@ class FrontDesk
      *
      * @param  array<int, array<string, mixed>>  $guests
      */
-    public function checkIn(Reservation $r, array $guests, ?string $amount): Reservation
+    public function checkIn(Reservation $r, array $guests, ?string $amount, string $method = 'cash'): Reservation
     {
         if ($r->status !== Reservation::CONFIRMED) {
             throw new UnitNotAvailable(__('Solo se puede hacer el check-in de una reserva confirmada.'));
@@ -28,7 +29,7 @@ class FrontDesk
             throw new UnitNotAvailable(__('La llegada es el :date.', ['date' => $r->arrival->format('d/m')]));
         }
 
-        DB::transaction(function () use ($r, $guests, $amount) {
+        DB::transaction(function () use ($r, $guests, $amount, $method) {
             // Si había datos del check-in online, se sustituyen por los revisados en recepción.
             $this->storeGuests($r, $guests);
 
@@ -36,9 +37,9 @@ class FrontDesk
                 'status' => Reservation::CHECKED_IN,
                 'checked_in_at' => now(),
                 'signed_at' => now(),
-                'paid' => bcadd((string) $r->paid, $amount ?? '0', 2),
                 'ses_status' => 'queued',
             ])->save();
+            $this->pay($r, number_format((float) ($amount ?? 0), 2, '.', ''), $method);
         });
 
         // Dentro del cliente activo: el trabajo lleva el cliente consigo.
@@ -153,9 +154,22 @@ class FrontDesk
         return $r->refresh();
     }
 
-    public function pay(Reservation $r, string $amount): Reservation
+    /**
+     * Apunta un cobro (o, en negativo, una devolución): suma a lo pagado y queda
+     * en la caja con su forma de pago y quién lo hizo.
+     */
+    public function pay(Reservation $r, string $amount, string $method = 'cash', ?string $guestPaymentId = null, ?string $note = null): Reservation
     {
-        $r->forceFill(['paid' => bcadd((string) $r->paid, $amount, 2)])->save();
+        if (bccomp($amount, '0', 2) === 0) {
+            return $r;
+        }
+        DB::transaction(function () use ($r, $amount, $method, $guestPaymentId, $note) {
+            $r->forceFill(['paid' => bcadd((string) $r->paid, $amount, 2)])->save();
+            Payment::create([
+                'property_id' => $r->property_id, 'reservation_id' => $r->id, 'amount' => $amount, 'method' => $method,
+                'guest_payment_id' => $guestPaymentId, 'user_id' => auth()->id(), 'note' => $note, 'paid_at' => now(),
+            ]);
+        });
 
         return $r;
     }

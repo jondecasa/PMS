@@ -35,6 +35,18 @@ final class Codes
     public const PAYMENT_CARD = 'TARJT';
     public const PAYMENT_PLATFORM = 'PLATF';
     public const PAYMENT_AT_DESTINATION = 'DESTI';
+    public const PAYMENT_TRANSFER = 'TRANS';
+    public const PAYMENT_OTHER = 'OTRO';
+
+    /** Forma de cobro de Kaku (Payment::METHODS) => tipo de pago. */
+    public const PAYMENT_BY_METHOD = [
+        'cash' => self::PAYMENT_CASH,
+        'card' => self::PAYMENT_CARD,
+        'online' => self::PAYMENT_CARD,
+        'transfer' => self::PAYMENT_TRANSFER,
+        'channel' => self::PAYMENT_PLATFORM,
+        'other' => self::PAYMENT_OTHER,
+    ];
 
     /** Documentos con los que el segundo apellido y el número de soporte son obligatorios. */
     public const SPANISH_DOCUMENTS = ['DNI', 'NIE'];

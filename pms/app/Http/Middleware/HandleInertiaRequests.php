@@ -29,6 +29,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user()?->only('id', 'name', 'email', 'role'),
                 'is_admin' => (bool) $request->user()?->isAdmin(),
+                'is_platform' => (bool) $request->user()?->can('platform'),
                 'permissions' => $request->user()?->permissions() ?? [],
             ],
             // Alojamientos que ve el usuario y el seleccionado (null = todos).
@@ -54,6 +55,7 @@ class HandleInertiaRequests extends Middleware
                 'checkin_link' => fn () => $request->session()->get('checkin_link'),
                 'invoice' => fn () => $request->session()->get('invoice'),
                 'payment_link' => fn () => $request->session()->get('payment_link'),
+                'credentials' => fn () => $request->session()->get('credentials'),
             ],
         ];
     }

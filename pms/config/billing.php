@@ -14,7 +14,12 @@
 |
 | Las tarifas están versionadas: cada cliente conserva la versión con la
 | que contrató. Para cambiar precios se añade una versión nueva y se marca
-| como 'current'; las antiguas no se tocan.
+| como vigente; las antiguas no se tocan.
+|
+| IMPORTANTE: las tarifas se gestionan en la sección Plataforma (cuenta de
+| Kaku → Plataforma → Tarifas) y viven en el directorio (tabla price_lists).
+| Lo de aquí abajo solo es la carga inicial al instalar: cambiarlo después
+| no cambia ningún precio.
 |
 | Importes en euros, sin IVA.
 */
@@ -45,7 +50,7 @@ return [
             'currency' => 'EUR',
             'base_fee' => '99.00',
             'floor_per_unit' => '4.00',
-            'linear' => ['first' => '10.00', 'last' => '4.00', 'until_unit' => 60],
+            'linear' => ['first' => '7.50', 'last' => '4.00', 'until_unit' => 60],
             'annual_discount' => '0.15',
             'vat_rate' => '21.00',
         ],

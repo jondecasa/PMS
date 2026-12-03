@@ -4,6 +4,7 @@ namespace App\Modules\Ses;
 
 use App\Modules\Payments\Models\GuestPayment;
 use App\Modules\Reservations\Models\Guest;
+use App\Modules\Reservations\Models\Payment;
 use App\Modules\Reservations\Models\Reservation;
 use Carbon\CarbonImmutable;
 use DOMDocument;
@@ -162,19 +163,29 @@ class TravellerReport
     }
 
     /**
-     * Tipo de pago: plataforma si la reserva viene de una OTA, tarjeta si hubo
-     * cobro con tarjeta, efectivo si se cobró en recepción y, si no, en destino.
+     * Tipo de pago: plataforma si la reserva viene de una OTA; si no, la forma
+     * de cobro que más importe suma en la caja de la reserva; tarjeta si solo
+     * hay una preautorización online y, sin cobros, en destino.
      */
     public function paymentType(Reservation $r): string
     {
         if (in_array($r->channel, self::PLATFORM_CHANNELS, true)) {
             return Codes::PAYMENT_PLATFORM;
         }
+        $method = Payment::where('reservation_id', $r->id)->get(['method', 'amount'])
+            ->groupBy('method')
+            ->map(fn ($ps) => $ps->reduce(fn ($sum, $p) => bcadd($sum, (string) $p->amount, 2), '0'))
+            ->filter(fn ($sum) => bccomp($sum, '0', 2) > 0)
+            ->sort(fn ($a, $b) => bccomp($b, $a, 2))
+            ->keys()->first();
+        if ($method) {
+            return Codes::PAYMENT_BY_METHOD[$method] ?? Codes::PAYMENT_OTHER;
+        }
         if (GuestPayment::where('reservation_id', $r->id)->whereIn('status', ['paid', 'authorized'])->exists()) {
             return Codes::PAYMENT_CARD;
         }
 
-        return bccomp((string) $r->paid, '0', 2) > 0 ? Codes::PAYMENT_CASH : Codes::PAYMENT_AT_DESTINATION;
+        return Codes::PAYMENT_AT_DESTINATION;
     }
 
     /**

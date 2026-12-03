@@ -252,7 +252,7 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
               const isDragging = drag?.r.id === r.id && drag.moved
               const clash = isDragging ? clashWith(r.id, p.unitId, p.start, p.nights) : undefined
               const ch = CHANNELS[r.channel]
-              const status = r.status === 'checked_in' ? 'en-casa' : r.status === 'checked_out' ? 'salida' : 'confirmada'
+              const status = r.status === 'checked_in' ? 'en-casa' : r.status === 'checked_out' ? 'salida' : r.status === 'pending' ? 'pendiente' : 'confirmada'
               return (
                 <div
                   key={r.id}
