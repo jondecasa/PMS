@@ -29,7 +29,7 @@ class PlanningQuery
         $to = $from->addDays($days);
 
         $properties = Property::whereIn('id', $propertyIds)
-            ->with(['unitTypes' => fn ($q) => $q->orderBy('base_rate'), 'units'])
+            ->with(['units.unitType'])
             ->orderBy('name')
             ->get();
 
@@ -43,10 +43,15 @@ class PlanningQuery
             'properties' => $properties->map(fn ($p) => $p->only('id', 'name', 'type', 'timezone', 'currency'))->values(),
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
-            'unit_types' => $properties->flatMap(fn ($p) => $p->unitTypes)
-                ->map(fn ($t) => $t->only('id', 'property_id', 'name', 'capacity', 'base_rate'))->values(),
+            // Las tipologías son de la cuenta; aquí van las que usa cada alojamiento, agrupadas por él.
+            'unit_types' => $properties->flatMap(fn ($p) => $p->units->pluck('unitType')->unique('id')
+                ->sortBy(fn ($t) => [(float) $t->base_rate, $t->name])
+                ->map(fn ($t) => [...$t->only('id', 'name', 'capacity', 'base_rate'), 'property_id' => $p->id]))->values(),
             'units' => $properties->flatMap(fn ($p) => $p->units)
-                ->map(fn ($u) => $u->only('id', 'property_id', 'name', 'unit_type_id', 'housekeeping_status'))->values(),
+                ->map(fn ($u) => [
+                    ...$u->only('id', 'property_id', 'name', 'unit_type_id', 'housekeeping_status', 'maintenance', 'maintenance_reason'),
+                    'base_rate' => $u->rate(),
+                ])->values(),
             'reservations' => $reservations,
         ];
     }

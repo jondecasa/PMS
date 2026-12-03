@@ -31,7 +31,7 @@ class MultiPropertyTest extends TestCase
         $this->ctx()->run($this->a['tenant'], function () {
             $entity = LegalEntity::create(['name' => 'Apartamentos SL', 'tax_id' => 'B99887766']);
             $this->apts = Property::create(['name' => 'Apartamentos', 'type' => 'apartamentos', 'legal_entity_id' => $entity->id]);
-            $type = $this->apts->unitTypes()->create(['name' => 'Apto', 'capacity' => 4, 'base_rate' => 120]);
+            $type = \App\Modules\Properties\Models\UnitType::create(['name' => 'Apto', 'capacity' => 4, 'base_rate' => 120]);
             $this->aptUnit = $this->apts->units()->create(['unit_type_id' => $type->id, 'name' => 'Apto 1']);
             $this->aptRes = app(CreateReservation::class)->handle([
                 'unit_id' => $this->aptUnit->id, 'arrival' => '2027-03-01', 'departure' => '2027-03-03', 'holder_name' => 'Huésped apartamento',
@@ -140,8 +140,10 @@ class MultiPropertyTest extends TestCase
         $this->post($this->url('/configuracion/alojamientos'), ['name' => 'Camping Río', 'type' => 'camping', 'legal_entity_id' => $entity->id])->assertSessionHasNoErrors();
         $camping = $this->ctx()->run($this->a['tenant'], fn () => Property::where('name', 'Camping Río')->first());
 
-        $this->post($this->url("/configuracion/alojamientos/{$camping->id}/tipologias"), [
-            'name' => 'Parcela', 'capacity' => 4, 'base_rate' => 30, 'units' => 'P1, P2, P3, P3',
+        $this->post($this->url('/configuracion/tipologias'), ['name' => 'Parcela', 'capacity' => 4, 'base_rate' => 30])->assertSessionHasNoErrors();
+        $type = $this->ctx()->run($this->a['tenant'], fn () => \App\Modules\Properties\Models\UnitType::where('name', 'Parcela')->first());
+        $this->post($this->url("/configuracion/alojamientos/{$camping->id}/unidades"), [
+            'unit_type_id' => $type->id, 'names' => 'P1, P2, P3, P3',
         ])->assertSessionHasNoErrors();
         $this->assertSame(3, $this->ctx()->run($this->a['tenant'], fn () => $camping->units()->count()));
 

@@ -103,7 +103,14 @@ Route::middleware('tenant')->group(function () {
             Route::put('sociedades/{entity}', [SettingsController::class, 'updateEntity']);
             Route::post('alojamientos', [SettingsController::class, 'storeProperty']);
             Route::put('alojamientos/{property}', [SettingsController::class, 'updateProperty']);
-            Route::post('alojamientos/{property}/tipologias', [SettingsController::class, 'storeUnitType']);
+            Route::post('tipologias', [SettingsController::class, 'storeUnitType']);
+            Route::put('tipologias/{unitType}', [SettingsController::class, 'updateUnitType']);
+            Route::delete('tipologias/{unitType}', [SettingsController::class, 'destroyUnitType']);
+            Route::post('alojamientos/{property}/unidades', [SettingsController::class, 'storeUnits']);
+            Route::put('unidades/{unit}', [SettingsController::class, 'updateUnit']);
+            Route::patch('unidades/{unit}/mantenimiento', [SettingsController::class, 'unitMaintenance']);
+            Route::patch('unidades/{unit}/orden', [SettingsController::class, 'moveUnit']);
+            Route::delete('unidades/{unit}', [SettingsController::class, 'destroyUnit']);
             Route::post('equipo', [SettingsController::class, 'storeUser']);
             Route::put('equipo/{user}', [SettingsController::class, 'updateUser']);
             Route::post('suscripcion/metodo-pago', [\App\Http\Controllers\Web\SubscriptionController::class, 'setup']);

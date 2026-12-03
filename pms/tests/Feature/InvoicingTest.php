@@ -104,7 +104,7 @@ class InvoicingTest extends TestCase
         $other = $this->as(function () {
             $e = LegalEntity::create(['name' => 'Apartamentos SL', 'tax_id' => 'B87654321']);
             $p = Property::create(['name' => 'Apartamentos', 'legal_entity_id' => $e->id]);
-            $t = $p->unitTypes()->create(['name' => 'Apto', 'capacity' => 4, 'base_rate' => 100]);
+            $t = \App\Modules\Properties\Models\UnitType::create(['name' => 'Apto', 'capacity' => 4, 'base_rate' => 100]);
             $u = $p->units()->create(['unit_type_id' => $t->id, 'name' => 'A1']);
 
             return app(CreateReservation::class)->handle(['unit_id' => $u->id, 'arrival' => '2027-06-01', 'departure' => '2027-06-02', 'holder_name' => 'X']);

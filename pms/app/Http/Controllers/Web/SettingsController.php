@@ -12,6 +12,7 @@ use App\Modules\Billing\UsageSnapshot;
 use App\Tenancy\TenantContext;
 use App\Modules\Properties\Models\LegalEntity;
 use App\Modules\Properties\Models\Property;
+use App\Modules\Properties\Models\Unit;
 use App\Modules\Properties\Models\UnitType;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -31,14 +32,20 @@ class SettingsController extends Controller
     {
         return Inertia::render('Settings', [
             'entities' => LegalEntity::withCount('properties')->orderBy('name')->get(),
-            'properties' => Property::with(['unitTypes' => fn ($q) => $q->orderBy('base_rate'), 'unitTypes.units' => fn ($q) => $q->orderBy('sort')])
+            'properties' => Property::with(['units' => fn ($q) => $q->withCount(['reservations as upcoming_count' => fn ($r) => $r->upcoming()])])
                 ->orderBy('name')->get()
                 ->map(fn (Property $p) => [
                     ...$p->only('id', 'name', 'type', 'legal_entity_id', 'ses_establishment_code', 'address', 'city', 'province'),
-                    'unit_types' => $p->unitTypes->map(fn ($t) => [
-                        ...$t->only('id', 'name', 'capacity', 'base_rate'),
-                        'units' => $t->units->pluck('name'),
+                    'units' => $p->units->map(fn (Unit $u) => [
+                        ...$u->only('id', 'name', 'unit_type_id', 'base_rate', 'maintenance', 'maintenance_reason', 'housekeeping_status', 'upcoming_count'),
+                        'maintenance_since' => $u->maintenance_since?->toDateString(),
                     ]),
+                ]),
+            // Catálogo de tipologías de la cuenta, común a todos los alojamientos.
+            'unit_types' => UnitType::withCount('units')->orderBy('name')->get()
+                ->map(fn (UnitType $t) => [
+                    ...$t->only('id', 'name', 'capacity', 'base_rate', 'description', 'units_count'),
+                    'properties' => Unit::where('unit_type_id', $t->id)->distinct()->pluck('property_id'),
                 ]),
             'users' => User::with('properties:id')->orderBy('name')->get()->map(fn (User $u) => [
                 ...$u->only('id', 'name', 'email', 'role', 'all_properties'),
@@ -161,28 +168,145 @@ class SettingsController extends Controller
         ]);
     }
 
-    public function storeUnitType(Request $request, Property $property): RedirectResponse
+    // ---------- tipologías (catálogo de la cuenta) ----------
+
+    public function storeUnitType(Request $request): RedirectResponse
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
+        $type = UnitType::create($this->unitTypeData($request));
+
+        return back()->with('success', "Tipología {$type->name} creada. Ya puedes usarla en cualquier alojamiento.");
+    }
+
+    public function updateUnitType(Request $request, UnitType $unitType): RedirectResponse
+    {
+        $unitType->update($this->unitTypeData($request, $unitType));
+
+        return back()->with('success', "Tipología {$unitType->name} actualizada.");
+    }
+
+    public function destroyUnitType(UnitType $unitType): RedirectResponse
+    {
+        if ($unitType->units()->exists()) {
+            return back()->with('error', "No se puede borrar {$unitType->name}: la usan unidades. Cámbiales antes la tipología.");
+        }
+        $unitType->delete();
+
+        return back()->with('success', "Tipología {$unitType->name} borrada.");
+    }
+
+    private function unitTypeData(Request $request, ?UnitType $type = null): array
+    {
+        return $request->validate([
+            'name' => ['required', 'string', 'max:100', function (string $a, mixed $v, Closure $fail) use ($type) {
+                if (UnitType::whereRaw('lower(name) = ?', [mb_strtolower(trim((string) $v))])->when($type, fn ($q) => $q->whereKeyNot($type->id))->exists()) {
+                    $fail('Ya tienes una tipología con ese nombre.');
+                }
+            }],
             'capacity' => ['required', 'integer', 'min:1', 'max:50'],
             'base_rate' => ['required', 'numeric', 'min:1', 'max:10000'],
-            'units' => ['required', 'string', 'max:1000'], // nombres separados por comas
+            'description' => ['nullable', 'string', 'max:300'],
         ]);
-        $names = collect(explode(',', $data['units']))->map(fn ($n) => trim($n))->filter()->unique()->values();
-        if ($names->isEmpty() || $names->count() > 100) {
-            return back()->withErrors(['units' => 'Indica entre 1 y 100 unidades separadas por comas.']);
+    }
+
+    // ---------- unidades ----------
+
+    /** Alta de una o varias unidades de una tipología ("101, 102, 103" o "Pajar 4"). */
+    public function storeUnits(Request $request, Property $property): RedirectResponse
+    {
+        $data = $request->validate([
+            'unit_type_id' => ['required', 'uuid', $this->ownedBy(UnitType::class)],
+            'names' => ['required', 'string', 'max:1000'],
+            'base_rate' => ['nullable', 'numeric', 'min:1', 'max:10000'],
+        ]);
+        $names = collect(explode(',', $data['names']))->map(fn ($n) => trim($n))->filter()->unique()->values();
+        if ($names->isEmpty() || $names->count() > 100 || $names->contains(fn ($n) => mb_strlen($n) > 60)) {
+            return back()->withErrors(['names' => 'Indica entre 1 y 100 nombres (de hasta 60 caracteres) separados por comas.']);
+        }
+        $taken = $property->units()->whereIn('name', $names)->pluck('name');
+        if ($taken->isNotEmpty()) {
+            return back()->withErrors(['names' => 'Ya existen en este alojamiento: '.$taken->join(', ').'.']);
         }
 
         DB::transaction(function () use ($property, $data, $names) {
-            $type = $property->unitTypes()->create(['name' => $data['name'], 'capacity' => $data['capacity'], 'base_rate' => $data['base_rate']]);
             $sort = (int) $property->units()->max('sort');
             foreach ($names as $name) {
-                $property->units()->create(['unit_type_id' => $type->id, 'name' => $name, 'sort' => ++$sort]);
+                $property->units()->create([
+                    'unit_type_id' => $data['unit_type_id'], 'name' => $name, 'sort' => ++$sort, 'base_rate' => $data['base_rate'] ?? null,
+                ]);
             }
         });
 
-        return back()->with('success', "Tipología {$data['name']} con {$names->count()} unidades añadida a {$property->name}.");
+        return back()->with('success', $names->count() === 1 ? "Unidad {$names[0]} añadida a {$property->name}." : "{$names->count()} unidades añadidas a {$property->name}.");
+    }
+
+    public function updateUnit(Request $request, Unit $unit): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:60', function (string $a, mixed $v, Closure $fail) use ($unit) {
+                if (Unit::where('property_id', $unit->property_id)->where('name', trim((string) $v))->whereKeyNot($unit->id)->exists()) {
+                    $fail('Ya hay otra unidad con ese nombre en este alojamiento.');
+                }
+            }],
+            'unit_type_id' => ['required', 'uuid', $this->ownedBy(UnitType::class)],
+            'base_rate' => ['nullable', 'numeric', 'min:1', 'max:10000'],
+        ]);
+        $unit->update([...$data, 'name' => trim($data['name']), 'base_rate' => $data['base_rate'] ?? null]);
+
+        return back()->with('success', "Unidad {$unit->name} actualizada.");
+    }
+
+    /** Poner o quitar una unidad de mantenimiento. En mantenimiento no admite reservas nuevas. */
+    public function unitMaintenance(Request $request, Unit $unit): RedirectResponse
+    {
+        $data = $request->validate([
+            'maintenance' => ['required', 'boolean'],
+            'reason' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        if (! $data['maintenance']) {
+            $unit->update(['maintenance' => false, 'maintenance_reason' => null, 'maintenance_since' => null]);
+
+            return back()->with('success', "{$unit->name} vuelve a estar disponible para reservar.");
+        }
+
+        $unit->update(['maintenance' => true, 'maintenance_reason' => $data['reason'] ?? null, 'maintenance_since' => $unit->maintenance_since ?? now()]);
+        $upcoming = $unit->reservations()->upcoming()->count();
+
+        return back()->with('success', "{$unit->name} en mantenimiento: no admite reservas nuevas.".($upcoming
+            ? " Ojo: tiene {$upcoming} ".($upcoming === 1 ? 'reserva pendiente' : 'reservas pendientes').'; muévelas desde el planning.'
+            : ''));
+    }
+
+    /** Subir o bajar una unidad en el orden del planning. */
+    public function moveUnit(Request $request, Unit $unit): RedirectResponse
+    {
+        $dir = $request->validate(['direction' => ['required', Rule::in(['up', 'down'])]])['direction'];
+
+        DB::transaction(function () use ($unit, $dir) {
+            $ids = Unit::where('property_id', $unit->property_id)->orderBy('sort')->orderBy('name')->lockForUpdate()->pluck('id')->all();
+            $i = array_search($unit->id, $ids, true);
+            $j = $dir === 'up' ? $i - 1 : $i + 1;
+            if ($j < 0 || $j >= count($ids)) {
+                return;
+            }
+            [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]];
+            foreach ($ids as $pos => $id) {
+                Unit::whereKey($id)->update(['sort' => $pos + 1]);
+            }
+        });
+
+        return back();
+    }
+
+    /** Borrar una unidad que nunca ha tenido reservas. Si ya tuvo, se deja en mantenimiento. */
+    public function destroyUnit(Unit $unit): RedirectResponse
+    {
+        if ($unit->reservations()->exists()) {
+            return back()->with('error', "{$unit->name} tiene reservas en su historial y no se puede borrar. Ponla en mantenimiento para que no admita reservas.");
+        }
+        $unit->delete();
+
+        return back()->with('success', "Unidad {$unit->name} borrada.");
     }
 
     // ---------- equipo ----------

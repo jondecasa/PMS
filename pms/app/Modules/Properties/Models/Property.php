@@ -34,11 +34,6 @@ class Property extends Model
         return $this->belongsTo(LegalEntity::class);
     }
 
-    public function unitTypes(): HasMany
-    {
-        return $this->hasMany(UnitType::class);
-    }
-
     public function units(): HasMany
     {
         return $this->hasMany(Unit::class)->orderBy('sort');
