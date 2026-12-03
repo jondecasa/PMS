@@ -16,6 +16,7 @@ use Inertia\Inertia;
 Route::domain(config('cells.central_domain'))->group(function () {
     Route::get('/', [CentralLoginController::class, 'show'])->name('central');
     Route::post('/', [CentralLoginController::class, 'go'])->middleware('throttle:20,1');
+    Route::get('precios', \App\Http\Controllers\Web\PricingController::class)->name('pricing');
 });
 
 /*

@@ -2,6 +2,65 @@ import { useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
 import { eur } from '../lib'
+import PricingCalculator, { type PriceListData } from '../components/PricingCalculator'
+
+interface QuoteData {
+  units: number; cycle: string; base_fee: string; variable: string; monthly: string; gross: string; discount: string
+  net: string; vat: string; total: string; per_unit: string | null
+  lines: { from: number; to: number; units: number; unit_price: string; subtotal: string }[]
+}
+interface Sub {
+  units: number; properties: number; cycle: string
+  price_list: PriceListData; quote: QuoteData; annual: QuoteData; newer_price_list: PriceListData | null
+  history: { period: string; billable_units: number; properties: number; monthly_amount: string; price_list: string }[]
+}
+
+// ---------- suscripción ----------
+
+function Subscription({ s }: { s: Sub }) {
+  const q = s.quote
+  return (
+    <section className="settings">
+      <p className="muted">
+        Tu suscripción es una cuota fija más un precio por unidad (habitación o apartamento) que baja por tramos cuanto más grande es tu alojamiento,
+        sin bajar nunca de {eur(s.price_list.floor_per_unit)} por unidad. Se cuentan las unidades de todos tus alojamientos.
+      </p>
+      <div className="sub-head">
+        <div className="kpi"><small>Unidades facturables</small><b>{s.units}</b><span>en {s.properties} {s.properties === 1 ? 'alojamiento' : 'alojamientos'}</span></div>
+        <div className="kpi"><small>Cuota mensual</small><b>{eur(q.monthly)}</b><span>+ IVA ({s.price_list.vat_rate.replace('.00', '')} %)</span></div>
+        <div className="kpi"><small>Por unidad</small><b>{q.per_unit ? eur(q.per_unit) : '—'}</b><span>de media al mes</span></div>
+        <div className="kpi"><small>Con pago anual</small><b>{eur(s.annual.net)}</b><span>al año, ahorras {eur(s.annual.discount)}</span></div>
+      </div>
+
+      <table className="folio calc-lines">
+        <tbody>
+          <tr><td>Cuota fija</td><td className="num">{eur(q.base_fee)}</td></tr>
+          {q.lines.map(l => <tr key={l.from}><td>Unidades {l.from}–{l.to} · {l.units} × {eur(l.unit_price)}</td><td className="num">{eur(l.subtotal)}</td></tr>)}
+          <tr className="tot"><td>Total mensual (sin IVA)</td><td className="num">{eur(q.monthly)}</td></tr>
+        </tbody>
+      </table>
+      <p className="small muted">Tarifa: {s.price_list.name}. Se mantiene aunque cambien los precios para clientes nuevos.</p>
+      {s.newer_price_list && <p className="banner warn-banner">Hay una tarifa más reciente ({s.newer_price_list.name}). Tu precio no cambia salvo que lo acordemos.</p>}
+
+      <h2>¿Y si creces?</h2>
+      <PricingCalculator pl={s.price_list} initial={Math.max(1, s.units)} current={s.units} />
+
+      {s.history.length > 0 && (
+        <>
+          <h2>Histórico</h2>
+          <table className="data">
+            <thead><tr><th>Mes</th><th className="num">Unidades</th><th className="num">Alojamientos</th><th className="num">Cuota (sin IVA)</th></tr></thead>
+            <tbody>
+              {s.history.map(h => (
+                <tr key={h.period}><td>{h.period}</td><td className="num">{h.billable_units}</td><td className="num">{h.properties}</td><td className="num">{eur(h.monthly_amount)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </section>
+  )
+}
 
 interface Entity { id: string; name: string; tax_id: string | null; address: string | null; postal_code: string | null; city: string | null; province: string | null; properties_count: number }
 interface PType { id: string; name: string; capacity: number; base_rate: string; units: string[] }
@@ -18,9 +77,10 @@ interface Props {
   roles: Record<string, Role>
   permissions: Record<string, string[]>
   permission_labels: Record<string, string>
+  subscription: Sub
 }
 
-const TABS = [['alojamientos', 'Alojamientos'], ['sociedades', 'Sociedades fiscales'], ['equipo', 'Equipo']] as const
+const TABS = [['alojamientos', 'Alojamientos'], ['sociedades', 'Sociedades fiscales'], ['equipo', 'Equipo'], ['suscripcion', 'Suscripción']] as const
 type Tab = (typeof TABS)[number][0]
 
 /** Configuración del cliente: solo administradores. */
@@ -36,6 +96,7 @@ export default function Settings(props: Props) {
       {tab === 'alojamientos' && <Properties {...props} />}
       {tab === 'sociedades' && <Entities {...props} />}
       {tab === 'equipo' && <Team {...props} />}
+      {tab === 'suscripcion' && <Subscription s={props.subscription} />}
     </Layout>
   )
 }

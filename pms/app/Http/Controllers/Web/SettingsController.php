@@ -4,7 +4,12 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Directory\Models\DirectoryTenant;
 use App\Modules\Access\Roles;
+use App\Modules\Billing\PriceList;
+use App\Modules\Billing\UsageMeter;
+use App\Modules\Billing\UsageSnapshot;
+use App\Tenancy\TenantContext;
 use App\Modules\Properties\Models\LegalEntity;
 use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\UnitType;
@@ -43,7 +48,30 @@ class SettingsController extends Controller
             'roles' => collect(Roles::ROLES)->map(fn ($r) => ['label' => $r['label'], 'description' => $r['description']]),
             'permissions' => collect(Roles::ROLES)->map(fn ($r, $k) => Roles::permissionsOf($k)),
             'permission_labels' => Roles::PERMISSIONS,
+            'subscription' => $this->subscription(),
         ]);
+    }
+
+    /** Suscripción del cliente: su tarifa (la que contrató), uso actual e histórico mensual. */
+    private function subscription(): array
+    {
+        $tenant = app(TenantContext::class)->require();
+        $entry = DirectoryTenant::find($tenant->id);
+        $meter = app(UsageMeter::class);
+        $usage = $meter->measure($tenant);
+        $list = PriceList::version($entry?->price_list);
+
+        return [
+            'units' => $usage['units'],
+            'properties' => $usage['properties'],
+            'cycle' => $entry?->billing_cycle ?? 'monthly',
+            'price_list' => $list->toArray(),
+            'quote' => $list->quote($usage['units'])->toArray(),
+            'annual' => $list->quote($usage['units'], 'annual')->toArray(),
+            'newer_price_list' => $list->version !== config('billing.current') ? PriceList::current()->toArray() : null,
+            'history' => UsageSnapshot::where('tenant_id', $tenant->id)->orderByDesc('period')->limit(12)
+                ->get(['period', 'billable_units', 'properties', 'monthly_amount', 'price_list']),
+        ];
     }
 
     // ---------- sociedades ----------
