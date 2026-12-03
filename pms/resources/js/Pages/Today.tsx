@@ -1,5 +1,6 @@
 import { router, usePage } from '@inertiajs/react'
 import Layout, { useUi } from '../components/Layout'
+import { useCan } from '../components/useCan'
 import { CHANNELS, HK_LABEL, STATUS_LABEL, eur, fmtDay, fromIso, nightsOf, type Reservation, type Shared } from '../lib'
 
 interface HkUnit { id: string; name: string; type: string; property: string; housekeeping_status: 'clean' | 'dirty' | 'inspect' }
@@ -29,6 +30,7 @@ export default function TodayPage(props: Props) {
 
 function Today({ stats, arrivals, departures, in_house, units, joint }: Props & { joint: boolean }) {
   const ui = useUi()
+  const can = useCan()
   const balance = (r: Reservation) => parseFloat(r.total) + parseFloat(r.extras ?? '0') - parseFloat(r.paid)
   const kpis = [
     { label: 'Ocupación esta noche', value: `${stats.units ? Math.round((stats.occupied / stats.units) * 100) : 0} %`, sub: `${stats.occupied} de ${stats.units} unidades` },
@@ -83,7 +85,7 @@ function Today({ stats, arrivals, departures, in_house, units, joint }: Props & 
       </div>
 
       <div className="cols">
-        <List title="Llegadas de hoy" empty="No quedan llegadas pendientes" items={arrivals} action="Check-in" onAction={r => ui.startCheckin(r.id)} />
+        <List title="Llegadas de hoy" empty="No quedan llegadas pendientes" items={arrivals} action={can('reservations.manage') ? 'Check-in' : undefined} onAction={r => ui.startCheckin(r.id)} />
         <List title="Salidas de hoy" empty="No quedan salidas pendientes" items={departures} action="Ver folio" onAction={r => ui.openReservation(r.id)} />
         <List title="En casa" empty="Nadie alojado" items={in_house} />
       </div>
@@ -99,6 +101,7 @@ function Today({ stats, arrivals, departures, in_house, units, joint }: Props & 
                   key={u.id}
                   className={`hk-tile ${u.housekeeping_status}`}
                   title="Pulsa para cambiar el estado"
+                  disabled={!can('housekeeping')}
                   onClick={() => router.patch(`/unidades/${u.id}/limpieza`, { status: NEXT_HK[u.housekeeping_status] }, { preserveScroll: true, preserveState: true })}
                 >
                   <b>{u.name}</b>

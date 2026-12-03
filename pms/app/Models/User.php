@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Modules\Access\Roles;
 use App\Modules\Properties\Models\Property;
 use App\Tenancy\Concerns\BelongsToTenant;
 use Database\Factories\UserFactory;
@@ -22,13 +23,10 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use BelongsToTenant, HasApiTokens, HasFactory, Notifiable;
 
-    public const ROLES = [
-        'propietario' => 'Propietario',
-        'recepcion' => 'Recepción',
-        'limpieza' => 'Limpieza',
-    ];
-
     protected $fillable = ['name', 'email', 'password', 'role', 'all_properties'];
+
+    /** Los mismos valores por defecto que la tabla, también en el objeto recién creado. */
+    protected $attributes = ['role' => 'recepcion', 'all_properties' => false];
 
     protected $hidden = ['password', 'remember_token'];
 
@@ -58,5 +56,17 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === 'propietario' && $this->all_properties;
+    }
+
+    /** Permiso del rol (ver App\Modules\Access\Roles). */
+    public function hasPermission(string $permission): bool
+    {
+        return $permission === 'settings' ? $this->isAdmin() : Roles::allows($this->role, $permission);
+    }
+
+    /** @return array<int, string> */
+    public function permissions(): array
+    {
+        return array_values(array_filter(array_keys(Roles::PERMISSIONS), fn ($p) => $this->hasPermission($p)));
     }
 }

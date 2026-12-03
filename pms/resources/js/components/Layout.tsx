@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import type { PropertyRef, Shared, Unit, UnitType } from '../lib'
+import type { Permission, PropertyRef, Shared, Unit, UnitType } from '../lib'
 import ReservationDrawer from './ReservationDrawer'
 import NewReservation, { type Prefill } from './NewReservation'
 import CheckinWizard from './CheckinWizard'
@@ -13,10 +13,13 @@ interface Ui {
 const UiCtx = createContext<Ui | null>(null)
 export const useUi = () => useContext(UiCtx)!
 
-const NAV = [
-  { href: '/hoy', label: 'Hoy', hint: 'Llegadas, salidas y limpieza', match: '/hoy' },
-  { href: '/planning', label: 'Planning', hint: 'Calendario de ocupación', match: '/planning' },
-  { href: '/facturas', label: 'Facturas', hint: 'Verifactu', match: '/facturas' },
+// Cada entrada se muestra solo si el rol tiene el permiso (el servidor lo vuelve a comprobar).
+const NAV: { href: string; label: string; hint: string; match: string; perm: Permission }[] = [
+  { href: '/hoy', label: 'Hoy', hint: 'Llegadas, salidas y limpieza', match: '/hoy', perm: 'frontdesk.view' },
+  { href: '/planning', label: 'Planning', hint: 'Calendario de ocupación', match: '/planning', perm: 'frontdesk.view' },
+  { href: '/limpieza', label: 'Limpieza', hint: 'Estado de las unidades', match: '/limpieza', perm: 'housekeeping' },
+  { href: '/facturas', label: 'Facturas', hint: 'Verifactu', match: '/facturas', perm: 'invoices.view' },
+  { href: '/configuracion', label: 'Configuración', hint: 'Sociedades, alojamientos y equipo', match: '/configuracion', perm: 'settings' },
 ]
 
 interface Toast { id: number; text: string; tone: 'ok' | 'error'; undo?: Shared['flash']['undo'] }
@@ -83,7 +86,7 @@ export default function Layout({ title, actions, children }: { title: string; ac
           )}
           {page.props.user_properties.length === 1 && <p className="prop-single">{page.props.user_properties[0].name}</p>}
           <nav>
-            {[...NAV, ...(auth.is_admin ? [{ href: '/configuracion', label: 'Configuración', hint: 'Sociedades, alojamientos y equipo', match: '/configuracion' }] : [])].map(n => {
+            {NAV.filter(n => auth.permissions.includes(n.perm)).map(n => {
               const on = page.url.startsWith(n.match)
               return (
                 <Link key={n.href} href={n.href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>

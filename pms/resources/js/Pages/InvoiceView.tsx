@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react'
 import { useState } from 'react'
 import { eur, fmtDay, fromIso } from '../lib'
+import { useCan } from '../components/useCan'
 
 interface Line { description: string; quantity: string; unit_price: string; amount: string; vat_rate: string }
 interface Rec { kind: string; sequence: number; hash: string; previous_hash: string | null; generated_at: string; status: string; aeat_csv: string | null; xml: string }
@@ -33,6 +34,7 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode }: Props)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const alta = i.records.find(r => r.kind === 'alta')
+  const can = useCan()
 
   const submit = () => {
     setBusy(true)
@@ -45,7 +47,7 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode }: Props)
       <nav className="invoice-tools no-print">
         <Link href="/facturas" className="btn ghost">← Facturas</Link>
         <span className="grow" />
-        {i.status === 'issued' && i.type.startsWith('F') && (
+        {can('invoices.correct') && i.status === 'issued' && i.type.startsWith('F') && (
           <>
             <button className="btn ghost" onClick={() => setAction('rectify')}>Rectificar</button>
             <button className="btn ghost" onClick={() => setAction('void')}>Anular</button>

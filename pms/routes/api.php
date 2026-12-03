@@ -13,10 +13,11 @@ Route::middleware('tenant')->group(function () {
     Route::post('auth/token', [AuthController::class, 'token'])->middleware('throttle:10,1');
 
     Route::middleware(['auth:sanctum', 'tenant.user', 'property.access'])->group(function () {
-        Route::get('me', fn () => request()->user()->only('id', 'name', 'email', 'role'));
-        Route::get('planning', PlanningController::class);
-        Route::post('reservations', [ReservationController::class, 'store']);
-        Route::get('reservations/{reservation}', [ReservationController::class, 'show']);
-        Route::patch('reservations/{reservation}/move', [ReservationController::class, 'move']);
+        Route::get('me', fn () => [...request()->user()->only('id', 'name', 'email', 'role'), 'permissions' => request()->user()->permissions()]);
+        // Mismos permisos de rol que la interfaz web.
+        Route::get('planning', PlanningController::class)->middleware('can:frontdesk.view');
+        Route::get('reservations/{reservation}', [ReservationController::class, 'show'])->middleware('can:frontdesk.view');
+        Route::post('reservations', [ReservationController::class, 'store'])->middleware('can:reservations.manage');
+        Route::patch('reservations/{reservation}/move', [ReservationController::class, 'move'])->middleware('can:reservations.manage');
     });
 });

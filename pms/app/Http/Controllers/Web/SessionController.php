@@ -31,7 +31,8 @@ class SessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('today'));
+        // A la página de inicio de su rol (limpieza no tiene "Hoy", contabilidad tampoco).
+        return redirect(\App\Modules\Access\Roles::home(Auth::user()->role));
     }
 
     public function destroy(Request $request): RedirectResponse

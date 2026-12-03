@@ -48,6 +48,8 @@ class DatabaseSeeder extends Seeder
             'users' => [
                 ['Propietario', 'recepcion@olivar.test', 'propietario', null],
                 ['Recepción apartamentos', 'apartamentos@olivar.test', 'recepcion', ['Apartamentos El Pajar']],
+                ['Limpieza casa rural', 'limpieza@olivar.test', 'limpieza', ['Casa Rural El Olivar']],
+                ['Gestoría', 'contabilidad@olivar.test', 'contabilidad', null],
             ],
         ],
         'hostal-mar' => [

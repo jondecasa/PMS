@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Access\Roles;
 use App\Modules\Properties\Models\LegalEntity;
 use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\UnitType;
@@ -39,7 +40,9 @@ class SettingsController extends Controller
                 'property_ids' => $u->properties->pluck('id'),
             ]),
             'types' => Property::TYPES,
-            'roles' => User::ROLES,
+            'roles' => collect(Roles::ROLES)->map(fn ($r) => ['label' => $r['label'], 'description' => $r['description']]),
+            'permissions' => collect(Roles::ROLES)->map(fn ($r, $k) => Roles::permissionsOf($k)),
+            'permission_labels' => Roles::PERMISSIONS,
         ]);
     }
 
@@ -168,12 +171,16 @@ class SettingsController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:160', $this->uniqueInTenant('users', 'email', $user?->id)],
             'password' => [$user ? 'nullable' : 'required', 'string', 'min:10', 'max:100'],
-            'role' => ['required', Rule::in(array_keys(User::ROLES))],
+            'role' => ['required', Rule::in(array_keys(Roles::ROLES))],
             'all_properties' => ['required', 'boolean'],
             'property_ids' => ['array'],
             'property_ids.*' => ['uuid', $this->ownedBy(Property::class)],
         ]);
         $data['property_ids'] ??= [];
+        // El propietario administra todos sus alojamientos.
+        if ($data['role'] === 'propietario') {
+            $data['all_properties'] = true;
+        }
         if (! $data['all_properties'] && $data['property_ids'] === []) {
             abort(back()->withErrors(['property_ids' => 'Elige al menos un alojamiento o «todos».'])->withInput());
         }

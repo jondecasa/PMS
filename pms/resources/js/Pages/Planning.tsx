@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Layout, { useUi } from '../components/Layout'
+import { useCan } from '../components/useCan'
 import {
   CHANNELS, HK_LABEL, dayOfMonth, eur, fmtRange, fromIso, isWeekend, monthShort, nightsOf, toIso, weekday,
   PROPERTY_TYPES, type PropertyRef, type Reservation, type Unit, type UnitType,
@@ -27,6 +28,8 @@ export default function PlanningPage(props: Props) {
 
 function NewButton({ units, unit_types, today, properties }: Props) {
   const ui = useUi()
+  const can = useCan()
+  if (!can('reservations.manage')) return null
   return <button className="btn primary" onClick={() => ui.newReservation({ arrival: today }, units, unit_types, properties)}>Nueva reserva</button>
 }
 
@@ -53,6 +56,7 @@ interface Drag {
 
 function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, unit_types, units, reservations }: Props) {
   const ui = useUi()
+  const canManage = useCan()('reservations.manage')
   const today = fromIso(todayIso)
   const from = fromIso(fromIsoStr)
   const [cw, setCw] = useState(52)
@@ -151,13 +155,14 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
     if (e.button !== 0) return
     e.stopPropagation()
     e.preventDefault()
-    if (r.status === 'checked_out') return ui.openReservation(r.id)
+    // Sin permiso para mover, o reserva ya cerrada: solo se abre la ficha.
+    if (r.status === 'checked_out' || !canManage) return ui.openReservation(r.id)
     setDrag({ r, mode, x0: e.clientX, y0: e.clientY, start: fromIso(r.arrival), nights: nightsOf(r), unitId: r.unit_id, moved: false })
   }
 
   const clickTrack = (e: React.MouseEvent<HTMLDivElement>, unitId: string) => {
     const start = from + Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / cw)
-    if (start < today) return
+    if (start < today || !canManage) return
     ui.newReservation({ unit_id: unitId, arrival: toIso(start) }, units, unit_types, properties)
   }
 

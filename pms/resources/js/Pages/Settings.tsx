@@ -8,12 +8,16 @@ interface PType { id: string; name: string; capacity: number; base_rate: string;
 interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; unit_types: PType[] }
 interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[] }
 
+interface Role { label: string; description: string }
+
 interface Props {
   entities: Entity[]
   properties: Prop[]
   users: User[]
   types: Record<string, string>
-  roles: Record<string, string>
+  roles: Record<string, Role>
+  permissions: Record<string, string[]>
+  permission_labels: Record<string, string>
 }
 
 const TABS = [['alojamientos', 'Alojamientos'], ['sociedades', 'Sociedades fiscales'], ['equipo', 'Equipo']] as const
@@ -184,7 +188,7 @@ function EntityForm({ en, onDone }: { en: Entity | null; onDone: () => void }) {
 
 // ---------- equipo ----------
 
-function Team({ users, properties, roles }: Props) {
+function Team({ users, properties, roles, permissions, permission_labels }: Props) {
   const [editing, setEditing] = useState<User | 'new' | null>(null)
   const names = (ids: string[]) => properties.filter(p => ids.includes(p.id)).map(p => p.name).join(', ')
   return (
@@ -195,7 +199,7 @@ function Team({ users, properties, roles }: Props) {
         <tbody>
           {users.map(u => (
             <tr key={u.id}>
-              <td>{u.name}</td><td>{u.email}</td><td>{roles[u.role] ?? u.role}</td>
+              <td>{u.name}</td><td>{u.email}</td><td>{roles[u.role]?.label ?? u.role}</td>
               <td>{u.all_properties ? <b>Todos</b> : names(u.property_ids) || <span className="err">Ninguno</span>}</td>
               <td className="num"><button className="btn sm ghost" onClick={() => setEditing(u)}>Editar</button></td>
             </tr>
@@ -203,16 +207,19 @@ function Team({ users, properties, roles }: Props) {
         </tbody>
       </table>
       <button className="btn primary" onClick={() => setEditing('new')}>Nuevo usuario</button>
-      {editing && <UserForm u={editing === 'new' ? null : editing} properties={properties} roles={roles} onDone={() => setEditing(null)} />}
+      {editing && <UserForm u={editing === 'new' ? null : editing} properties={properties} roles={roles} permissions={permissions} labels={permission_labels} onDone={() => setEditing(null)} />}
     </section>
   )
 }
 
-function UserForm({ u, properties, roles, onDone }: { u: User | null; properties: Prop[]; roles: Record<string, string>; onDone: () => void }) {
+function UserForm({ u, properties, roles, permissions, labels, onDone }: {
+  u: User | null; properties: Prop[]; roles: Record<string, Role>; permissions: Record<string, string[]>; labels: Record<string, string>; onDone: () => void
+}) {
   const f = useForm({
     name: u?.name ?? '', email: u?.email ?? '', password: '', role: u?.role ?? 'recepcion',
     all_properties: u?.all_properties ?? false, property_ids: u?.property_ids ?? ([] as string[]),
   })
+  const isOwner = f.data.role === 'propietario'
   const toggle = (id: string) =>
     f.setData('property_ids', f.data.property_ids.includes(id) ? f.data.property_ids.filter(x => x !== id) : [...f.data.property_ids, id])
   const submit = (e: React.FormEvent) => {
@@ -228,7 +235,7 @@ function UserForm({ u, properties, roles, onDone }: { u: User | null; properties
         <label>Email<input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value)} /><Err m={f.errors.email} /></label>
         <label>Rol
           <select value={f.data.role} onChange={e => f.setData('role', e.target.value)}>
-            {Object.entries(roles).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(roles).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
         </label>
         <label>{u ? 'Nueva contraseña (opcional)' : 'Contraseña inicial'}
@@ -236,10 +243,17 @@ function UserForm({ u, properties, roles, onDone }: { u: User | null; properties
           <Err m={f.errors.password} />
         </label>
       </div>
+      <div className="role-box">
+        <p className="role-help"><b>{roles[f.data.role]?.label}:</b> {roles[f.data.role]?.description}</p>
+        <div className="perm-list">{(permissions[f.data.role] ?? []).map(p => <span key={p}>{labels[p]}</span>)}</div>
+      </div>
       <fieldset className="access">
         <legend>Alojamientos a los que accede</legend>
-        <label className="check"><input type="checkbox" checked={f.data.all_properties} onChange={e => f.setData('all_properties', e.target.checked)} /> Todos, también los que se creen en el futuro</label>
-        {!f.data.all_properties && properties.map(p => (
+        <label className="check">
+          <input type="checkbox" checked={isOwner || f.data.all_properties} disabled={isOwner} onChange={e => f.setData('all_properties', e.target.checked)} />
+          Todos, también los que se creen en el futuro{isOwner ? ' (el propietario siempre los ve todos)' : ''}
+        </label>
+        {!isOwner && !f.data.all_properties && properties.map(p => (
           <label key={p.id} className="check"><input type="checkbox" checked={f.data.property_ids.includes(p.id)} onChange={() => toggle(p.id)} /> {p.name}</label>
         ))}
         <Err m={f.errors.property_ids} />
