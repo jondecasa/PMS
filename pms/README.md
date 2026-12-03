@@ -356,6 +356,28 @@ Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.0
 - Rellenar los datos del fabricante (`VERIFACTU_PRODUCER_*`) y presentar la declaración responsable del sistema.
 - Revisar con un asesor fiscal: casos de reservas cobradas por OTAs, tasa turística y exenciones.
 
+## Facturación con TicketBAI (País Vasco)
+
+Una sociedad con domicilio fiscal en Araba, Bizkaia o Gipuzkoa factura con **TicketBAI** en lugar de Verifactu. Se elige por sociedad en *Configuración → Sociedades fiscales → Sistema fiscal*, junto con el territorio y el certificado de firma. Si la provincia de la sociedad es vasca, la pantalla lo avisa. Con facturas emitidas ya no se puede cambiar de sistema ni de territorio. La numeración y las series por alojamiento son las mismas que con Verifactu.
+
+- **Fichero TicketBAI 1.2:** cada factura genera un `T:TicketBai` con emisor, destinatario (en la completa), cabecera, líneas, desglose de IVA y huella. Las rectificativas van como R4/R5 por diferencias. Con cliente extranjero, el desglose es por tipo de operación (prestación de servicios). Una anulación genera un `T:AnulaTicketBai`.
+- **Firma XAdES-EPES** envuelta (RSA-SHA256, C14N), con la política de firma del territorio (`app/Modules/Invoicing/TicketBai/Territory.php`). La firma se ha verificado también con una implementación independiente (xmlseclibs).
+- **Encadenamiento:** cada alta lleva la serie, el número, la fecha y los 100 primeros caracteres de la firma de la anterior **de la misma sociedad**. En «Facturas» se comprueban todas las firmas y enlaces de cada sociedad.
+- **Identificador y QR:** `TBAI-NIF-ddmmaa-13 caracteres de la firma-CRC8`. El QR enlaza con el servicio de cotejo de la hacienda foral y se imprime con el identificador debajo y la marca TicketBAI.
+- **Envío:** en cola y en orden por sociedad, con el certificado en la conexión. Araba y Gipuzkoa reciben el fichero tal cual. Bizkaia lo recibe en el LROE (modelo 240, capítulo 1.1), comprimido con gzip y con las cabeceras `eus-bizkaia-n3-*`. Un rechazo queda anotado con el motivo en la factura. Un fallo de red se reintenta.
+- **Certificado:** el .p12/.pfx de representante de la sociedad se guarda cifrado con la clave del cliente y nunca se envía al navegador. En modo simulado se puede generar un certificado de pruebas autofirmado.
+
+**Modos** (`TICKETBAI_MODE`):
+- `simulated` (por defecto): firma y encadena de verdad, pero no envía.
+- `pruebas`: entornos de pruebas de las diputaciones.
+- `produccion`: envío real.
+
+**Antes de producción:**
+- Dar de alta Kaku como software garante en cada diputación y poner las licencias en `TICKETBAI_LICENSE_ARABA`, `_BIZKAIA` y `_GIPUZKOA`, el NIF del desarrollador en `TICKETBAI_DEVELOPER_NIF` y la versión en `TICKETBAI_SOFTWARE_VERSION`.
+- Probar en `pruebas` con un certificado real de cada territorio y validar los ficheros contra los XSD oficiales.
+- Bizkaia, personas físicas (modelo 140): aún no se envía. La configuración lo impide.
+- Subsanación de facturas rechazadas: hoy se muestra el motivo, pero no hay reenvío corregido.
+
 ## Pendiente
 
 - Interfaz: catálogo de productos por alojamiento, invitación de usuarios por email.
@@ -364,4 +386,5 @@ Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.0
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
 - Enrutador de webhooks de Channex hacia la celda del cliente (Stripe ya se enruta).
 - Verifactu: envío real a la AEAT (SOAP con certificado), validación contra XSD, facturas fuera de reservas (TPV) y rectificativas parciales.
+- TicketBAI: alta como software garante, pruebas con certificados reales en cada diputación, modelo 140 de Bizkaia y subsanación de rechazos.
 - Cobros a huéspedes: probar Stripe Connect con claves reales; pagos con tarjeta guardada (MOTO / Stripe off-session) para cargos tras la salida.

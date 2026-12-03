@@ -27,7 +27,7 @@ export default function Pricing({ price_list: pl, examples }: { price_list: Pric
         <div className="auth-brand on-dark"><Logo className="logo big" /><b>{BRAND}</b></div>
         <h1>{t('Pagas por lo que tienes: cuanto más grande, más barata cada habitación')}</h1>
         <p>
-          {eur(pl.base_fee)} {t('al mes de cuota fija más un precio por habitación o apartamento que baja con cada habitación que añades. Nunca menos de')} {eur(pl.floor_per_unit)} {t('por unidad. Todo incluido: planning, check-in online, facturación Verifactu y SES.Hospedajes.')}
+          {eur(pl.base_fee)} {t('al mes de cuota fija más un precio por habitación o apartamento que baja con cada habitación que añades. Nunca menos de')} {eur(pl.floor_per_unit)} {t('por unidad. Todo incluido: planning, check-in online, facturación Verifactu o TicketBAI y SES.Hospedajes.')}
         </p>
       </header>
 

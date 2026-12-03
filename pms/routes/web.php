@@ -103,6 +103,11 @@ Route::middleware('tenant')->group(function () {
             Route::post('demo/regenerar', [\App\Http\Controllers\Web\DemoController::class, 'regenerate'])->middleware('throttle:6,1');
             Route::post('sociedades', [SettingsController::class, 'storeEntity']);
             Route::put('sociedades/{entity}', [SettingsController::class, 'updateEntity']);
+            // Sistema fiscal de la sociedad: Verifactu o TicketBAI (territorio y certificado de firma).
+            Route::put('sociedades/{entity}/fiscal', [\App\Http\Controllers\Web\FiscalSettingsController::class, 'update']);
+            Route::post('sociedades/{entity}/certificado', [\App\Http\Controllers\Web\FiscalSettingsController::class, 'storeCertificate'])->middleware('throttle:10,1');
+            Route::post('sociedades/{entity}/certificado-pruebas', [\App\Http\Controllers\Web\FiscalSettingsController::class, 'testCertificate'])->middleware('throttle:6,1');
+            Route::delete('sociedades/{entity}/certificado', [\App\Http\Controllers\Web\FiscalSettingsController::class, 'destroyCertificate']);
             Route::post('alojamientos', [SettingsController::class, 'storeProperty']);
             Route::put('alojamientos/{property}', [SettingsController::class, 'updateProperty']);
             Route::post('tipologias', [SettingsController::class, 'storeUnitType']);

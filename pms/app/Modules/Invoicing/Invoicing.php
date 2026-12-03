@@ -3,9 +3,11 @@
 namespace App\Modules\Invoicing;
 
 use App\Modules\Invoicing\Jobs\SendRecordToAeat;
+use App\Modules\Invoicing\Jobs\SendTicketBai;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Invoicing\Models\InvoiceSeries;
 use App\Modules\Invoicing\Models\VerifactuRecord;
+use App\Modules\Invoicing\TicketBai\TicketBaiChain;
 use App\Modules\Invoicing\Verifactu\Chain;
 use App\Modules\Properties\Models\LegalEntity;
 use App\Modules\Reservations\Models\Charge;
@@ -13,15 +15,16 @@ use App\Modules\Reservations\Models\Reservation;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Emisión de facturas con Verifactu.
+ * Emisión de facturas con Verifactu o, en sociedades del País Vasco, TicketBAI.
  *
  * Todo ocurre en una transacción con la sociedad bloqueada: número de serie,
- * factura, líneas y registro encadenado se crean juntos o no se crea nada.
- * El envío a la AEAT va después, en cola.
+ * factura, líneas y registro encadenado (o fichero TicketBAI firmado) se crean
+ * juntos o no se crea nada. El envío a la AEAT o a la hacienda foral va
+ * después, en cola.
  */
 class Invoicing
 {
-    public function __construct(private Chain $chain) {}
+    public function __construct(private Chain $chain, private TicketBaiChain $tbai) {}
 
     /**
      * Factura el folio completo de una reserva (alojamiento + extras no anulados).
@@ -121,11 +124,11 @@ class Invoicing
      * Anulación: solo para facturas emitidas por error (duplicadas, a quien no
      * era...). Genera un registro de anulación encadenado.
      */
-    public function void(Invoice $invoice, string $reason): VerifactuRecord
+    public function void(Invoice $invoice, string $reason): VerifactuRecord|\App\Modules\Invoicing\Models\TicketBaiRecord
     {
         $record = DB::transaction(function () use ($invoice, $reason) {
             LegalEntity::lockForUpdate()->findOrFail($invoice->legal_entity_id);
-            $inv = Invoice::lockForUpdate()->findOrFail($invoice->id);
+            $inv = Invoice::with('legalEntity')->lockForUpdate()->findOrFail($invoice->id);
             if ($inv->status !== 'issued') {
                 throw new InvoicingError(__('Solo se pueden anular facturas vigentes.'));
             }
@@ -133,14 +136,14 @@ class Invoicing
                 throw new InvoicingError(__('La factura tiene rectificativas: no se puede anular.'));
             }
 
-            $record = $this->chain->appendAnulacion($inv);
+            $record = $inv->legalEntity->usesTicketBai() ? $this->tbai->appendAnulacion($inv) : $this->chain->appendAnulacion($inv);
             $inv->update(['status' => 'voided', 'voided_at' => now(), 'void_reason' => $reason]);
             Reservation::whereKey($inv->reservation_id)->where('invoice_id', $inv->id)->update(['invoice_id' => null]);
 
             return $record;
         });
 
-        SendRecordToAeat::dispatch($record->id);
+        $record instanceof VerifactuRecord ? SendRecordToAeat::dispatch($record->id) : SendTicketBai::dispatch($record->id);
 
         return $record;
     }
@@ -250,15 +253,16 @@ class Invoicing
         }
 
         $invoice->load('lines', 'legalEntity', 'rectified');
-        $this->chain->appendAlta($invoice);
+        $entity->usesTicketBai() ? $this->tbai->appendAlta($invoice) : $this->chain->appendAlta($invoice);
 
         return $invoice;
     }
 
     private function dispatchSend(Invoice $invoice): void
     {
-        $record = $invoice->altaRecord()->first();
-        if ($record) {
+        if ($tbai = $invoice->tbaiAlta()->first()) {
+            SendTicketBai::dispatch($tbai->id);
+        } elseif ($record = $invoice->altaRecord()->first()) {
             SendRecordToAeat::dispatch($record->id);
         }
     }

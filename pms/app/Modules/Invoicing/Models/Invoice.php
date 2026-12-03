@@ -61,6 +61,17 @@ class Invoice extends Model
         return $this->hasOne(VerifactuRecord::class)->where('kind', 'alta');
     }
 
+    /** Ficheros TicketBAI (sociedades del País Vasco). */
+    public function tbaiRecords(): HasMany
+    {
+        return $this->hasMany(TicketBaiRecord::class)->orderBy('sequence');
+    }
+
+    public function tbaiAlta(): HasOne
+    {
+        return $this->hasOne(TicketBaiRecord::class)->where('kind', 'alta');
+    }
+
     public function legalEntity(): BelongsTo
     {
         return $this->belongsTo(LegalEntity::class);
