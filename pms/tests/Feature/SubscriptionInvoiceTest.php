@@ -50,7 +50,7 @@ class SubscriptionInvoiceTest extends TestCase
 
     public function test_se_emite_factura_completa_antes_de_cobrar_y_stripe_cobra_lo_facturado(): void
     {
-        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12');
+        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12')->sole();
 
         $this->assertSame('F'.now()->year.'-000001', $c->invoice_number);
         $this->assertSame('paid', $c->status);
@@ -91,7 +91,7 @@ class SubscriptionInvoiceTest extends TestCase
     {
         $this->entry->forceFill(['payment_method' => null])->save();
 
-        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12');
+        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12')->sole();
 
         $this->assertNotNull($c->invoice_number);
         $this->assertSame('pending', $c->status);
@@ -102,12 +102,12 @@ class SubscriptionInvoiceTest extends TestCase
     {
         $this->ctx()->run($this->a['tenant'], fn () => LegalEntity::query()->first()->update(['tax_id' => null]));
 
-        $small = app(SubscriptionBilling::class)->charge($this->entry, '2026-12'); // 137,87 €
+        $small = app(SubscriptionBilling::class)->charge($this->entry, '2026-12')->sole(); // 137,87 €
         $this->assertSame('S'.now()->year.'-000001', $small->invoice_number);
 
         // Un cliente grande sin NIF: 200 unidades → más de 400 €.
         UsageSnapshot::where('tenant_id', $this->entry->id)->update(['period' => '2026-11', 'billable_units' => 200]);
-        $big = app(SubscriptionBilling::class)->charge($this->entry, '2026-11');
+        $big = app(SubscriptionBilling::class)->charge($this->entry, '2026-11')->sole();
         $this->assertNull($big->invoice_number);
         $this->assertSame('pending', $big->status);
         $this->assertStringContainsString('faltan los datos fiscales', $big->failure_message);
@@ -120,7 +120,7 @@ class SubscriptionInvoiceTest extends TestCase
             ->put('http://a.pms.test/configuracion/suscripcion/datos', ['billing_name' => 'Hoteles A SL', 'billing_tax_id' => 'b12345678', 'billing_address' => 'Calle Mayor 1, Madrid'])
             ->assertSessionHasNoErrors();
 
-        $c = app(SubscriptionBilling::class)->charge($this->entry->fresh(), '2026-12');
+        $c = app(SubscriptionBilling::class)->charge($this->entry->fresh(), '2026-12')->sole();
         $this->inPlatform(function () use ($c) {
             $inv = Invoice::find($c->platform_invoice_id);
             $this->assertSame('Hoteles A SL', $inv->customer_name);
@@ -130,7 +130,7 @@ class SubscriptionInvoiceTest extends TestCase
 
     public function test_el_cliente_ve_su_factura_solo_lectura_y_nadie_mas(): void
     {
-        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12');
+        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12')->sole();
         $url = "/configuracion/suscripcion/facturas/{$c->id}";
 
         $this->actingAs($this->a['user'])->get("http://a.pms.test{$url}")
@@ -151,7 +151,7 @@ class SubscriptionInvoiceTest extends TestCase
 
     public function test_la_plataforma_puede_abonar_una_factura_de_suscripcion_al_centimo(): void
     {
-        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12');
+        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12')->sole();
 
         $this->inPlatform(function () use ($c) {
             $orig = Invoice::findOrFail($c->platform_invoice_id);

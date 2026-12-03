@@ -126,6 +126,8 @@ Route::middleware('tenant')->group(function () {
             Route::put('clientes/{client}/estado', [\App\Http\Controllers\Web\PlatformController::class, 'status'])->whereUuid('client');
             Route::put('clientes/{client}/tarifa', [\App\Http\Controllers\Web\PlatformController::class, 'plan'])->whereUuid('client');
             Route::put('clientes/{client}/css', [\App\Http\Controllers\Web\PlatformController::class, 'css'])->whereUuid('client');
+            Route::post('clientes/{client}/alojamientos', [\App\Http\Controllers\Web\PlatformController::class, 'storeProperty'])->whereUuid('client')->middleware('throttle:20,1');
+            Route::put('clientes/{client}/alojamientos/{property}/tarifa', [\App\Http\Controllers\Web\PlatformController::class, 'propertyPlan'])->whereUuid(['client', 'property']);
             Route::post('cobros/{charge}/reintentar', [\App\Http\Controllers\Web\PlatformController::class, 'retry'])->middleware('throttle:10,1');
             Route::get('tarifas', [\App\Http\Controllers\Web\PlatformController::class, 'priceLists']);
             Route::post('tarifas', [\App\Http\Controllers\Web\PlatformController::class, 'storePriceList']);

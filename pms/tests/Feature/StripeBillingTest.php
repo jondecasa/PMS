@@ -83,7 +83,7 @@ class StripeBillingTest extends TestCase
     {
         $this->withPaymentMethod();
 
-        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12');
+        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12')->sole();
 
         // 99 + 7,50 + 7,44 = 113,94 + 21 % IVA
         $this->assertSame('113.94', $c->net);
@@ -117,7 +117,7 @@ class StripeBillingTest extends TestCase
 
     public function test_sin_metodo_de_pago_no_se_intenta_cobrar(): void
     {
-        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12');
+        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12')->sole();
 
         $this->assertSame('pending', $c->status);
         $this->assertSame('Sin método de pago.', $c->failure_message);
@@ -128,7 +128,7 @@ class StripeBillingTest extends TestCase
     {
         $this->withPaymentMethod();
         $this->gw->nextStatus = 'failed';
-        $first = app(SubscriptionBilling::class)->charge($this->entry, '2026-12');
+        $first = app(SubscriptionBilling::class)->charge($this->entry, '2026-12')->sole();
 
         $this->assertSame('failed', $first->status);
         $this->assertSame('past_due', $this->entry->fresh()->billing_status);
@@ -158,7 +158,7 @@ class StripeBillingTest extends TestCase
     {
         $this->withPaymentMethod();
         $this->gw->nextStatus = 'open'; // p. ej. SEPA: se confirma después
-        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12');
+        $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12')->sole();
         $this->assertSame('open', $c->status);
 
         $failed = ['id' => 'evt_fail', 'type' => 'invoice.payment_failed', 'data' => ['object' => [
