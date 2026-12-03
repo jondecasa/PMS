@@ -77,6 +77,9 @@ return new class extends Migration
                 DB::table('unit_types')->where('id', $t->id)->update(['property_id' => $pid]);
             }
         });
+        Schema::table('unit_types', function (Blueprint $table) {
+            $table->foreign(['tenant_id', 'property_id'])->references(['tenant_id', 'id'])->on('properties')->cascadeOnDelete();
+        });
         Schema::table('units', function (Blueprint $table) {
             $table->dropColumn(['base_rate', 'maintenance', 'maintenance_reason', 'maintenance_since']);
         });

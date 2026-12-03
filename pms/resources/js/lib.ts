@@ -76,7 +76,12 @@ export interface ReservationDetail extends Reservation {
 
 export interface PropertyRef { id: string; name: string; type: string }
 export interface UnitType { id: string; property_id: string; name: string; capacity: number; base_rate: string }
-export interface Unit { id: string; property_id: string; name: string; unit_type_id: string; housekeeping_status: 'clean' | 'dirty' | 'inspect' }
+export interface Unit {
+  id: string; property_id: string; name: string; unit_type_id: string; housekeeping_status: 'clean' | 'dirty' | 'inspect'
+  /** Precio por noche efectivo (el propio de la unidad o el de su tipología). */
+  base_rate: string
+  maintenance: boolean; maintenance_reason: string | null
+}
 
 export const PROPERTY_TYPES: Record<string, string> = {
   hotel: 'Hotel', apartamentos: 'Apartamentos', rural: 'Casa rural', hostal: 'Hostal', albergue: 'Albergue', camping: 'Camping',

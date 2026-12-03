@@ -41,7 +41,7 @@ const PH = 34
 type Row =
   | { kind: 'property'; id: string; label: string; y: number }
   | { kind: 'type'; id: string; label: string; y: number }
-  | { kind: 'unit'; id: string; label: string; sub: string; y: number; hk: Unit['housekeeping_status'] }
+  | { kind: 'unit'; id: string; label: string; sub: string; y: number; hk: Unit['housekeeping_status']; mnt: string | null }
 
 interface Drag {
   r: Reservation
@@ -92,10 +92,14 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
         y += PH
       }
       for (const t of unit_types.filter(t => t.property_id === p.id)) {
-        out.push({ kind: 'type', id: t.id, label: t.name, y })
+        // Las tipologías son comunes a la cuenta: la fila es la de este alojamiento.
+        out.push({ kind: 'type', id: `${p.id}:${t.id}`, label: t.name, y })
         y += TH
-        for (const u of units.filter(u => u.unit_type_id === t.id)) {
-          out.push({ kind: 'unit', id: u.id, label: u.name, sub: `${t.capacity} pax · ${eur(t.base_rate)}`, y, hk: u.housekeeping_status })
+        for (const u of units.filter(u => u.unit_type_id === t.id && u.property_id === p.id)) {
+          out.push({
+            kind: 'unit', id: u.id, label: u.name, sub: `${t.capacity} pax · ${eur(u.base_rate)}`, y, hk: u.housekeeping_status,
+            mnt: u.maintenance ? (u.maintenance_reason || 'Sin motivo indicado') : null,
+          })
           y += RH
         }
       }
@@ -163,6 +167,7 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
   const clickTrack = (e: React.MouseEvent<HTMLDivElement>, unitId: string) => {
     const start = from + Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / cw)
     if (start < today || !canManage) return
+    if (units.find(u => u.id === unitId)?.maintenance) return // en mantenimiento: no admite reservas nuevas
     ui.newReservation({ unit_id: unitId, arrival: toIso(start) }, units, unit_types, properties)
   }
 
@@ -223,10 +228,10 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
               ) : r.kind === 'type' ? (
                 <div key={r.id} className="trow" style={{ top: r.y, height: TH }}><span className="lab">{r.label}</span></div>
               ) : (
-                <div key={r.id} className="urow" style={{ top: r.y, height: RH }}>
+                <div key={r.id} className={`urow ${r.mnt ? 'mnt' : ''}`} style={{ top: r.y, height: RH }} title={r.mnt ? `En mantenimiento: ${r.mnt}` : undefined}>
                   <div className="lab">
                     <span className={`dot ${r.hk}`} title={HK_LABEL[r.hk]} />
-                    <span><b>{r.label}</b><small>{r.sub}</small></span>
+                    <span><b>{r.label}</b><small>{r.mnt ? 'En mantenimiento' : r.sub}</small></span>
                   </div>
                   <div className="track" style={{ left: LW, width: span * cw, backgroundSize: `${cw}px 100%` }} onClick={e => clickTrack(e, r.id)}>
                     {dayList.map((d, i) => (isWeekend(d) ? <span key={d} className="we-col" style={{ left: i * cw, width: cw }} /> : null))}
