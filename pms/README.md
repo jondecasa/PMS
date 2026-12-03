@@ -47,6 +47,20 @@ Cliente (cuenta, aislamiento fuerte)
   - En el planning se ve marcada y no se puede reservar en ella.
 - **Migración desde las tipologías por alojamiento:** las que tenían el mismo nombre se fusionan en una. Si el precio era distinto, cada unidad conserva el suyo como precio propio, así que ningún precio cambia.
 
+### Tarifas: calendario de precios
+
+Sigue el modelo estándar de los PMS y channel managers (ARI: disponibilidad, tarifas e inventario por fecha): el precio es de cada noche, no de la habitación.
+
+- **Calendario:** precio por noche de una **tipología en un alojamiento** y una fecha (`daily_rates`). La misma tipología puede tener precios distintos en cada alojamiento.
+- **Pantalla «Tarifas»** (`/tarifas`): cuadrícula de tipologías por días. Se edita por rangos de fechas, eligiendo tipologías y días de la semana (por ejemplo, «agosto, solo viernes y sábado, 140 €»). Con «Volver al precio por defecto» se quitan esas noches del calendario. Un clic en una celda prepara el formulario para esa noche.
+- **Precio de una estancia** (`app/Modules/Reservations/Pricing.php`), noche a noche:
+  1. el del calendario, si esa noche tiene;
+  2. si no, el **precio por defecto**: el propio de la unidad o el de su tipología, +20 % viernes y sábado.
+- El calendario manda también sobre el precio propio de la unidad. La pantalla avisa de cuántas unidades de cada tipología lo tienen.
+- Se aplica al crear y al mover una reserva. El formulario de nueva reserva pide el presupuesto al servidor (`/tarifas/presupuesto`).
+- **Permiso `rates.manage`:** propietario y gerente, solo en sus alojamientos.
+- **Pendiente sobre el mismo calendario:** restricciones (estancia mínima, cierres a la llegada o la salida, cerrado a la venta) y planes de tarifa derivados (no reembolsable, desayuno, descuento por duración).
+
 ## Roles y permisos
 
 Cada usuario tiene dos ejes independientes: **qué alojamientos ve** (todos o los asignados) y **qué puede hacer** (su rol). Los permisos están en `app/Modules/Access/Roles.php`. Cada uno es un Gate (`can:reservations.manage`) y se aplica en las rutas web y en la API. La interfaz solo oculta lo que el rol no puede hacer: el servidor vuelve a comprobarlo siempre.
@@ -54,7 +68,7 @@ Cada usuario tiene dos ejes independientes: **qué alojamientos ve** (todos o lo
 | Rol | Puede |
 |---|---|
 | Propietario | Todo, incluida la configuración. Ve siempre todos los alojamientos |
-| Gerente | Recepción y facturación completas, también rectificar y anular. Sin configuración |
+| Gerente | Recepción, tarifas y facturación completas, también rectificar y anular. Sin configuración |
 | Recepción | Reservas, check-in/out, cargos, cobros y emitir facturas |
 | Limpieza | Solo el tablero de limpieza, sin nombres ni datos de huéspedes |
 | Contabilidad | Solo facturas: consultar, rectificar y anular |

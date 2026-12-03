@@ -73,6 +73,15 @@ Route::middleware('tenant')->group(function () {
             Route::post('reservas/{reservation}/enlace-checkin', [FrontDeskController::class, 'checkinLink'])->name('reservations.checkin-link');
         });
 
+        // Presupuesto de una estancia (formulario de nueva reserva).
+        Route::get('tarifas/presupuesto', [\App\Http\Controllers\Web\RatesController::class, 'quote'])->middleware('can:reservations.manage')->name('rates.quote');
+
+        // Calendario de tarifas: precio por noche de cada tipología.
+        Route::middleware('can:rates.manage')->group(function () {
+            Route::get('tarifas', [\App\Http\Controllers\Web\RatesController::class, 'index'])->name('rates');
+            Route::post('tarifas', [\App\Http\Controllers\Web\RatesController::class, 'update'])->name('rates.update');
+        });
+
         // Cobros con tarjeta (enlace de pago, fianzas).
         Route::middleware('can:folio.manage')->group(function () {
             Route::post('reservas/{reservation}/cobros-tarjeta', [\App\Http\Controllers\Web\GuestPaymentController::class, 'store']);

@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react'
-import { useEffect } from 'react'
-import { CHANNELS, eur, fmtDay, fromIso, quote, toIso, todayIso, type Channel, type PropertyRef, type Unit, type UnitType } from '../lib'
+import { useEffect, useState } from 'react'
+import { CHANNELS, eur, fmtDay, fromIso, getJson, toIso, todayIso, type Channel, type PropertyRef, type Unit, type UnitType } from '../lib'
 import { t } from '../i18n'
 
 export interface Prefill { unit_id?: string; arrival?: string }
@@ -34,7 +34,21 @@ export default function NewReservation({ prefill, units, types, properties, onCl
   const type = types.find(t => t.id === unit?.unit_type_id)
   const a = fromIso(data.arrival)
   const nights = Math.max(1, fromIso(data.departure) - a)
-  const total = unit && type ? quote(unit.base_rate, a, a + nights) : 0
+  const departure = toIso(a + nights)
+
+  // Presupuesto del servidor: calendario de tarifas o, si no hay, el precio por defecto.
+  const [total, setTotal] = useState<number | null>(null)
+  useEffect(() => {
+    if (!data.unit_id) return setTotal(null)
+    let alive = true
+    setTotal(null)
+    const id = setTimeout(() => {
+      getJson<{ total: string }>(`/tarifas/presupuesto?${new URLSearchParams({ unit_id: data.unit_id, arrival: data.arrival, departure })}`)
+        .then(q => alive && setTotal(parseFloat(q.total)))
+        .catch(() => alive && setTotal(null))
+    }, 150)
+    return () => { alive = false; clearTimeout(id) }
+  }, [data.unit_id, data.arrival, departure])
 
   const setNights = (n: number) => setData('departure', toIso(a + Math.max(1, n)))
   const setArrival = (v: string) => setData(d => ({ ...d, arrival: v, departure: toIso(fromIso(v) + nights) }))
@@ -92,7 +106,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
             </div>
             <div className="quote">
               <span>{fmtDay(a)} → {fmtDay(a + nights)}{type && data.adults > type.capacity ? t(' · máximo :capacity personas', { capacity: type.capacity }) : ''}</span>
-              <b>{eur(total)}</b>
+              <b>{total === null ? '…' : eur(total)}</b>
             </div>
           </div>
           <footer className="dr-foot">

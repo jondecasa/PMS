@@ -562,3 +562,32 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .profile-link:hover { background: rgb(255 255 255 / .08) }
 .profile-link.on { background: rgb(255 255 255 / .12) }
 .settings.narrow { max-width: 760px }
+
+/* ---------- Tarifas: calendario de precios por tipología ---------- */
+.rates-form { margin-bottom: 18px }
+.rates-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px }
+.rates-pick { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px }
+.rates-pick legend { font-size: 13px; font-weight: 600; color: var(--muted); padding: 0; margin-bottom: 6px }
+.rates-pick .check { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 500; font-size: 14px }
+.rates { display: grid; gap: 12px }
+.rates-scroll { overflow: auto; border: 1px solid var(--line); border-radius: var(--r); max-height: calc(100vh - 160px); background: var(--bg) }
+.rates-grid { border-collapse: separate; border-spacing: 0; min-width: 100% }
+.rates-grid thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); min-width: 58px; padding: 0; font-weight: 400 }
+.rates-grid thead th.is-we { background: var(--we) }
+.rates-grid thead th .dh { border-left: 1px solid var(--line); gap: 0 }
+.rates-grid th.corner, .rates-grid th.rates-type { position: sticky; left: 0; z-index: 3; background: var(--bg); text-align: left; padding: 6px 12px; min-width: 190px; border-right: 1px solid var(--line); font-size: 13px; color: var(--muted) }
+.rates-grid th.corner { z-index: 4 }
+.rates-type { display: table-cell; vertical-align: middle }
+.rates-type b { display: block; color: var(--ink); font-size: 14px }
+.rates-type small { display: block; font-weight: 400 }
+.rates-type small.warn { color: var(--hot) }
+.rates-prop th { text-align: left; padding: 8px 12px; background: var(--panel); font-size: 13px; position: sticky; left: 0 }
+.rates-grid td { border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0; height: 46px }
+.rates-grid td.we { background: var(--we) }
+.rates-grid td button { all: unset; box-sizing: border-box; width: 100%; height: 100%; padding: 0 6px; text-align: center; cursor: pointer; font-size: 13px; color: var(--muted) }
+.rates-grid td button:hover { background: var(--brand-soft); color: var(--ink) }
+.rates-grid td button:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 45%, transparent); outline-offset: -3px }
+.rates-grid td.custom button { color: var(--ink); font-weight: 700; background: color-mix(in srgb, var(--brand-soft) 70%, transparent) }
+.rates-grid td.past button { opacity: .5 }
+.rate-key { border: 1px solid var(--line); background: var(--bg) }
+.rate-key.custom { background: var(--brand-soft); border-color: var(--brand) }

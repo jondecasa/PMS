@@ -148,16 +148,6 @@ export const eur = (v: number | string) => {
   return n.toLocaleString(intlLocale(), { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 ? 2 : 0, useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)
 }
 
-/** Misma regla que el servidor (Pricing): +20 % las noches de viernes y sábado. Solo para mostrar el presupuesto. */
-export function quote(baseRate: string, arrival: number, departure: number) {
-  let total = 0
-  for (let n = arrival; n < departure; n++) {
-    const wd = d(n).getUTCDay()
-    total += wd === 5 || wd === 6 ? parseFloat(baseRate) * 1.2 : parseFloat(baseRate)
-  }
-  return Math.round(total * 100) / 100
-}
-
 export async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
   if (!res.ok) throw new Error(`Error ${res.status}`)
@@ -172,4 +162,4 @@ export function todayIso() {
 
 export type Permission =
   | 'frontdesk.view' | 'reservations.manage' | 'folio.manage' | 'invoices.view'
-  | 'invoices.issue' | 'invoices.correct' | 'housekeeping' | 'settings' | 'payments.refund'
+  | 'invoices.issue' | 'invoices.correct' | 'housekeeping' | 'settings' | 'payments.refund' | 'rates.manage'
