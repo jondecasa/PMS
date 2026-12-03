@@ -587,3 +587,8 @@ fieldset.plans legend { font-size: 13px; font-weight: 600; color: var(--muted); 
 .plan-opt.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 6%, var(--bg)) }
 .quote.restrictions { flex-wrap: wrap; font-size: 14px }
 .quote.restrictions label.check { color: var(--ink) }
+
+/* ---------- canales (Channex) ---------- */
+.channel-notice { background: color-mix(in srgb, #c4952f 12%, var(--bg)); border: 1px solid color-mix(in srgb, #c4952f 35%, var(--line)); border-radius: var(--r); padding: 10px 14px; font-size: 14px; margin: 0 }
+.channel-log td { vertical-align: top; font-size: 14px }
+.channel-log tr.bad td { background: color-mix(in srgb, var(--hot) 6%, transparent) }

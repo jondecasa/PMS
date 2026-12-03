@@ -69,6 +69,8 @@ class SettingsController extends Controller
                     ...$t->only('id', 'name', 'capacity', 'base_rate', 'description', 'units_count', 'included_guests', 'extra_adult', 'extra_child'),
                     'properties' => Unit::where('unit_type_id', $t->id)->distinct()->pluck('property_id'),
                 ]),
+            // Canales: conexión con Channex, correspondencias y registro de cada alojamiento.
+            'channels' => fn () => ChannelsController::data(),
             'users' => User::with('properties:id')->orderBy('name')->get()->map(fn (User $u) => [
                 ...$u->only('id', 'name', 'email', 'role', 'all_properties', 'locale'),
                 'property_ids' => $u->properties->pluck('id'),

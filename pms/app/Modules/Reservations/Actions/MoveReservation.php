@@ -49,7 +49,8 @@ class MoveReservation
             }
             $reservation->save();
 
-            // Pendiente: avisar al channel manager si la reserva viene de una OTA.
+            // La disponibilidad nueva se envía a Channex sola (ChannelHooks). Al canal no se le
+            // cambia la reserva: un cambio de fechas de una OTA lo pide el huésped en la OTA.
             return $reservation->refresh();
         }));
     }

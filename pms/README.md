@@ -64,6 +64,34 @@ Se configuran en **Configuración → Tarifas**, por alojamiento. El precio de c
 - Un plan con reservas no se borra: se desactiva.
 - El formulario de reserva pide el presupuesto al servidor (`GET /presupuesto`), con el total de cada plan.
 
+## Channel manager (Channex)
+
+Las reservas de Booking.com, Airbnb, Expedia y demás canales entran solas en el planning, y la disponibilidad, los precios y las restricciones se envían solos a todos los canales. Se configura en **Configuración → Canales**, por alojamiento.
+
+- **Conectar:** crea la propiedad en Channex con un *room type* por tipología y un *rate plan* por tipología y plan de tarifa (o uno solo si no hay planes). Si la propiedad ya existe en Channex, se enlaza con su id y las correspondencias se rellenan a mano.
+- **Qué se envía (ARI):**
+  - **Disponibilidad:** unidades de cada tipología que no están en mantenimiento, menos las ocupadas cada noche.
+  - **Precios:** el de la tipología (no el propio de cada unidad) para las personas que incluye, con temporadas, fin de semana y plan.
+  - **Restricciones:** estancia mínima, cerrado a llegadas y a salidas. Un plan desactivado o borrado cierra la venta de su tarifa.
+  - Días seguidos iguales se mandan como un solo rango. Se envían `CHANNEX_HORIZON_DAYS` días (365 por defecto).
+- **Cuándo se envía:**
+  - Cualquier cambio (reserva, cambio de fechas o unidad, cancelación, mantenimiento, tarifa, temporada…) apunta sus fechas en `channel_pending`.
+  - `channex:sync` (cada minuto) agrupa lo apuntado y lo manda. Si Channex falla, queda pendiente para la siguiente pasada.
+  - Desde la pantalla, **Enviar disponibilidad y precios** reenvía todo el horizonte.
+- **Reservas que entran:**
+  - El webhook `POST /directory/webhooks/channex` llega al directorio, que lo enruta al cliente por el id de propiedad (tabla `channex_properties`). Se protege con la cabecera `X-Channex-Secret` = `CHANNEX_WEBHOOK_SECRET`.
+  - En el contexto del cliente se descarga el *feed* de revisiones; el aviso no se usa como dato. `channex:sync` también lo descarga, por si se pierde un webhook.
+  - **Alta:** primera unidad libre de la tipología. Conserva el importe del canal y no se le aplican restricciones.
+  - **Modificación:** cambia fechas o unidad, personas e importe.
+  - **Cancelación:** la reserva pasa a cancelada. Si el huésped ya está en casa, se avisa en vez de cancelarla.
+  - Cada revisión procesada se confirma (*ack*) a Channex.
+  - **Si no queda unidad libre (overbooking):** no se confirma. Queda como error en el registro y se reintenta en cada pasada, así que entra sola en cuanto se libera una unidad.
+- **Modo simulado** (sin `CHANNEX_API_KEY`): ids falsos, envíos que no salen y botones para simular reservas y cancelaciones de cada canal.
+- **Para conectar de verdad:**
+  1. Clave de API de socio de Channex en `CHANNEX_API_KEY`.
+  2. `CHANNEX_BASE_URL`: staging o `https://app.channex.io/api/v1`.
+  3. En Channex, un webhook de reservas hacia `https://<directorio>/directory/webhooks/channex` con la cabecera `X-Channex-Secret`.
+
 ## Roles y permisos
 
 Cada usuario tiene dos ejes independientes: **qué alojamientos ve** (todos o los asignados) y **qué puede hacer** (su rol). Los permisos están en `app/Modules/Access/Roles.php`. Cada uno es un Gate (`can:reservations.manage`) y se aplica en las rutas web y en la API. La interfaz solo oculta lo que el rol no puede hacer: el servidor vuelve a comprobarlo siempre.
@@ -200,6 +228,7 @@ php artisan tenant:create "Cadena X" --cell=cell-cadena-x
 php artisan demo:reset              # regenera las cuentas demo con las fechas de hoy
 php artisan demo:reset olivar
 php artisan housekeeping:stayovers --now  # revisión nocturna ya, sin esperar a las 4:00
+php artisan channex:sync            # envía a Channex lo cambiado y recoge reservas (--all: todo el horizonte)
 ```
 
 ### Cuentas de demostración
@@ -421,7 +450,7 @@ Una sociedad con domicilio fiscal en Araba, Bizkaia o Gipuzkoa factura con **Tic
 - OCR real de documentos y envío real a SES.Hospedajes (ahora simulado).
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
-- Enrutador de webhooks de Channex hacia la celda del cliente (Stripe ya se enruta).
+- Channex: probar con una cuenta real de staging, y avisar al canal de los cambios hechos en el PMS sobre reservas de OTA (hoy solo se actualiza la disponibilidad).
 - Verifactu: envío real a la AEAT (SOAP con certificado), validación contra XSD, facturas fuera de reservas (TPV) y rectificativas parciales.
 - TicketBAI: alta como software garante, pruebas con certificados reales en cada diputación, modelo 140 de Bizkaia y subsanación de rechazos.
 - Cobros a huéspedes: probar Stripe Connect con claves reales; pagos con tarjeta guardada (MOTO / Stripe off-session) para cargos tras la salida.

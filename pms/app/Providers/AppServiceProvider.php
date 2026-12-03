@@ -18,6 +18,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(\App\Modules\Billing\Payments\PaymentGateway::class, fn () => config('services.stripe.secret')
             ? new \App\Modules\Billing\Payments\StripeGateway(new \Stripe\StripeClient(config('services.stripe.secret')))
             : new \App\Modules\Billing\Payments\SimulatedGateway);
+
+        // Channex: de verdad si hay clave; si no, simulado (desarrollo y demos).
+        $this->app->bind(\App\Modules\Channels\Channex\ChannexApi::class, fn () => config('services.channex.api_key')
+            ? new \App\Modules\Channels\Channex\ChannexClient(config('services.channex.api_key'), config('services.channex.base_url'))
+            : new \App\Modules\Channels\Channex\SimulatedChannex);
     }
 
     /**
@@ -25,6 +30,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Cambios de reservas, unidades y tarifas que hay que enviar a Channex.
+        \App\Modules\Channels\ChannelHooks::register();
+
         // Páginas de error: una ruta que no existe no pasa por SetLocale, así que
         // el idioma sale del navegador. Se fija antes de pintar los textos.
         \Illuminate\Support\Facades\View::composer(['errors::*', 'errors.*'], function () {

@@ -20,3 +20,6 @@ Route::post('webhooks/stripe', \App\Http\Controllers\Directory\StripeWebhookCont
 
 // Webhook de Stripe Connect (cobros a huéspedes en las cuentas de los clientes).
 Route::post('webhooks/stripe-connect', \App\Http\Controllers\Directory\StripeConnectWebhookController::class);
+
+// Webhook de Channex (reservas de las OTAs). Lo protege la cabecera X-Channex-Secret.
+Route::post('webhooks/channex', \App\Http\Controllers\Directory\ChannexWebhookController::class)->middleware('throttle:120,1');

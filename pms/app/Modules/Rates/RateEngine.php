@@ -93,6 +93,30 @@ class RateEngine
         return $plans->firstWhere('is_default', true) ?? $plans->first();
     }
 
+    /**
+     * Restricciones de cada día de un rango (para el channel manager), con la
+     * misma lógica que violations(): estancia mínima y cerrado a llegadas según
+     * el día de llegada; cerrado a salidas según el de salida.
+     *
+     * @return array<string, array{min_stay: int, closed_to_arrival: bool, closed_to_departure: bool}>
+     */
+    public function dailyRestrictions(Property $property, string $unitTypeId, string $from, string $to): array
+    {
+        $seasons = $this->seasons($property, $unitTypeId, $from, $to);
+        $out = [];
+        for ($d = CarbonImmutable::parse($from); $d->lte(CarbonImmutable::parse($to)); $d = $d->addDay()) {
+            $date = $d->toDateString();
+            $on = $seasons->filter(fn (RateSeason $s) => $s->covers($date));
+            $out[$date] = [
+                'min_stay' => max(1, (int) $on->max('min_stay')),
+                'closed_to_arrival' => $on->contains('closed_to_arrival', true),
+                'closed_to_departure' => $on->contains('closed_to_departure', true),
+            ];
+        }
+
+        return $out;
+    }
+
     /** Temporadas que pueden afectar a la estancia (por noches o por la fecha de salida). */
     private function seasons(Property $property, ?string $unitTypeId, string $arrival, string $departure): Collection
     {

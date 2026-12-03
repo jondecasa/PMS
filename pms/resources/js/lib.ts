@@ -1,7 +1,7 @@
 // Tipos de datos que llegan del servidor y utilidades de fecha y formato.
 import { getLocale, intlLocale, lazy } from './i18n'
 
-export type Channel = 'direct' | 'booking' | 'airbnb' | 'expedia'
+export type Channel = 'direct' | 'booking' | 'airbnb' | 'expedia' | 'other'
 export type Status = 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'no_show'
 
 export interface Reservation {
@@ -118,6 +118,7 @@ export const CHANNELS: Record<Channel, { label: string; color: string }> = lazy(
   airbnb: { label: 'Airbnb', color: '#d9365a' },
   expedia: { label: 'Expedia', color: '#c78a05' },
   direct: { label: 'Directa', color: '#3d5a48' },
+  other: { label: 'Otro canal', color: '#6b5b8a' },
 })
 
 export const STATUS_LABEL: Record<Status, string> = lazy({
