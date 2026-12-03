@@ -95,7 +95,7 @@ class FrontDesk
 
         DB::transaction(function () use ($r) {
             $r->forceFill(['status' => Reservation::CHECKED_OUT, 'checked_out_at' => now()])->save();
-            $r->unit()->update(['housekeeping_status' => 'dirty']);
+            app(\App\Modules\Housekeeping\Housekeeping::class)->set($r->unit, 'dirty', auth()->user(), 'checkout');
         });
 
         return $r->refresh();
