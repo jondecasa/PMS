@@ -173,7 +173,18 @@ php artisan cell:register cell-eu-2 https://cell-eu-2.pms.example --region=eu-we
 php artisan cell:register cell-cadena-x https://cadena-x.pms.example --dedicated
 php artisan tenant:create "Hotel Ejemplo" --slug=hotel-ejemplo
 php artisan tenant:create "Cadena X" --cell=cell-cadena-x
+php artisan demo:reset              # regenera las cuentas demo con las fechas de hoy
+php artisan demo:reset olivar
 ```
+
+### Cuentas de demostración
+
+Las cuentas de `DEMO_TENANTS` (por defecto `olivar` y `hostal-mar`) se pueden regenerar con las fechas de hoy. El propietario tiene el botón «Regenerar con fechas de hoy» en la barra lateral, y también existe el comando `demo:reset`.
+
+- **Qué borra:** reservas, huéspedes, cargos, cobros y facturas de esa cuenta.
+- **Qué crea:** el escenario de nuevo, con estancias en curso, llegadas y salidas de hoy y reservas para las próximas tres semanas.
+- **Qué conserva:** sociedades, alojamientos, tipologías, unidades, equipo y cuentas de cobro.
+- **Dónde funciona:** solo con `DEMO_RESET` activo, que por defecto lo está únicamente en `APP_ENV=local`. Nunca toca una cuenta que no esté en la lista.
 
 ## Pruebas
 

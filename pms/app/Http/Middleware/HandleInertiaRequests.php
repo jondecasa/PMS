@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Modules\Properties\PropertyAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -37,8 +38,13 @@ class HandleInertiaRequests extends Middleware
             // Aviso de impago de la suscripción, solo para quien puede resolverlo (propietario).
             'billing_alert' => fn () => $tenant && $request->user()?->isAdmin()
                 && \App\Directory\Models\DirectoryTenant::whereKey($tenant->id)->value('billing_status') === 'past_due',
+            // Cuenta de demostración regenerable (botón «Regenerar demo» para el propietario).
+            'demo' => fn () => $request->user()?->isAdmin() && \App\Modules\Demo\DemoScenario::allowed($tenant),
             'selected_property' => fn () => $request->user() && $tenant ? app(PropertyAccess::class)->selected($request) : null,
             'flash' => [
+                // Identificador único por aviso: Inertia conserva la referencia de props iguales,
+                // y dos avisos con el mismo texto seguidos no volverían a mostrarse.
+                'id' => fn () => $request->session()->has('success') || $request->session()->has('error') ? (string) Str::ulid() : null,
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
                 'undo' => fn () => $request->session()->get('undo'),

@@ -8,13 +8,11 @@ use App\Directory\Services\TenantProvisioner;
 use App\Models\User;
 use App\Modules\Properties\Models\LegalEntity;
 use App\Modules\Properties\Models\Property;
-use App\Modules\Reservations\Actions\CreateReservation;
-use App\Modules\Reservations\Models\Reservation;
+use App\Modules\Demo\DemoScenario;
 use App\Tenancy\Models\Tenant;
 use App\Tenancy\TenantContext;
 use App\Tenancy\TenantRegistry;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Datos de demostración: una celda local y dos clientes.
@@ -68,8 +66,6 @@ class DatabaseSeeder extends Seeder
         ],
     ];
 
-    private const GUESTS = ['Marta Gil', 'Andrés Vidal', 'Lucía Martín', 'Pierre Lefèvre', 'Emma Schneider', 'Carmen Ruiz', 'John Miller', 'Sofía Puig', 'Giulia Romano', 'Diego Fernández'];
-
     public function run(): void
     {
         $cell = Cell::updateOrCreate(['id' => config('cells.id')], [
@@ -108,7 +104,6 @@ class DatabaseSeeder extends Seeder
             return;
         }
 
-        $units = collect();
         foreach ($spec['entities'] as [$entityName, $taxId, $entityCity, $properties]) {
             $entity = LegalEntity::create(['name' => $entityName, 'tax_id' => $taxId, 'city' => $entityCity]);
             foreach ($properties as [$name, $type, $city, $province, $types]) {
@@ -119,7 +114,7 @@ class DatabaseSeeder extends Seeder
                 foreach ($types as [$typeName, $capacity, $rate, $unitNames]) {
                     $t = \App\Modules\Properties\Models\UnitType::create(['name' => $typeName, 'capacity' => $capacity, 'base_rate' => $rate]);
                     foreach ($unitNames as $u) {
-                        $units->push($property->units()->create(['unit_type_id' => $t->id, 'name' => $u, 'sort' => $sort++]));
+                        $property->units()->create(['unit_type_id' => $t->id, 'name' => $u, 'sort' => $sort++]);
                     }
                 }
             }
@@ -132,33 +127,7 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        // Reservas repartidas en las próximas tres semanas, sin solapes.
-        $create = app(CreateReservation::class);
-        $channels = ['direct', 'booking', 'airbnb', 'expedia'];
-        $i = 0;
-        foreach ($units as $unit) {
-            $day = -2 + ($i % 3);
-            while ($day < 21) {
-                $nights = 1 + (($i * 7) % 4);
-                $create->handle([
-                    'unit_id' => $unit->id,
-                    'arrival' => today()->addDays($day)->toDateString(),
-                    'departure' => today()->addDays($day + $nights)->toDateString(),
-                    'holder_name' => self::GUESTS[$i % count(self::GUESTS)],
-                    'adults' => min(2, $unit->unitType->capacity),
-                    'channel' => $channels[$i % 4],
-                ]);
-                $day += $nights + 1 + ($i % 3);
-                $i++;
-            }
-        }
-
-        // Estado coherente con las fechas: lo pasado ya salió, lo que empezó está en casa.
-        $today = today()->toDateString();
-        Reservation::where('departure', '<', $today)->update(['status' => Reservation::CHECKED_OUT, 'paid' => DB::raw('total'), 'ses_status' => 'sent']);
-        Reservation::where('arrival', '<', $today)->where('departure', '>=', $today)
-            ->update(['status' => Reservation::CHECKED_IN, 'ses_status' => 'sent', 'ses_reference' => 'SES-DEMO', 'checked_in_at' => now()->subDay()]);
-        // Las de OTA que cobra el canal (Airbnb, Expedia) llegan pagadas.
-        Reservation::whereIn('channel', ['airbnb', 'expedia'])->update(['paid' => DB::raw('total')]);
+        // Reservas alrededor de hoy (el mismo escenario que regenera el botón de demo).
+        app(DemoScenario::class)->populate();
     }
 }

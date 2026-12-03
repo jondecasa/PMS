@@ -80,6 +80,8 @@ label > input, label > select, label > textarea { color: var(--ink); font-weight
 .side-foot { margin-top: auto; font-size: 12px; opacity: .9; display: grid; gap: 8px; padding: 0 6px }
 .side-foot .btn.ghost { color: #fff; border-color: rgb(255 255 255 / .3); justify-self: start }
 .side-foot .btn.ghost:hover { background: rgb(255 255 255 / .1) }
+.demo-box { display: grid; gap: 6px; padding: 10px; border: 1px dashed rgb(255 255 255 / .35); border-radius: 8px }
+.demo-box b { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; opacity: .8 }
 .main { padding: 22px clamp(14px, 2.4vw, 32px) 40px; display: flex; flex-direction: column; gap: 16px }
 .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap }
 

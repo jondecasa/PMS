@@ -99,6 +99,7 @@ Route::middleware('tenant')->group(function () {
         // Configuración del cliente: solo administradores (propietario con acceso a todo).
         Route::middleware('can:admin')->prefix('configuracion')->group(function () {
             Route::get('/', [SettingsController::class, 'index'])->name('settings');
+            Route::post('demo/regenerar', [\App\Http\Controllers\Web\DemoController::class, 'regenerate'])->middleware('throttle:6,1');
             Route::post('sociedades', [SettingsController::class, 'storeEntity']);
             Route::put('sociedades/{entity}', [SettingsController::class, 'updateEntity']);
             Route::post('alojamientos', [SettingsController::class, 'storeProperty']);
