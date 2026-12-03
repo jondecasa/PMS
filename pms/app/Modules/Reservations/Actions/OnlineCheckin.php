@@ -28,7 +28,7 @@ class OnlineCheckin
     public function issueLink(Reservation $r): string
     {
         if ($r->status !== Reservation::CONFIRMED || $r->departure->lt(today())) {
-            throw new UnitNotAvailable('Solo se puede enviar el check-in online de reservas confirmadas y no pasadas.');
+            throw new UnitNotAvailable(__('Solo se puede enviar el check-in online de reservas confirmadas y no pasadas.'));
         }
 
         $token = Str::random(48);
@@ -40,7 +40,7 @@ class OnlineCheckin
     public function sendLink(Reservation $r, string $url): void
     {
         if (! $r->holder_email) {
-            throw new UnitNotAvailable('La reserva no tiene email: copia el enlace y envíalo por otro medio.');
+            throw new UnitNotAvailable(__('La reserva no tiene email: copia el enlace y envíalo por otro medio.'));
         }
 
         Mail::to($r->holder_email)->send(new CheckinLinkMail($r, $url, $this->context->require()->name));
@@ -65,7 +65,7 @@ class OnlineCheckin
     public function complete(Reservation $r, array $guests, string $eta): Reservation
     {
         if ($r->online_checkin_at) {
-            throw new UnitNotAvailable('El check-in online ya se completó. Si hay algún cambio, se revisa en recepción.');
+            throw new UnitNotAvailable(__('El check-in online ya se completó. Si hay algún cambio, se revisa en recepción.'));
         }
 
         DB::transaction(function () use ($r, $guests, $eta) {

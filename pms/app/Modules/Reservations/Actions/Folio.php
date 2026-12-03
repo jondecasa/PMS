@@ -55,7 +55,7 @@ class Folio
 
             $c = Charge::lockForUpdate()->findOrFail($charge->id);
             if ($c->voided_at) {
-                throw new UnitNotAvailable('Ese cargo ya estaba anulado.');
+                throw new UnitNotAvailable(__('Ese cargo ya estaba anulado.'));
             }
 
             $c->forceFill(['voided_at' => now(), 'voided_by' => $userId, 'void_reason' => trim($reason)])->save();
@@ -68,10 +68,10 @@ class Folio
     private function assertOpen(Reservation $r): void
     {
         if (! in_array($r->status, self::OPEN, true)) {
-            throw new UnitNotAvailable('El folio está cerrado: la reserva ya salió o está cancelada.');
+            throw new UnitNotAvailable(__('El folio está cerrado: la reserva ya salió o está cancelada.'));
         }
         if ($r->invoice_id) {
-            throw new UnitNotAvailable('La reserva ya está facturada: para cambiar el folio, emite una rectificativa.');
+            throw new UnitNotAvailable(__('La reserva ya está facturada: para cambiar el folio, emite una rectificativa.'));
         }
     }
 

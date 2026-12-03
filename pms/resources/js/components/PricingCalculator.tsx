@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { eur } from '../lib'
+import { t } from '../i18n'
 
 export interface PriceListData {
   version: string
@@ -52,10 +53,10 @@ export function groupLines(lines: { from: number; to: number; units: number; pri
 }
 
 export function lineLabel(g: ReturnType<typeof groupLines>[number]) {
-  const range = g.from === g.to ? `Unidad ${g.from}` : `Unidades ${g.from}–${g.to}`
+  const range = g.from === g.to ? t('Unidad :from', { from: g.from }) : t('Unidades :from–:to', { from: g.from, to: g.to })
   return g.priceFrom === g.priceTo
     ? `${range} · ${g.units} × ${eur(g.priceFrom)}`
-    : `${range} · escalado de ${eur(g.priceFrom)} a ${eur(g.priceTo)}`
+    : t(':range · escalado de :from a :to', { range, from: eur(g.priceFrom), to: eur(g.priceTo) })
 }
 
 export default function PricingCalculator({ pl, initial = 20, current }: { pl: PriceListData; initial?: number; current?: number }) {
@@ -67,28 +68,28 @@ export default function PricingCalculator({ pl, initial = 20, current }: { pl: P
   return (
     <div className="calc">
       <div className="calc-input">
-        <label>Habitaciones o unidades
+        <label>{t('Habitaciones o unidades')}
           <input type="number" min={1} max={2000} value={units} onChange={e => setUnits(Math.max(1, Math.min(2000, +e.target.value || 1)))} />
         </label>
-        <input type="range" min={1} max={MAX} value={Math.min(units, MAX)} onChange={e => setUnits(+e.target.value)} aria-label="Unidades" />
+        <input type="range" min={1} max={MAX} value={Math.min(units, MAX)} onChange={e => setUnits(+e.target.value)} aria-label={t('Unidades')} />
       </div>
 
       <div className="calc-result">
-        <div><small>Al mes</small><b>{eur(q.monthly)}</b><span>+ IVA</span></div>
-        <div><small>Por unidad</small><b>{q.perUnit !== null ? eur(Math.round(q.perUnit * 100) / 100) : '—'}</b><span>de media al mes</span></div>
-        <div><small>Pago anual</small><b>{eur(Math.round(annual * 100) / 100)}</b><span>−{Math.round(parseFloat(pl.annual_discount) * 100)} % · {eur(Math.round(annual / 12 * 100) / 100)}/mes</span></div>
+        <div><small>{t('Al mes')}</small><b>{eur(q.monthly)}</b><span>{t('+ IVA')}</span></div>
+        <div><small>{t('Por unidad')}</small><b>{q.perUnit !== null ? eur(Math.round(q.perUnit * 100) / 100) : '—'}</b><span>{t('de media al mes')}</span></div>
+        <div><small>{t('Pago anual')}</small><b>{eur(Math.round(annual * 100) / 100)}</b><span>−{Math.round(parseFloat(pl.annual_discount) * 100)} % · {eur(Math.round(annual / 12 * 100) / 100)}{t('/mes')}</span></div>
       </div>
 
       <table className="folio calc-lines">
         <tbody>
-          <tr><td>Cuota fija</td><td className="num">{eur(pl.base_fee)}</td></tr>
+          <tr><td>{t('Cuota fija')}</td><td className="num">{eur(pl.base_fee)}</td></tr>
           {groupLines(q.lines).map(l => (
             <tr key={l.from}>
               <td>{lineLabel(l)}</td>
               <td className="num">{eur(l.subtotal)}</td>
             </tr>
           ))}
-          <tr className="tot"><td>Total mensual (sin IVA)</td><td className="num">{eur(q.monthly)}</td></tr>
+          <tr className="tot"><td>{t('Total mensual (sin IVA)')}</td><td className="num">{eur(q.monthly)}</td></tr>
         </tbody>
       </table>
 
@@ -123,7 +124,7 @@ function PerUnitChart({ pl, units, current, floor }: { pl: PriceListData; units:
 
   return (
     <figure className="calc-chart" ref={ref}>
-      <svg width={w} height={H} role="img" aria-label={`Precio medio por unidad: ${selV.toFixed(2)} € con ${sel} unidades; nunca baja de ${floor} €`}>
+      <svg width={w} height={H} role="img" aria-label={t('Precio medio por unidad: :price con :n unidades; nunca baja de :floor', { price: eur(selV), n: sel, floor: eur(floor) })}>
         {ticksY.map(t => (
           <g key={t}>
             <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} className="grid" />
@@ -133,14 +134,14 @@ function PerUnitChart({ pl, units, current, floor }: { pl: PriceListData; units:
         {ticksX.map(t => <text key={t} x={x(t)} y={H - 8} textAnchor="middle" className="tick">{t}</text>)}
         <line x1={pad.l} x2={w - pad.r} y1={y(floor)} y2={y(floor)} className="floor" />
         {/* Debajo de la línea: la curva se acerca por arriba y taparía la etiqueta. */}
-        <text x={w - pad.r} y={y(floor) + 15} textAnchor="end" className="floor-label">suelo {floor} €/unidad</text>
+        <text x={w - pad.r} y={y(floor) + 15} textAnchor="end" className="floor-label">{t('suelo')} {floor} {t('€/unidad')}</text>
         <path d={path} className="curve" />
         {current && current <= MAX && <circle cx={x(current)} cy={y(quote(pl, current).perUnit!)} r={5} className="dot-current" />}
         <line x1={x(sel)} x2={x(sel)} y1={pad.t} y2={H - pad.b} className="sel-line" />
         <circle cx={x(sel)} cy={y(selV)} r={6} className="dot-sel" />
       </svg>
       <figcaption className="muted small">
-        Precio medio por unidad al mes (fijo incluido) según el número de unidades.{current ? ' El punto pequeño es tu tamaño actual.' : ''}
+        {t('Precio medio por unidad al mes (fijo incluido) según el número de unidades.')}{current ? t(' El punto pequeño es tu tamaño actual.') : ''}
       </figcaption>
     </figure>
   )

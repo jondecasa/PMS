@@ -1,6 +1,8 @@
 import { Head, router } from '@inertiajs/react'
 import { useState } from 'react'
 import { eur, fmtDay, fromIso } from '../lib'
+import { t } from '../i18n'
+import LangSwitch from '../components/LangSwitch'
 
 interface Props {
   token: string
@@ -23,11 +25,12 @@ export default function GuestPay({ token, payment: p, property, first_name, stay
 
   return (
     <div className="guest-page">
-      <Head title={`Pago · ${property}`} />
+      <Head title={t('Pago · :property', { property }) + ' ·'} />
       <div className="guest-shell">
+        <LangSwitch className="lang-corner" />
         <header className="flow-hero">
           <small>{property}</small>
-          <b>Hola, {first_name}</b>
+          <b>{t('Hola,')} {first_name}</b>
           <span>{fmtDay(fromIso(stay.arrival))} → {fmtDay(fromIso(stay.departure))}</span>
         </header>
 
@@ -35,42 +38,42 @@ export default function GuestPay({ token, payment: p, property, first_name, stay
           {done ? (
             <div className="done-box">
               <div className="big-ok" aria-hidden><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" /><path d="M15 27l7 7 15-16" /></svg></div>
-              <h1>{preauth ? 'Fianza registrada' : '¡Pago recibido!'}</h1>
-              <p>{preauth ? `Hemos retenido ${eur(p.amount)} en tu tarjeta. No es un cobro: se libera al terminar la estancia.` : `Hemos recibido ${eur(p.amount)}. ¡Gracias!`}</p>
+              <h1>{preauth ? t('Fianza registrada') : t('¡Pago recibido!')}</h1>
+              <p>{preauth ? t('Hemos retenido :p0 en tu tarjeta. No es un cobro: se libera al terminar la estancia.', { p0: eur(p.amount) }) : t('Hemos recibido :p0. ¡Gracias!', { p0: eur(p.amount) })}</p>
             </div>
           ) : p.status === 'expired' ? (
-            <p className="banner warn-banner">Este enlace ha caducado. Pide uno nuevo al alojamiento.</p>
+            <p className="banner warn-banner">{t('Este enlace ha caducado. Pide uno nuevo al alojamiento.')}</p>
           ) : p.status !== 'pending' ? (
             <>
-              <p className="banner danger-banner">El pago no se ha completado{p.failure ? `: ${p.failure}` : '.'}</p>
-              <p className="small muted">Puedes pedir al alojamiento un enlace nuevo.</p>
+              <p className="banner danger-banner">{t('El pago no se ha completado')}{p.failure ? `: ${p.failure}` : '.'}</p>
+              <p className="small muted">{t('Puedes pedir al alojamiento un enlace nuevo.')}</p>
             </>
           ) : (
             <>
-              <h1>{preauth ? 'Fianza' : 'Pago'} de {eur(p.amount)}</h1>
+              <h1>{preauth ? t('Fianza') : t('Pago')} {t('de')} {eur(p.amount)}</h1>
               <p>{p.description}</p>
-              {preauth && <p className="small muted">Es una retención en tu tarjeta, no un cobro. Se libera al terminar la estancia si todo está en orden.</p>}
+              {preauth && <p className="small muted">{t('Es una retención en tu tarjeta, no un cobro. Se libera al terminar la estancia si todo está en orden.')}</p>}
 
               {simulated ? (
                 <div className="sim-card">
-                  <p className="small"><b>Pasarela simulada</b> (desarrollo): con Stripe real aquí se abriría su página segura.</p>
+                  <p className="small"><b>{t('Pasarela simulada')}</b> {t('(desarrollo): con Stripe real aquí se abriría su página segura.')}</p>
                   <div className="row gap">
-                    <button className="btn primary grow" disabled={busy} onClick={() => { setBusy(true); router.post(`/pago/${token}/simulado`, { result: 'ok' }) }}>Pagar con Visa ···4242</button>
-                    <button className="btn ghost" disabled={busy} onClick={() => { setBusy(true); router.post(`/pago/${token}/simulado`, { result: 'ko' }) }}>Rechazar</button>
+                    <button className="btn primary grow" disabled={busy} onClick={() => { setBusy(true); router.post(`/pago/${token}/simulado`, { result: 'ok' }) }}>{t('Pagar con Visa ···4242')}</button>
+                    <button className="btn ghost" disabled={busy} onClick={() => { setBusy(true); router.post(`/pago/${token}/simulado`, { result: 'ko' }) }}>{t('Rechazar')}</button>
                   </div>
                 </div>
               ) : redsys_form ? (
                 // El formulario firmado va directo al banco: el PMS nunca ve la tarjeta.
                 <form method="post" action={redsys_form.action} onSubmit={() => setBusy(true)}>
                   {Object.entries(redsys_form.fields).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-                  <button className="btn primary block" disabled={busy}>{busy ? 'Abriendo el pago seguro…' : `Pagar ${eur(p.amount)} con tarjeta`}</button>
+                  <button className="btn primary block" disabled={busy}>{busy ? t('Abriendo el pago seguro…') : t('Pagar :p0 con tarjeta', { p0: eur(p.amount) })}</button>
                 </form>
               ) : (
                 <button className="btn primary block" disabled={busy} onClick={() => { setBusy(true); router.post(`/pago/${token}/iniciar`, {}, { onFinish: () => setBusy(false) }) }}>
-                  {busy ? 'Abriendo el pago seguro…' : `Pagar ${eur(p.amount)} con tarjeta`}
+                  {busy ? t('Abriendo el pago seguro…') : t('Pagar :p0 con tarjeta', { p0: eur(p.amount) })}
                 </button>
               )}
-              <p className="small muted">Pago seguro con verificación 3D Secure en la página de {p.provider === 'redsys' ? 'tu banco (Redsys)' : 'Stripe'}. El alojamiento nunca ve los datos de tu tarjeta.</p>
+              <p className="small muted">{t('Pago seguro con verificación 3D Secure en la página de')} {p.provider === 'redsys' ? t('tu banco (Redsys)') : t('Stripe')}{t('. El alojamiento nunca ve los datos de tu tarjeta.')}</p>
             </>
           )}
         </main>

@@ -32,25 +32,25 @@ class Invoicing
     public function issueForReservation(Reservation $r, string $type, array $customer, ?int $userId): Invoice
     {
         $r->loadMissing('property.legalEntity', 'unit');
-        $entity = $r->property->legalEntity ?? throw new InvoicingError('El alojamiento no tiene sociedad fiscal asignada.');
+        $entity = $r->property->legalEntity ?? throw new InvoicingError(__('El alojamiento no tiene sociedad fiscal asignada.'));
 
         if (! in_array($r->status, [Reservation::CONFIRMED, Reservation::CHECKED_IN, Reservation::CHECKED_OUT], true)) {
-            throw new InvoicingError('Solo se facturan reservas confirmadas, en casa o con la salida hecha.');
+            throw new InvoicingError(__('Solo se facturan reservas confirmadas, en casa o con la salida hecha.'));
         }
         if ($r->invoice_id) {
-            throw new InvoicingError('La reserva ya tiene factura. Para cambiarla, emite una rectificativa.');
+            throw new InvoicingError(__('La reserva ya tiene factura. Para cambiarla, emite una rectificativa.'));
         }
 
         $lines = $this->linesFor($r);
         $total = array_reduce($lines, fn ($s, $l) => bcadd($s, $l['amount'], 2), '0');
         if (bccomp($total, '0', 2) <= 0) {
-            throw new InvoicingError('No hay importe que facturar.');
+            throw new InvoicingError(__('No hay importe que facturar.'));
         }
         if ($type === 'F2' && bccomp($total, (string) Invoice::SIMPLIFIED_LIMIT, 2) > 0) {
-            throw new InvoicingError('La factura simplificada no puede superar 3.000 €: emite una factura completa.');
+            throw new InvoicingError(__('La factura simplificada no puede superar 3.000 €: emite una factura completa.'));
         }
         if ($type === 'F1' && (empty($customer['name']) || empty($customer['tax_id']))) {
-            throw new InvoicingError('La factura completa necesita el nombre y el NIF del cliente.');
+            throw new InvoicingError(__('La factura completa necesita el nombre y el NIF del cliente.'));
         }
 
         $description = sprintf('Alojamiento en %s del %s al %s', $r->property->name, $r->arrival->format('d/m/Y'), $r->departure->format('d/m/Y'));
@@ -59,7 +59,7 @@ class Invoicing
             $locked = LegalEntity::lockForUpdate()->findOrFail($entity->id); // serializa la numeración y la cadena
             // Revalidar dentro del bloqueo: otra petición pudo facturar mientras tanto.
             if (Reservation::whereKey($r->id)->lockForUpdate()->value('invoice_id')) {
-                throw new InvoicingError('La reserva acaba de facturarse.');
+                throw new InvoicingError(__('La reserva acaba de facturarse.'));
             }
 
             $invoice = $this->create($locked, $r, $type, $customer, $description, $lines, $userId);
@@ -81,14 +81,14 @@ class Invoicing
     public function rectify(Invoice $original, string $reason, ?int $userId): Invoice
     {
         if ($original->status !== 'issued' || $original->isRectification()) {
-            throw new InvoicingError('Solo se pueden rectificar facturas emitidas que no sean ya rectificativas.');
+            throw new InvoicingError(__('Solo se pueden rectificar facturas emitidas que no sean ya rectificativas.'));
         }
 
         $invoice = DB::transaction(function () use ($original, $reason, $userId) {
             $locked = LegalEntity::lockForUpdate()->findOrFail($original->legal_entity_id);
             $orig = Invoice::with('lines')->lockForUpdate()->findOrFail($original->id);
             if ($orig->status !== 'issued') {
-                throw new InvoicingError('La factura ya no está vigente.');
+                throw new InvoicingError(__('La factura ya no está vigente.'));
             }
 
             $lines = $orig->lines->map(fn ($l) => [
@@ -127,10 +127,10 @@ class Invoicing
             LegalEntity::lockForUpdate()->findOrFail($invoice->legal_entity_id);
             $inv = Invoice::lockForUpdate()->findOrFail($invoice->id);
             if ($inv->status !== 'issued') {
-                throw new InvoicingError('Solo se pueden anular facturas vigentes.');
+                throw new InvoicingError(__('Solo se pueden anular facturas vigentes.'));
             }
             if (Invoice::where('rectified_invoice_id', $inv->id)->exists()) {
-                throw new InvoicingError('La factura tiene rectificativas: no se puede anular.');
+                throw new InvoicingError(__('La factura tiene rectificativas: no se puede anular.'));
             }
 
             $record = $this->chain->appendAnulacion($inv);
@@ -180,10 +180,10 @@ class Invoicing
     {
         $total = array_reduce($lines, fn ($s, $l) => bcadd($s, $l['amount'], 2), '0');
         if ($type === 'F2' && bccomp($total, $simplifiedLimit, 2) > 0) {
-            throw new InvoicingError("La factura simplificada no puede superar {$simplifiedLimit} €: faltan los datos fiscales del cliente.");
+            throw new InvoicingError(__('La factura simplificada no puede superar :simplifiedLimit €: faltan los datos fiscales del cliente.', ['simplifiedLimit' => $simplifiedLimit]));
         }
         if ($type === 'F1' && (empty($customer['name']) || empty($customer['tax_id']))) {
-            throw new InvoicingError('La factura completa necesita el nombre y el NIF del cliente.');
+            throw new InvoicingError(__('La factura completa necesita el nombre y el NIF del cliente.'));
         }
 
         $invoice = DB::transaction(function () use ($entity, $propertyId, $type, $customer, $description, $lines, $userId) {

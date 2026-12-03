@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react'
 import { useState } from 'react'
 import { eur, type ReservationDetail, type Shared } from '../lib'
 import { useCan } from './useCan'
+import { t } from '../i18n'
 
 /**
  * Cobro con tarjeta desde la ficha: enlace de pago (email, copiar o abrir en
@@ -35,33 +36,33 @@ export default function CardPayments({ r, onChanged }: { r: ReservationDetail; o
 
   return (
     <section className="card-box">
-      <h3>Cobro con tarjeta</h3>
+      <h3>{t('Cobro con tarjeta')}</h3>
       {!r.payment_account ? (
-        <p className="small muted">La sociedad de este alojamiento no tiene cuenta de cobro. El propietario la configura en Configuración → Cobros a huéspedes (Stripe o Redsys).</p>
+        <p className="small muted">{t('La sociedad de este alojamiento no tiene cuenta de cobro. El propietario la configura en Configuración → Cobros a huéspedes (Stripe o Redsys).')}</p>
       ) : (
         <>
-          <p className="small muted">Cobra en: {r.payment_account.summary}</p>
+          <p className="small muted">{t('Cobra en:')} {r.payment_account.summary}</p>
           <div className="row gap wrap">
-            <div className="seg" role="radiogroup" aria-label="Tipo de cobro">
-              <button type="button" className={`btn sm ghost ${kind === 'charge' ? 'on' : ''}`} onClick={() => { setKind('charge'); setAmount(balance.toFixed(2)) }} disabled={balance <= 0}>Cobro</button>
-              <button type="button" className={`btn sm ghost ${kind === 'preauth' ? 'on' : ''}`} onClick={() => setKind('preauth')}>Fianza</button>
+            <div className="seg" role="radiogroup" aria-label={t('Tipo de cobro')}>
+              <button type="button" className={`btn sm ghost ${kind === 'charge' ? 'on' : ''}`} onClick={() => { setKind('charge'); setAmount(balance.toFixed(2)) }} disabled={balance <= 0}>{t('Cobro')}</button>
+              <button type="button" className={`btn sm ghost ${kind === 'preauth' ? 'on' : ''}`} onClick={() => setKind('preauth')}>{t('Fianza')}</button>
             </div>
-            <input className="amount-input" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(',', '.'))} aria-label="Importe" />
+            <input className="amount-input" inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(',', '.'))} aria-label={t('Importe')} />
             <span className="muted small">€</span>
           </div>
           <div className="row gap wrap">
-            <button className="btn sm primary" disabled={busy || !r.holder_email} title={r.holder_email ? '' : 'La reserva no tiene email'}
-              onClick={() => post(`/reservas/${r.id}/cobros-tarjeta`, { amount, kind, send: true })}>Enviar enlace por email</button>
-            <button className="btn sm ghost" disabled={busy} onClick={() => post(`/reservas/${r.id}/cobros-tarjeta`, { amount, kind })}>Generar enlace</button>
+            <button className="btn sm primary" disabled={busy || !r.holder_email} title={r.holder_email ? '' : t('La reserva no tiene email')}
+              onClick={() => post(`/reservas/${r.id}/cobros-tarjeta`, { amount, kind, send: true })}>{t('Enviar enlace por email')}</button>
+            <button className="btn sm ghost" disabled={busy} onClick={() => post(`/reservas/${r.id}/cobros-tarjeta`, { amount, kind })}>{t('Generar enlace')}</button>
           </div>
           {link && (
             <div className="link-row">
-              <input readOnly value={link} aria-label="Enlace de pago" onFocus={e => e.target.select()} />
-              <button className="btn sm ghost" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true)).catch(() => setCopied(false))}>{copied ? 'Copiado' : 'Copiar'}</button>
-              <a className="btn sm primary" href={link} target="_blank" rel="noreferrer">Cobrar aquí</a>
+              <input readOnly value={link} aria-label={t('Enlace de pago')} onFocus={e => e.target.select()} />
+              <button className="btn sm ghost" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true)).catch(() => setCopied(false))}>{copied ? t('Copiado') : t('Copiar')}</button>
+              <a className="btn sm primary" href={link} target="_blank" rel="noreferrer">{t('Cobrar aquí')}</a>
             </div>
           )}
-          <small className="muted">{kind === 'preauth' ? 'La fianza retiene el importe en la tarjeta sin cobrarlo; se cobra o se libera después.' : 'El huésped paga en la página segura de la pasarela (3D Secure).'}</small>
+          <small className="muted">{kind === 'preauth' ? t('La fianza retiene el importe en la tarjeta sin cobrarlo; se cobra o se libera después.') : t('El huésped paga en la página segura de la pasarela (3D Secure).')}</small>
         </>
       )}
 
@@ -70,31 +71,31 @@ export default function CardPayments({ r, onChanged }: { r: ReservationDetail; o
           {r.card_payments.map(p => (
             <li key={p.id}>
               <div>
-                <b>{p.kind === 'preauth' ? 'Fianza' : 'Cobro'} {eur(p.amount)}</b>
+                <b>{p.kind === 'preauth' ? t('Fianza') : t('Cobro')} {eur(p.amount)}</b>
                 <span className={`charge-st ${p.status === 'paid' ? 'paid' : p.status === 'failed' ? 'failed' : 'open'}`}>{p.status_label}</span>
-                {parseFloat(p.refunded_amount) > 0 && <small className="muted"> · devuelto {eur(p.refunded_amount)}</small>}
-                {p.kind === 'preauth' && p.status === 'paid' && <small className="muted"> · cobrado {eur(p.captured_amount)}</small>}
+                {parseFloat(p.refunded_amount) > 0 && <small className="muted"> {t('· devuelto')} {eur(p.refunded_amount)}</small>}
+                {p.kind === 'preauth' && p.status === 'paid' && <small className="muted"> {t('· cobrado')} {eur(p.captured_amount)}</small>}
                 {p.failure_message && <small className="err"> · {p.failure_message}</small>}
               </div>
               <div className="row gap">
                 {p.status === 'authorized' && (
                   <>
-                    <button className="btn sm ghost" disabled={busy} onClick={() => setAction({ id: p.id, type: 'capture', value: p.amount })}>Cobrar fianza</button>
-                    <button className="btn sm ghost" disabled={busy} onClick={() => post(`/cobros-tarjeta/${p.id}/liberar`, {})}>Liberar</button>
+                    <button className="btn sm ghost" disabled={busy} onClick={() => setAction({ id: p.id, type: 'capture', value: p.amount })}>{t('Cobrar fianza')}</button>
+                    <button className="btn sm ghost" disabled={busy} onClick={() => post(`/cobros-tarjeta/${p.id}/liberar`, {})}>{t('Liberar')}</button>
                   </>
                 )}
                 {can('payments.refund') && p.status === 'paid' && parseFloat(p.refundable) > 0 && (
-                  <button className="btn sm ghost" disabled={busy} onClick={() => setAction({ id: p.id, type: 'refund', value: p.refundable })}>Devolver</button>
+                  <button className="btn sm ghost" disabled={busy} onClick={() => setAction({ id: p.id, type: 'refund', value: p.refundable })}>{t('Devolver')}</button>
                 )}
               </div>
               {action?.id === p.id && (
                 <div className="link-row">
-                  <input inputMode="decimal" value={action.value} onChange={e => setAction({ ...action, value: e.target.value.replace(',', '.') })} aria-label="Importe" autoFocus />
+                  <input inputMode="decimal" value={action.value} onChange={e => setAction({ ...action, value: e.target.value.replace(',', '.') })} aria-label={t('Importe')} autoFocus />
                   <button className={`btn sm ${action.type === 'refund' ? 'danger' : 'primary'}`} disabled={busy}
                     onClick={() => post(`/cobros-tarjeta/${p.id}/${action.type === 'refund' ? 'devolver' : 'capturar'}`, { amount: action.value }, () => setAction(null))}>
-                    {action.type === 'refund' ? 'Devolver' : 'Cobrar'}
+                    {action.type === 'refund' ? t('Devolver') : t('Cobrar')}
                   </button>
-                  <button className="btn sm ghost" onClick={() => setAction(null)}>No</button>
+                  <button className="btn sm ghost" onClick={() => setAction(null)}>{t('No')}</button>
                 </div>
               )}
             </li>

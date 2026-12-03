@@ -31,14 +31,14 @@ class GuestPaymentController extends Controller
 
         if ($request->boolean('send')) {
             if (! $reservation->holder_email) {
-                throw new UnitNotAvailable('La reserva no tiene email: copia el enlace y envíalo por otro medio.');
+                throw new UnitNotAvailable(__('La reserva no tiene email: copia el enlace y envíalo por otro medio.'));
             }
             Mail::to($reservation->holder_email)->send(new GuestPaymentLinkMail($payment, $link, $context->require()->name));
 
-            return back()->with('success', "Enlace de pago enviado a {$reservation->holder_email}.")->with('payment_link', $link);
+            return back()->with('success', __('Enlace de pago enviado a :holder_email.', ['holder_email' => $reservation->holder_email]))->with('payment_link', $link);
         }
 
-        return back()->with('success', 'Enlace de pago generado.')->with('payment_link', $link);
+        return back()->with('success', __('Enlace de pago generado.'))->with('payment_link', $link);
     }
 
     public function capture(Request $request, GuestPayment $payment): RedirectResponse
@@ -46,14 +46,14 @@ class GuestPaymentController extends Controller
         $amount = $request->validate(['amount' => ['required', 'numeric', 'min:0.01']])['amount'];
         $this->payments->capture($payment, (string) $amount);
 
-        return back()->with('success', 'Fianza cobrada: '.number_format((float) $amount, 2, ',', '.').' €.');
+        return back()->with('success', __('Fianza cobrada: :amount.', ['amount' => \App\Support\Money::format($amount)]));
     }
 
     public function release(GuestPayment $payment): RedirectResponse
     {
         $this->payments->release($payment);
 
-        return back()->with('success', 'Fianza liberada: el huésped recupera el importe retenido.');
+        return back()->with('success', __('Fianza liberada: el huésped recupera el importe retenido.'));
     }
 
     public function refund(Request $request, GuestPayment $payment): RedirectResponse
@@ -61,6 +61,6 @@ class GuestPaymentController extends Controller
         $amount = $request->validate(['amount' => ['required', 'numeric', 'min:0.01']])['amount'];
         $this->payments->refund($payment, (string) $amount);
 
-        return back()->with('success', 'Devolución hecha: '.number_format((float) $amount, 2, ',', '.').' €.');
+        return back()->with('success', __('Devolución hecha: :amount.', ['amount' => \App\Support\Money::format($amount)]));
     }
 }

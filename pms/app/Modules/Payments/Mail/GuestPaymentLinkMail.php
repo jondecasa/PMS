@@ -14,14 +14,17 @@ class GuestPaymentLinkMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: ($this->payment->kind === 'preauth' ? 'Fianza de tu reserva en ' : 'Pago de tu reserva en ').$this->propertyName);
+        return new Envelope(subject: $this->payment->kind === 'preauth'
+            ? __('Fianza de tu reserva en :property', ['property' => $this->propertyName])
+            : __('Pago de tu reserva en :property', ['property' => $this->propertyName]));
     }
 
+    /** Va en el idioma de quien lo envía; la página del enlace, en el del navegador del huésped. */
     public function content(): Content
     {
         return new Content(text: 'mail.guest-payment-link', with: [
             'name' => explode(' ', $this->payment->reservation->holder_name)[0],
-            'amount' => number_format((float) $this->payment->amount, 2, ',', '.'),
+            'amount' => \App\Support\Money::format($this->payment->amount),
             'preauth' => $this->payment->kind === 'preauth',
             'property' => $this->propertyName,
             'url' => $this->url,

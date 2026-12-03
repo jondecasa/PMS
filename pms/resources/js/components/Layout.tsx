@@ -4,6 +4,8 @@ import type { Permission, PropertyRef, Shared, Unit, UnitType } from '../lib'
 import ReservationDialog from './ReservationDialog'
 import NewReservation, { type Prefill } from './NewReservation'
 import CheckinWizard from './CheckinWizard'
+import { lazy, t } from '../i18n'
+import LangSwitch from './LangSwitch'
 
 interface Ui {
   openReservation: (id: string) => void
@@ -14,13 +16,13 @@ const UiCtx = createContext<Ui | null>(null)
 export const useUi = () => useContext(UiCtx)!
 
 // Cada entrada se muestra solo si el rol tiene el permiso (el servidor lo vuelve a comprobar).
-const NAV: { href: string; label: string; hint: string; match: string; perm: Permission }[] = [
+const NAV: { href: string; label: string; hint: string; match: string; perm: Permission }[] = lazy([
   { href: '/hoy', label: 'Hoy', hint: 'Llegadas, salidas y limpieza', match: '/hoy', perm: 'frontdesk.view' },
   { href: '/planning', label: 'Planning', hint: 'Calendario de ocupación', match: '/planning', perm: 'frontdesk.view' },
   { href: '/limpieza', label: 'Limpieza', hint: 'Estado de las unidades', match: '/limpieza', perm: 'housekeeping' },
   { href: '/facturas', label: 'Facturas', hint: 'Verifactu', match: '/facturas', perm: 'invoices.view' },
   { href: '/configuracion', label: 'Configuración', hint: 'Sociedades, alojamientos y equipo', match: '/configuracion', perm: 'settings' },
-]
+])
 
 interface Toast { id: number; text: string; tone: 'ok' | 'error'; undo?: Shared['flash']['undo'] }
 
@@ -69,18 +71,18 @@ export default function Layout({ title, actions, children }: { title: string; ac
               <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="currentColor" /><path d="M8 22V12l8-5 8 5v10h-5v-6h-6v6z" fill="#fff" /></svg>
             </span>
             <div>
-              <strong>Recepción</strong>
+              <strong>{t('Recepción')}</strong>
               <small>{tenant?.name}</small>
             </div>
           </div>
           {page.props.user_properties.length > 1 && (
             <label className="prop-select">
-              <span>Alojamiento</span>
+              <span>{t('Alojamiento')}</span>
               <select
                 value={page.props.selected_property ?? 'all'}
                 onChange={e => router.post('/alojamiento', { property: e.target.value }, { preserveScroll: true })}
               >
-                <option value="all">Todos ({page.props.user_properties.length})</option>
+                <option value="all">{t('Todos (:n)', { n: page.props.user_properties.length })}</option>
                 {page.props.user_properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </label>
@@ -100,21 +102,22 @@ export default function Layout({ title, actions, children }: { title: string; ac
           <div className="side-foot">
             {page.props.demo && (
               <div className="demo-box">
-                <b>Cuenta de demostración</b>
+                <b>{t('Cuenta de demostración')}</b>
                 <button className="btn sm ghost" disabled={regenerating} onClick={() => {
-                  if (!confirm('Se borrarán todas las reservas, huéspedes, cargos, cobros y facturas de esta cuenta y se crearán de nuevo con las fechas de hoy. La configuración (alojamientos, unidades, equipo) se mantiene. ¿Regenerar?')) return
+                  if (!confirm(t('Se borrarán todas las reservas, huéspedes, cargos, cobros y facturas de esta cuenta y se crearán de nuevo con las fechas de hoy. La configuración (alojamientos, unidades, equipo) se mantiene. ¿Regenerar?'))) return
                   router.post('/configuracion/demo/regenerar', {}, { onStart: () => setRegenerating(true), onFinish: () => setRegenerating(false) })
-                }}>{regenerating ? 'Regenerando…' : '↻ Regenerar con fechas de hoy'}</button>
+                }}>{regenerating ? t('Regenerando…') : t('↻ Regenerar con fechas de hoy')}</button>
               </div>
             )}
+            <LangSwitch saved />
             <p>{auth.user?.name} · {auth.user?.email}</p>
-            <button className="btn sm ghost" onClick={() => router.post('/logout')}>Cerrar sesión</button>
+            <button className="btn sm ghost" onClick={() => router.post('/logout')}>{t('Cerrar sesión')}</button>
           </div>
         </aside>
 
         <main className="main">
           {page.props.billing_alert && (
-            <p className="banner danger-banner">No hemos podido cobrar la suscripción. <Link href="/configuracion?tab=suscripcion">Revisa el método de pago</Link>.</p>
+            <p className="banner danger-banner">{t('No hemos podido cobrar la suscripción.')} <Link href="/configuracion?tab=suscripcion">{t('Revisa el método de pago')}</Link>.</p>
           )}
           <header className="top">
             <h1>{title}</h1>
@@ -129,10 +132,10 @@ export default function Layout({ title, actions, children }: { title: string; ac
       {checkin && <CheckinWizard id={checkin} onClose={() => setCheckin(null)} />}
 
       <div className="toasts" role="status" aria-live="polite">
-        {toasts.map(t => (
-          <div key={t.id} className={`toast ${t.tone}`}>
-            <span>{t.text}</span>
-            {t.undo && <button onClick={() => undo(t)}>Deshacer</button>}
+        {toasts.map(ty => (
+          <div key={ty.id} className={`toast ${ty.tone}`}>
+            <span>{ty.text}</span>
+            {ty.undo && <button onClick={() => undo(ty)}>{t('Deshacer')}</button>}
           </div>
         ))}
       </div>

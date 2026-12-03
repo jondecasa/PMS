@@ -21,7 +21,7 @@ class AuthController extends Controller
 
         $user = User::where('email', $data['email'])->first();
         if (! $user || ! Hash::check($data['password'], $user->password)) {
-            return response()->json(['message' => 'Credenciales incorrectas.'], 422);
+            return response()->json(['message' => __('Credenciales incorrectas.')], 422);
         }
 
         return response()->json([

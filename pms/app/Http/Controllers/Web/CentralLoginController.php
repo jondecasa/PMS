@@ -26,7 +26,7 @@ class CentralLoginController extends Controller
         $route = $router->resolve($slug);
 
         if (! $route || $route['status'] !== 'active') {
-            return back()->withErrors(['slug' => 'No encontramos ningún alojamiento con ese identificador.']);
+            return back()->withErrors(['slug' => __('No encontramos ningún alojamiento con ese identificador.')]);
         }
 
         return Inertia::location(self::tenantUrl($request, $slug).'/login');

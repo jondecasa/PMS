@@ -1,13 +1,13 @@
-Hola, {{ $name }}:
+{{ __('Hola, :name:', ['name' => $name]) }}
 
-Te esperamos en {{ $property }} el {{ $arrival }}.
+{{ __('Te esperamos en :property el :date.', ['property' => $property, 'date' => $arrival]) }}
 
-Para que al llegar solo tengas que recoger la llave, completa ahora tus datos (son 2 minutos desde el móvil):
+{{ __('Para que al llegar solo tengas que recoger la llave, completa ahora tus datos (son 2 minutos desde el móvil):') }}
 
 {{ $url }}
 
-La ley nos obliga a registrar a los viajeros (RD 933/2021). Tus datos se guardan cifrados y solo los usa el alojamiento para ese registro.
+{{ __('La ley nos obliga a registrar a los viajeros (RD 933/2021). Tus datos se guardan cifrados y solo los usa el alojamiento para ese registro.') }}
 
-El enlace es personal: no lo compartas. Caduca el día de tu salida.
+{{ __('El enlace es personal: no lo compartas. Caduca el día de tu salida.') }}
 
 {{ $property }}

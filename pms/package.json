@@ -4,7 +4,8 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "i18n:check": "node scripts/i18n-check.cjs"
     },
     "devDependencies": {
         "@types/react": "^19.3.3",

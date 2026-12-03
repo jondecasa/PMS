@@ -47,7 +47,7 @@ class PaymentAccount extends Model
     {
         return match ($this->provider) {
             'stripe' => 'Stripe · '.($this->stripe_account_id ?? 'sin conectar'),
-            'redsys' => "Redsys · FUC {$this->redsys_merchant_code} · terminal {$this->redsys_terminal}".($this->environment === 'test' ? ' (pruebas)' : ''),
+            'redsys' => "Redsys · FUC {$this->redsys_merchant_code} · terminal {$this->redsys_terminal}".($this->environment === 'test' ? ' ('.__('pruebas').')' : ''),
             default => $this->provider,
         };
     }

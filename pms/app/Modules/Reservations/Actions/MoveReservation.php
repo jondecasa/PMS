@@ -16,17 +16,17 @@ class MoveReservation
     public function handle(Reservation $reservation, string $unitId, string $arrival, string $departure): Reservation
     {
         if (! in_array($reservation->status, Reservation::BLOCKING, true)) {
-            throw new UnitNotAvailable('Solo se pueden mover reservas confirmadas o en casa.');
+            throw new UnitNotAvailable(__('Solo se pueden mover reservas confirmadas o en casa.'));
         }
         if ($reservation->status === Reservation::CHECKED_IN && $arrival !== $reservation->arrival->toDateString()) {
-            throw new UnitNotAvailable('La estancia ya empezó: solo se puede cambiar de unidad o la fecha de salida.');
+            throw new UnitNotAvailable(__('La estancia ya empezó: solo se puede cambiar de unidad o la fecha de salida.'));
         }
 
         return $this->create->guardOverlap(fn () => DB::transaction(function () use ($reservation, $unitId, $arrival, $departure) {
             $unit = Unit::with('unitType')->lockForUpdate()->findOrFail($unitId);
             if ($unit->property_id !== $reservation->property_id) {
                 // Otro alojamiento puede ser otra sociedad, con otras tarifas y otro registro en SES.
-                throw new UnitNotAvailable('No se puede mover una reserva a otro alojamiento: cancélala y créala allí.');
+                throw new UnitNotAvailable(__('No se puede mover una reserva a otro alojamiento: cancélala y créala allí.'));
             }
             if ($unit->id !== $reservation->unit_id) {
                 // Cambiar fechas en su misma unidad sí se permite: la reserva ya estaba allí.
