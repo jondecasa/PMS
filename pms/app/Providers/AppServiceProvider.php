@@ -18,6 +18,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(\App\Modules\Billing\Payments\PaymentGateway::class, fn () => config('services.stripe.secret')
             ? new \App\Modules\Billing\Payments\StripeGateway(new \Stripe\StripeClient(config('services.stripe.secret')))
             : new \App\Modules\Billing\Payments\SimulatedGateway);
+
+        // Channex: de verdad si hay clave; si no, simulado (desarrollo y demos).
+        $this->app->bind(\App\Modules\Channels\Channex\ChannexApi::class, fn () => config('services.channex.api_key')
+            ? new \App\Modules\Channels\Channex\ChannexClient(config('services.channex.api_key'), config('services.channex.base_url'))
+            : new \App\Modules\Channels\Channex\SimulatedChannex);
     }
 
     /**
@@ -25,6 +30,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Cambios de reservas, unidades y tarifas que hay que enviar a Channex.
+        \App\Modules\Channels\ChannelHooks::register();
+
+        // Confirmación automática al huésped, una vez guardada la reserva.
+        \App\Modules\Reservations\Models\Reservation::created(fn (\App\Modules\Reservations\Models\Reservation $r) => \Illuminate\Support\Facades\DB::afterCommit(
+            fn () => app(\App\Modules\GuestEmails\GuestEmails::class)->onCreated($r)
+        ));
+
         // Páginas de error: una ruta que no existe no pasa por SetLocale, así que
         // el idioma sale del navegador. Se fija antes de pintar los textos.
         \Illuminate\Support\Facades\View::composer(['errors::*', 'errors.*'], function () {
@@ -37,6 +50,12 @@ class AppServiceProvider extends ServiceProvider
 
         // Gestiona sociedades, alojamientos y equipo: propietario con acceso a todos.
         \Illuminate\Support\Facades\Gate::define('admin', fn (\App\Models\User $user) => $user->isAdmin());
+
+        // Sección Plataforma: administradores de la cuenta de Kaku que factura la suscripción,
+        // en la celda que sirve el directorio (de ahí salen clientes, cobros y tarifas).
+        \Illuminate\Support\Facades\Gate::define('platform', fn (\App\Models\User $user) => $user->isAdmin()
+            && config('cells.serves_directory')
+            && app(\App\Tenancy\TenantContext::class)->current()?->slug === config('billing.issuer.tenant'));
 
         // Un Gate por permiso de rol: "can:reservations.manage" en rutas y $user->can() en código.
         foreach (array_keys(\App\Modules\Access\Roles::PERMISSIONS) as $permission) {

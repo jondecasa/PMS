@@ -1,6 +1,10 @@
 import { Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
+import RatesSettings, { type PropertyRates } from '../components/RatesSettings'
+import ChannelsSettings, { type ChannelsData } from '../components/ChannelsSettings'
+import GuestEmailsSettings, { type GuestEmailsData } from '../components/GuestEmailsSettings'
+import BookingSettings, { type BookingSettingsData } from '../components/BookingSettings'
 import { eur } from '../lib'
 import PricingCalculator, { groupLines, lineLabel, type PriceListData } from '../components/PricingCalculator'
 import { LOCALES, lazy, t, tn } from '../i18n'
@@ -286,12 +290,12 @@ interface Entity {
   tax_system: 'verifactu' | 'ticketbai'; tbai_territory: string | null; tbai_certificate_info: CertInfo | null
   invoices_count: number; suggested_territory: string | null
 }
-interface PType { id: string; name: string; capacity: number; base_rate: string; description: string | null; units_count: number; properties: string[] }
+interface PType { id: string; name: string; capacity: number; base_rate: string; description: string | null; units_count: number; properties: string[]; included_guests: number | null; extra_adult: string; extra_child: string }
 interface PUnit {
   id: string; name: string; unit_type_id: string; base_rate: string | null; maintenance: boolean; maintenance_reason: string | null
   maintenance_since: string | null; housekeeping_status: string; upcoming_count: number
 }
-interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; invoice_prefix: string | null; units: PUnit[] }
+interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; invoice_prefix: string | null; auto_inspect_stayovers: boolean; units: PUnit[] }
 interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[]; locale: string | null }
 
 interface Role { label: string; description: string }
@@ -309,9 +313,13 @@ interface Props {
   payment_accounts: PayItem[]
   payments_mode: 'stripe' | 'simulated'
   tbai: { mode: 'simulated' | 'pruebas' | 'produccion'; territories: Record<string, string> }
+  rates: PropertyRates[]
+  channels: ChannelsData
+  guest_emails: GuestEmailsData
+  booking: BookingSettingsData
 }
 
-const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
+const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', tarifas: 'Tarifas', canales: 'Canales', emails: 'Emails', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
 type Tab = keyof typeof TAB_LABEL
 const TABS = Object.keys(TAB_LABEL) as Tab[]
 
@@ -326,6 +334,10 @@ export default function Settings(props: Props) {
         ))}
       </div>
       {tab === 'alojamientos' && <Properties {...props} />}
+      {tab === 'tarifas' && <RatesSettings rates={props.rates} types={props.unit_types} />}
+      {tab === 'canales' && <ChannelsSettings data={props.channels} />}
+      {tab === 'emails' && <GuestEmailsSettings data={props.guest_emails} />}
+      {tab === 'web' && <BookingSettings data={props.booking} />}
       {tab === 'sociedades' && <Entities {...props} />}
       {tab === 'equipo' && <Team {...props} />}
       {tab === 'cobros' && <GuestPaymentAccounts items={props.payment_accounts} mode={props.payments_mode} />}
@@ -414,7 +426,10 @@ function UnitTypes({ types, properties }: { types: PType[]; properties: Prop[] }
 }
 
 function UnitTypeForm({ t: ty, onDone }: { t: PType | null; onDone: () => void }) {
-  const f = useForm({ name: ty?.name ?? '', capacity: ty?.capacity ?? 2, base_rate: ty?.base_rate ?? '', description: ty?.description ?? '' })
+  const f = useForm({
+    name: ty?.name ?? '', capacity: ty?.capacity ?? 2, base_rate: ty?.base_rate ?? '', description: ty?.description ?? '',
+    included_guests: ty?.included_guests != null ? String(ty.included_guests) : '', extra_adult: ty?.extra_adult ?? '0', extra_child: ty?.extra_child ?? '0',
+  })
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const o = { ...opts, onSuccess: onDone }
@@ -428,6 +443,14 @@ function UnitTypeForm({ t: ty, onDone }: { t: PType | null; onDone: () => void }
         <label>{t('Capacidad (pax)')}<input type="number" min={1} max={50} value={f.data.capacity} onChange={e => f.setData('capacity', +e.target.value)} /><Err m={f.errors.capacity} /></label>
         <label>{t('Precio base / noche (€)')}<input inputMode="decimal" value={f.data.base_rate} onChange={e => f.setData('base_rate', e.target.value.replace(',', '.'))} /><Err m={f.errors.base_rate} /></label>
         <label>{t('Descripción (opcional)')}<input value={f.data.description} onChange={e => f.setData('description', e.target.value)} placeholder={t('Cama de matrimonio, baño privado')} /><Err m={f.errors.description} /></label>
+        <label>{t('Personas incluidas en el precio')}
+          <input type="number" min={1} max={f.data.capacity} value={f.data.included_guests} onChange={e => f.setData('included_guests', e.target.value)} placeholder={t('Todas (hasta :n)', { n: f.data.capacity })} />
+          <Err m={f.errors.included_guests} />
+        </label>
+        <div className="grid2">
+          <label>{t('Adulto extra / noche (€)')}<input inputMode="decimal" value={f.data.extra_adult} disabled={!f.data.included_guests} onChange={e => f.setData('extra_adult', e.target.value.replace(',', '.'))} /><Err m={f.errors.extra_adult} /></label>
+          <label>{t('Niño extra / noche (€)')}<input inputMode="decimal" value={f.data.extra_child} disabled={!f.data.included_guests} onChange={e => f.setData('extra_child', e.target.value.replace(',', '.'))} /><Err m={f.errors.extra_child} /></label>
+        </div>
       </div>
       {ty && ty.units_count > 0 && <small className="muted">{t('Los cambios de precio afectan a las reservas nuevas de las :n unidades que no tienen precio propio. Las reservas hechas no cambian.', { n: ty.units_count })}</small>}
       <div className="row gap">
@@ -522,7 +545,7 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
   const f = useForm({
     name: p?.name ?? '', type: p?.type ?? 'hotel', legal_entity_id: p?.legal_entity_id ?? entities[0]?.id ?? '',
     ses_establishment_code: p?.ses_establishment_code ?? '', address: p?.address ?? '', city: p?.city ?? '', province: p?.province ?? '',
-    invoice_prefix: p?.invoice_prefix ?? '',
+    invoice_prefix: p?.invoice_prefix ?? '', auto_inspect_stayovers: p?.auto_inspect_stayovers ?? false,
   })
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -553,6 +576,13 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
           <input value={f.data.invoice_prefix} maxLength={6} onChange={e => f.setData('invoice_prefix', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="PAJ" />
           <small className="muted">{f.data.invoice_prefix ? t('Sus facturas: :invoice_prefix-S:p1-000001', { invoice_prefix: f.data.invoice_prefix, p1: new Date().getFullYear() }) : t('Vacío: usa la serie general de su sociedad')}</small>
           <Err m={f.errors.invoice_prefix} />
+        </label>
+        <label className="check span2">
+          <input type="checkbox" checked={f.data.auto_inspect_stayovers} onChange={e => f.setData('auto_inspect_stayovers', e.target.checked)} />
+          <span>
+            {t('Revisión nocturna de habitaciones ocupadas')}
+            <small className="muted">{t('Cada día a las 4:00, las unidades limpias con huésped que no sale ese día pasan a «Por revisar». Las que están por limpiar no se tocan.')}</small>
+          </span>
         </label>
       </div>
       <div className="row gap">

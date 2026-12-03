@@ -24,6 +24,7 @@ class Roles
         'housekeeping' => 'Estado de limpieza de las unidades',
         'payments.refund' => 'Devolver cobros con tarjeta',
         'rates.manage' => 'Tarifas: precio por noche en el calendario',
+        'reports.view' => 'Ver informes: ocupación, ingresos, caja y facturación',
         'settings' => 'Configuración: sociedades, alojamientos y equipo',
     ];
 
@@ -35,8 +36,8 @@ class Roles
         ],
         'gerente' => [
             'label' => 'Gerente',
-            'description' => 'Toda la recepción, las tarifas y la facturación, también rectificar y anular. Sin configuración.',
-            'permissions' => ['frontdesk.view', 'reservations.manage', 'folio.manage', 'rates.manage', 'invoices.view', 'invoices.issue', 'invoices.correct', 'housekeeping', 'payments.refund'],
+            'description' => 'Toda la recepción, las tarifas y la facturación, también rectificar y anular, e informes. Sin configuración.',
+            'permissions' => ['frontdesk.view', 'reservations.manage', 'folio.manage', 'rates.manage', 'invoices.view', 'invoices.issue', 'invoices.correct', 'housekeeping', 'payments.refund', 'reports.view'],
         ],
         'recepcion' => [
             'label' => 'Recepción',

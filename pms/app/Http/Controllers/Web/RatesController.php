@@ -7,169 +7,186 @@ use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\Unit;
 use App\Modules\Properties\Models\UnitType;
 use App\Modules\Properties\PropertyAccess;
-use App\Modules\Reservations\Models\DailyRate;
-use App\Modules\Reservations\Pricing;
-use App\Tenancy\TenantContext;
-use Carbon\CarbonImmutable;
+use App\Modules\Rates\Models\RatePlan;
+use App\Modules\Rates\Models\RateSeason;
+use App\Modules\Rates\RateEngine;
+use App\Modules\Reservations\Models\Reservation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
-use Inertia\Inertia;
-use Inertia\Response;
+use Closure;
+use Illuminate\Validation\Rule;
 
 /**
- * Calendario de tarifas: precio por noche de cada tipología en cada
- * alojamiento. Se edita por rangos de fechas y días de la semana.
+ * Tarifas: presupuesto de una estancia (formulario de reserva) y, para los
+ * administradores, planes de tarifa, temporadas y recargo de fin de semana.
  */
 class RatesController extends Controller
 {
-    /** Rango máximo que se puede cambiar de una vez (dos años). */
-    public const MAX_RANGE_DAYS = 731;
+    public function __construct(private RateEngine $rates) {}
 
-    public function __construct(private PropertyAccess $access, private Pricing $pricing) {}
-
-    public function index(Request $request): Response
-    {
-        $data = $request->validate([
-            'from' => ['nullable', 'date_format:Y-m-d'],
-            'days' => ['nullable', 'integer', 'in:14,28,42'],
-        ]);
-        $days = (int) ($data['days'] ?? 28);
-        $from = CarbonImmutable::parse($data['from'] ?? now()->toDateString());
-        $to = $from->addDays($days);
-
-        $properties = Property::whereIn('id', $this->access->scopeIds($request))
-            ->with('units.unitType')->orderBy('name')->get();
-
-        $types = [];
-        $rates = [];
-        foreach ($properties as $p) {
-            $used = $p->units->pluck('unitType')->unique('id')->sortBy(fn ($t) => [(float) $t->base_rate, $t->name]);
-            foreach ($used as $t) {
-                $types[] = [
-                    ...$t->only('id', 'name', 'capacity', 'base_rate'),
-                    'property_id' => $p->id,
-                    'units' => $p->units->where('unit_type_id', $t->id)->count(),
-                    // Unidades con precio propio: el calendario también manda sobre él.
-                    'own_price_units' => $p->units->where('unit_type_id', $t->id)->whereNotNull('base_rate')->count(),
-                ];
-            }
-            foreach ($this->pricing->calendar($p->id, $used->pluck('id')->all(), $from->toDateString(), $to->toDateString()) as $typeId => $byDate) {
-                $rates["{$p->id}:{$typeId}"] = $byDate;
-            }
-        }
-
-        return Inertia::render('Rates', [
-            'today' => now()->toDateString(),
-            'from' => $from->toDateString(),
-            'days' => $days,
-            'properties' => $properties->map(fn ($p) => $p->only('id', 'name', 'type'))->values(),
-            'unit_types' => $types,
-            'rates' => (object) $rates,
-            'weekend_surcharge' => Pricing::WEEKEND_SURCHARGE,
-        ]);
-    }
-
-    /**
-     * Fija (o quita, con precio vacío) el precio de las noches de un rango para
-     * una o varias tipologías de un alojamiento. Los días de la semana son
-     * ISO: 1 = lunes … 7 = domingo.
-     */
-    public function update(Request $request): RedirectResponse
-    {
-        $data = $request->validate([
-            'property_id' => ['required', 'uuid'],
-            'unit_type_ids' => ['required', 'array', 'min:1'],
-            'unit_type_ids.*' => ['uuid', 'distinct'],
-            'from' => ['required', 'date_format:Y-m-d'],
-            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
-            'weekdays' => ['required', 'array', 'min:1'],
-            'weekdays.*' => ['integer', 'between:1,7', 'distinct'],
-            'price' => ['nullable', 'numeric', 'min:0', 'max:99999'],
-        ], [], [
-            'unit_type_ids' => __('tipologías'),
-            'weekdays' => __('días de la semana'),
-            'price' => __('precio'),
-        ]);
-
-        $this->access->assert($request->user(), $data['property_id']);
-        $typeIds = array_values(array_unique($data['unit_type_ids']));
-        if (UnitType::whereIn('id', $typeIds)->count() !== count($typeIds)) {
-            abort(404);
-        }
-
-        $from = CarbonImmutable::parse($data['from']);
-        $to = CarbonImmutable::parse($data['to']);
-        if ($from->diffInDays($to) >= self::MAX_RANGE_DAYS) {
-            throw ValidationException::withMessages(['to' => __('El rango no puede pasar de :n días.', ['n' => self::MAX_RANGE_DAYS])]);
-        }
-
-        $dates = [];
-        for ($d = $from; $d->lte($to); $d = $d->addDay()) {
-            if (in_array($d->dayOfWeekIso, $data['weekdays'], true)) {
-                $dates[] = $d->toDateString();
-            }
-        }
-        if (! $dates) {
-            throw ValidationException::withMessages(['weekdays' => __('Ningún día del rango cae en los días de la semana elegidos.')]);
-        }
-
-        $price = $data['price'] ?? null;
-        $tenantId = app(TenantContext::class)->require(DailyRate::class)->id;
-
-        DB::transaction(function () use ($data, $typeIds, $dates, $price, $tenantId) {
-            foreach (array_chunk($dates, 500) as $chunk) {
-                DailyRate::where('property_id', $data['property_id'])->whereIn('unit_type_id', $typeIds)
-                    ->whereIn('date', $chunk)->delete();
-            }
-            if ($price === null || $price === '') {
-                return;
-            }
-            $now = now();
-            $rows = [];
-            foreach ($typeIds as $typeId) {
-                foreach ($dates as $date) {
-                    $rows[] = [
-                        'id' => (string) Str::uuid(), 'tenant_id' => $tenantId, 'property_id' => $data['property_id'],
-                        'unit_type_id' => $typeId, 'date' => $date, 'price' => number_format((float) $price, 2, '.', ''),
-                        'created_at' => $now, 'updated_at' => $now,
-                    ];
-                }
-            }
-            foreach (array_chunk($rows, 500) as $chunk) {
-                DailyRate::insert($chunk);
-            }
-        });
-
-        $n = count($dates) * count($typeIds);
-
-        return back()->with('success', $price === null || $price === ''
-            ? trans_choice('{1} :n noche vuelve al precio por defecto.|[2,*] :n noches vuelven al precio por defecto.', $n, ['n' => $n])
-            : trans_choice('{1} :n noche a :price.|[2,*] :n noches a :price.', $n, ['n' => $n, 'price' => \App\Support\Money::format($price)]));
-    }
-
-    /** Presupuesto de una estancia para el formulario de nueva reserva. */
-    public function quote(Request $request): JsonResponse
+    /** Precio de la estancia con cada plan del alojamiento, y restricciones que incumple. */
+    public function quote(Request $request, PropertyAccess $access): JsonResponse
     {
         $data = $request->validate([
             'unit_id' => ['required', 'uuid'],
             'arrival' => ['required', 'date_format:Y-m-d'],
             'departure' => ['required', 'date_format:Y-m-d', 'after:arrival'],
+            'adults' => ['required', 'integer', 'min:1', 'max:20'],
+            'children' => ['nullable', 'integer', 'min:0', 'max:20'],
         ]);
-        $unit = Unit::with('unitType')->findOrFail($data['unit_id']);
-        $this->access->assert($request->user(), $unit->property_id);
-        if (CarbonImmutable::parse($data['arrival'])->diffInDays($data['departure']) > 366) {
-            abort(422);
-        }
+        $unit = Unit::with('unitType', 'property')->findOrFail($data['unit_id']);
+        $access->assert($request->user(), $unit->property_id);
+        $q = fn (?RatePlan $p) => $this->rates->quote($unit, $data['arrival'], $data['departure'], (int) $data['adults'], (int) ($data['children'] ?? 0), $p);
 
-        $nights = $this->pricing->nightly($unit, $data['arrival'], $data['departure']);
+        $plans = $this->rates->plans($unit->property_id);
+        $options = $plans->isEmpty()
+            ? [['id' => null, 'name' => __('Tarifa base'), 'board' => 'none', 'refundable' => true, 'is_default' => true, ...$q(null)]]
+            : $plans->map(fn (RatePlan $p) => [...$p->only('id', 'name', 'board', 'refundable', 'is_default'), ...$q($p)])->values()->all();
 
         return response()->json([
-            'total' => number_format(array_sum($nights), 2, '.', ''),
-            'nights' => collect($nights)->map(fn ($p, $d) => ['date' => $d, 'price' => number_format($p, 2, '.', '')])->values(),
+            'plans' => $options,
+            'violations' => $options[0]['violations'],
+            'capacity' => $unit->unitType->capacity,
         ]);
+    }
+
+    // ---------- configuración (administradores) ----------
+
+    public function updateProperty(Request $request, Property $property): RedirectResponse
+    {
+        $data = $request->validate(['weekend_percent' => ['required', 'numeric', 'min:-50', 'max:200']]);
+        $property->update($data);
+
+        return back()->with('success', __('Recargo de fin de semana guardado.'));
+    }
+
+    public function storePlan(Request $request): RedirectResponse
+    {
+        $data = $this->planData($request);
+        DB::transaction(function () use ($data) {
+            $first = ! RatePlan::where('property_id', $data['property_id'])->exists();
+            $plan = RatePlan::create([...$data, 'is_default' => $first || $data['is_default']]);
+            $this->keepOneDefault($plan);
+        });
+
+        return back()->with('success', __('Plan de tarifa creado.'));
+    }
+
+    public function updatePlan(Request $request, RatePlan $plan): RedirectResponse
+    {
+        $data = $this->planData($request, $plan);
+        DB::transaction(function () use ($plan, $data) {
+            $plan->update($data);
+            $this->keepOneDefault($plan);
+        });
+
+        return back()->with('success', __('Plan de tarifa guardado.'));
+    }
+
+    public function destroyPlan(RatePlan $plan): RedirectResponse
+    {
+        if (Reservation::where('rate_plan_id', $plan->id)->exists()) {
+            return back()->with('error', __('Hay reservas con este plan: desactívalo en lugar de borrarlo.'));
+        }
+        DB::transaction(function () use ($plan) {
+            $plan->delete();
+            if ($plan->is_default && ($next = $this->rates->plans($plan->property_id)->first())) {
+                $next->forceFill(['is_default' => true])->save();
+            }
+        });
+
+        return back()->with('success', __('Plan de tarifa borrado.'));
+    }
+
+    public function storeSeason(Request $request): RedirectResponse
+    {
+        RateSeason::create($this->seasonData($request));
+
+        return back()->with('success', __('Temporada creada.'));
+    }
+
+    public function updateSeason(Request $request, RateSeason $season): RedirectResponse
+    {
+        $season->update($this->seasonData($request, $season));
+
+        return back()->with('success', __('Temporada guardada.'));
+    }
+
+    public function destroySeason(RateSeason $season): RedirectResponse
+    {
+        $season->delete();
+
+        return back()->with('success', __('Temporada borrada.'));
+    }
+
+    private function planData(Request $request, ?RatePlan $plan = null): array
+    {
+        $data = $request->validate([
+            'property_id' => [$plan ? 'prohibited' : 'required', 'uuid', $this->owned(Property::class)],
+            'name' => ['required', 'string', 'max:80'],
+            'board' => ['required', Rule::in(array_keys(RatePlan::BOARDS))],
+            'refundable' => ['sometimes', 'nullable', 'boolean'],
+            'percent' => ['required', 'numeric', 'min:-90', 'max:500'],
+            'per_guest' => ['required', 'numeric', 'min:0', 'max:9999'],
+            'is_default' => ['sometimes', 'nullable', 'boolean'],
+            'active' => ['sometimes', 'nullable', 'boolean'],
+        ]);
+        $data['refundable'] = $request->has('refundable') ? $request->boolean('refundable') : true;
+        $data['is_default'] = $request->boolean('is_default');
+        $data['active'] = $request->has('active') ? $request->boolean('active') : true;
+        if ($data['is_default']) {
+            $data['active'] = true; // el de por defecto siempre se puede elegir
+        }
+
+        return $data;
+    }
+
+    /** Solo un plan por defecto por alojamiento, y siempre hay uno si hay planes activos. */
+    private function keepOneDefault(RatePlan $plan): void
+    {
+        if ($plan->is_default) {
+            RatePlan::where('property_id', $plan->property_id)->whereKeyNot($plan->id)->update(['is_default' => false]);
+        } elseif (! RatePlan::where('property_id', $plan->property_id)->where('is_default', true)->exists()) {
+            $this->rates->plans($plan->property_id)->first()?->forceFill(['is_default' => true])->save();
+        }
+    }
+
+    private function seasonData(Request $request, ?RateSeason $season = null): array
+    {
+        $data = $request->validate([
+            'property_id' => [$season ? 'prohibited' : 'required', 'uuid', $this->owned(Property::class)],
+            'unit_type_id' => ['nullable', 'uuid', $this->owned(UnitType::class)],
+            'name' => ['required', 'string', 'max:80'],
+            'starts_on' => ['required', 'date_format:Y-m-d'],
+            'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
+            'mode' => ['required', 'in:none,price,percent'],
+            'price' => ['required_if:mode,price', 'nullable', 'numeric', 'min:0', 'max:99999'],
+            'percent' => ['required_if:mode,percent', 'nullable', 'numeric', 'min:-90', 'max:500'],
+            'min_stay' => ['nullable', 'integer', 'min:1', 'max:60'],
+            'closed_to_arrival' => ['sometimes', 'nullable', 'boolean'],
+            'closed_to_departure' => ['sometimes', 'nullable', 'boolean'],
+        ]);
+
+        return [
+            ...collect($data)->only('property_id', 'name', 'starts_on', 'ends_on')->all(),
+            'unit_type_id' => $data['unit_type_id'] ?? null,
+            'min_stay' => $data['min_stay'] ?? null,
+            'price' => $data['mode'] === 'price' ? $data['price'] : null,
+            'percent' => $data['mode'] === 'percent' ? $data['percent'] : null,
+            'closed_to_arrival' => $request->boolean('closed_to_arrival'),
+            'closed_to_departure' => $request->boolean('closed_to_departure'),
+        ];
+    }
+
+    /** Existe en la cuenta del cliente (los modelos ya van filtrados por cliente). */
+    private function owned(string $model): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($model) {
+            if ($value && ! $model::whereKey($value)->exists()) {
+                $fail(__('No existe.'));
+            }
+        };
     }
 }

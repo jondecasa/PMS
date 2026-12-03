@@ -6,7 +6,13 @@ import { t, tn } from '../i18n'
 
 interface RateType {
   id: string; name: string; capacity: number; base_rate: string
-  property_id: string; units: number; own_price_units: number
+  property_id: string; guests: number; units: number; own_price_units: number
+}
+
+/** Una noche de una tipología: precio efectivo, de dónde sale y restricciones del día. */
+interface Cell {
+  price: string; source: 'calendar' | 'season' | 'base'; season: string | null
+  min_stay: number; cta: boolean; ctd: boolean
 }
 
 interface Props {
@@ -15,22 +21,19 @@ interface Props {
   days: number
   properties: PropertyRef[]
   unit_types: RateType[]
-  /** "alojamiento:tipología" => fecha => precio */
-  rates: Record<string, Record<string, string>>
-  weekend_surcharge: number
+  /** "alojamiento:tipología" => fecha => noche */
+  cells: Record<string, Record<string, Cell>>
 }
 
 /** Lunes de referencia para pintar los días de la semana (ISO 1 = lunes … 7 = domingo). */
 const MONDAY = fromIso('2024-01-01')
 const ISO_DAYS = [1, 2, 3, 4, 5, 6, 7]
-/** Viernes y sábado: las noches con recargo en el precio por defecto. */
-const isSurchargeNight = (n: number) => [5, 6].includes(new Date(n * 86400000).getUTCDay())
 
 /**
- * Calendario de tarifas: precio por noche de cada tipología en cada
- * alojamiento. Las noches sin precio usan el de por defecto.
+ * Calendario de precios: precio efectivo de cada noche por tipología (base,
+ * temporada, fin de semana o precio fijado en el calendario) y restricciones.
  */
-export default function Rates({ today: todayIso, from: fromStr, days: span, properties, unit_types, rates, weekend_surcharge }: Props) {
+export default function Rates({ today: todayIso, from: fromStr, days: span, properties, unit_types, cells }: Props) {
   const today = fromIso(todayIso)
   const from = fromIso(fromStr)
   const dayList = useMemo(() => Array.from({ length: span }, (_, i) => from + i), [from, span])
@@ -51,16 +54,11 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
   const go = (params: { from?: number; days?: number }) =>
     router.get('/tarifas', { from: toIso(params.from ?? from), days: params.days ?? span }, { preserveState: true, preserveScroll: true, replace: true })
 
-  const priceOf = (ty: RateType, n: number) => {
-    const own = rates[`${ty.property_id}:${ty.id}`]?.[toIso(n)]
-    if (own !== undefined) return { price: parseFloat(own), custom: true }
-    const base = parseFloat(ty.base_rate)
-    return { price: Math.round((isSurchargeNight(n) ? base * weekend_surcharge : base) * 100) / 100, custom: false }
-  }
+  const cellOf = (ty: RateType, n: number): Cell | undefined => cells[`${ty.property_id}:${ty.id}`]?.[toIso(n)]
 
   // Clic en una celda: prepara el formulario para esa noche y esa tipología.
   const pick = (ty: RateType, n: number) => {
-    setData({ ...data, property_id: ty.property_id, unit_type_ids: [ty.id], from: toIso(n), to: toIso(n), weekdays: ISO_DAYS, price: String(priceOf(ty, n).price) })
+    setData({ ...data, property_id: ty.property_id, unit_type_ids: [ty.id], from: toIso(n), to: toIso(n), weekdays: ISO_DAYS, price: cellOf(ty, n)?.price ?? '' })
     document.getElementById('rate-price')?.focus()
   }
 
@@ -68,15 +66,13 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
 
   const submit = (clear: boolean) => (e?: FormEvent) => {
     e?.preventDefault()
-    if (clear && !confirm(t('Las noches elegidas volverán al precio por defecto. ¿Continuar?'))) return
+    if (clear && !confirm(t('Las noches elegidas volverán al precio calculado con la base, las temporadas y el fin de semana. ¿Continuar?'))) return
     form.transform(d => ({ ...d, price: clear ? null : d.price }))
     form.post('/tarifas', { preserveScroll: true, preserveState: true })
   }
 
-  const surchargePct = Math.round((weekend_surcharge - 1) * 100)
-
   return (
-    <Layout title={t('Tarifas')}>
+    <Layout title={t('Calendario de precios')}>
       <form className="panel-form rates-form" onSubmit={submit(false)} noValidate>
         <div className="rates-fields">
           {many && (
@@ -127,7 +123,7 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
 
         <div className="row gap wrap">
           <button className="btn primary" disabled={processing || data.price === '' || !data.unit_type_ids.length}>{t('Aplicar precio')}</button>
-          <button type="button" className="btn ghost" disabled={processing || !data.unit_type_ids.length} onClick={submit(true)}>{t('Volver al precio por defecto')}</button>
+          <button type="button" className="btn ghost" disabled={processing || !data.unit_type_ids.length} onClick={submit(true)}>{t('Volver al precio calculado')}</button>
           <span className="muted small">{t('Pulsa una celda del calendario para editar esa noche.')}</span>
         </div>
       </form>
@@ -150,8 +146,10 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
         </div>
 
         <div className="legend">
-          <span><i className="rate-key custom" />{t('Precio del calendario')}</span>
-          <span><i className="rate-key" />{t('Por defecto: el de la tipología, +:pct % viernes y sábado', { pct: surchargePct })}</span>
+          <span><i className="rate-key custom" />{t('Precio fijado en el calendario')}</span>
+          <span><i className="rate-key season" />{t('Temporada')}</span>
+          <span><i className="rate-key" />{t('Base de la tipología')}</span>
+          <span>{t('Precio para las personas incluidas, antes del plan de tarifa. Fin de semana, temporadas y restricciones: Configuración → Tarifas.')}</span>
         </div>
 
         <div className="rates-scroll">
@@ -179,16 +177,25 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
                   <tr key={ty.id}>
                     <th className="rates-type">
                       <b>{ty.name}</b>
-                      <small>{tn(ty.units, ':n unidad', ':n unidades')} · {t('base :price', { price: eur(ty.base_rate) })}</small>
+                      <small>{tn(ty.units, ':n unidad', ':n unidades')} · {t('base :price', { price: eur(ty.base_rate) })} · {tn(ty.guests, ':n persona', ':n personas')}</small>
                       {ty.own_price_units > 0 && <small className="warn" title={t('El calendario manda sobre el precio propio de la unidad.')}>{tn(ty.own_price_units, ':n con precio propio', ':n con precio propio')}</small>}
                     </th>
                     {dayList.map(n => {
-                      const { price, custom } = priceOf(ty, n)
+                      const c = cellOf(ty, n)
+                      if (!c) return <td key={n} />
                       const past = n < today
+                      const marks = [
+                        c.min_stay > 1 ? t('mín. :n', { n: c.min_stay }) : null,
+                        c.cta ? t('sin llegadas') : null,
+                        c.ctd ? t('sin salidas') : null,
+                      ].filter(Boolean) as string[]
+                      const label = [eur(c.price), c.source === 'calendar' ? t('fijado en el calendario') : c.season, ...marks].filter(Boolean).join(' · ')
                       return (
-                        <td key={n} className={`${custom ? 'custom' : ''} ${isWeekend(n) ? 'we' : ''} ${past ? 'past' : ''}`}>
-                          <button type="button" onClick={() => pick(ty, n)} aria-label={t(':type, :day: :price', { type: ty.name, day: `${weekday(n)} ${dayOfMonth(n)} ${monthShort(n)}`, price: eur(price) })}>
-                            {eur(price)}
+                        <td key={n} className={`${c.source === 'calendar' ? 'custom' : c.source === 'season' ? 'season' : ''} ${isWeekend(n) ? 'we' : ''} ${past ? 'past' : ''}`}>
+                          <button type="button" onClick={() => pick(ty, n)} title={label}
+                            aria-label={t(':type, :day: :price', { type: ty.name, day: `${weekday(n)} ${dayOfMonth(n)} ${monthShort(n)}`, price: label })}>
+                            {eur(c.price)}
+                            {marks.length > 0 && <small className="rate-marks">{marks.join(' · ')}</small>}
                           </button>
                         </td>
                       )

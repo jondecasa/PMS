@@ -301,6 +301,7 @@ label > input, label > select, label > textarea { color: var(--ink); font-weight
 .hk-tile.inspect { border-left: 4px solid #c4952f }
 .chip.st-confirmed { background: var(--brand-soft); color: var(--brand) }
 .chip.st-checked_in { background: var(--ok) }
+.chip.st-pending { background: var(--warn-soft, #fbeed0); color: #8a5a00 }
 .chip.st-checked_out, .chip.st-cancelled, .chip.st-no_show { background: var(--panel); color: var(--muted) }
 .bar.saving { opacity: .7; outline: 2px dashed var(--ch); outline-offset: 1px }
 label .err { font-weight: 600 }
@@ -589,5 +590,101 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .rates-grid td button:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 45%, transparent); outline-offset: -3px }
 .rates-grid td.custom button { color: var(--ink); font-weight: 700; background: color-mix(in srgb, var(--brand-soft) 70%, transparent) }
 .rates-grid td.past button { opacity: .5 }
+.rates-grid td.season button { color: var(--ink); background: color-mix(in srgb, #c4952f 10%, transparent) }
+.rates-grid td button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px }
+.rate-marks { font-size: 10px; font-weight: 600; color: var(--hot); white-space: nowrap; line-height: 1.1 }
 .rate-key { border: 1px solid var(--line); background: var(--bg) }
 .rate-key.custom { background: var(--brand-soft); border-color: var(--brand) }
+.rate-key.season { background: color-mix(in srgb, #c4952f 18%, var(--bg)); border-color: #c4952f }
+
+/* ---------- plataforma ---------- */
+.tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap }
+.tag.good { background: color-mix(in srgb, var(--ok) 14%, var(--bg)); color: var(--ok) }
+.tag.warn { background: color-mix(in srgb, #c4952f 18%, var(--bg)); color: light-dark(#7a5a12, #e2c071) }
+.tag.bad { background: color-mix(in srgb, var(--hot) 14%, var(--bg)); color: var(--hot) }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 14px }
+.facts dt { color: var(--muted); font-weight: 600 }
+.facts dd { margin: 0 }
+.secret { font-family: ui-monospace, monospace; font-size: 15px; background: var(--bg); border: 1px dashed var(--line); padding: 2px 8px; border-radius: 6px; user-select: all }
+.examples { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted) }
+.examples b { color: var(--ink) }
+.tier-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end }
+label.check > span small { display: block; font-weight: 400; margin-top: 2px }
+
+/* ---------- tarifas ---------- */
+fieldset.plans { border: 0; padding: 0; margin: 0; display: grid; gap: 6px }
+fieldset.plans legend { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px }
+.plan-opt { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer }
+.plan-opt input { width: 18px; min-height: 0; accent-color: var(--brand) }
+.plan-opt span { display: grid }
+.plan-opt span small { font-size: 12px }
+.plan-opt.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 6%, var(--bg)) }
+.quote.restrictions { flex-wrap: wrap; font-size: 14px }
+.quote.restrictions label.check { color: var(--ink) }
+
+/* ---------- canales (Channex) ---------- */
+.channel-notice { background: color-mix(in srgb, #c4952f 12%, var(--bg)); border: 1px solid color-mix(in srgb, #c4952f 35%, var(--line)); border-radius: var(--r); padding: 10px 14px; font-size: 14px; margin: 0 }
+.channel-log td { vertical-align: top; font-size: 14px }
+.channel-log tr.bad td { background: color-mix(in srgb, var(--hot) 6%, transparent) }
+
+/* ---------- emails al huésped ---------- */
+.email-body { font-family: inherit; font-size: 14px; line-height: 1.5; resize: vertical }
+.placeholders { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.chip-btn { font: 12px ui-monospace, monospace; padding: 3px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); cursor: pointer }
+.chip-btn:hover { border-color: var(--brand) }
+.email-preview { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; background: color-mix(in srgb, var(--brand) 4%, var(--bg)) }
+.email-preview pre { margin: 0; white-space: pre-wrap; font-family: inherit; font-size: 14px; line-height: 1.5 }
+.emails-box { display: grid; gap: 8px }
+.email-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.email-log li { display: grid; gap: 1px; font-size: 14px; padding-left: 10px; border-left: 3px solid var(--ok) }
+.email-log li.failed, .email-log li.skipped { border-left-color: var(--hot) }
+label.inline { display: flex; align-items: center; gap: 6px; font-weight: 500 }
+.emails-box select { width: auto; min-width: 0 }
+
+/* ---------- informes ---------- */
+.report-range { align-items: flex-end }
+.report-range label { max-width: 170px }
+.data.report tfoot th { border-top: 2px solid var(--line); font-size: 14px; color: var(--ink); padding: 8px }
+.data.report tfoot th.num { text-align: right }
+.data.report td.num { white-space: nowrap; font-variant-numeric: tabular-nums }
+.data.report tr.neg td.num { color: var(--hot) }
+.meter { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--line) 60%, transparent); vertical-align: middle; overflow: hidden }
+.meter i { display: block; height: 100%; background: var(--brand) }
+.data.report .dot { display: inline-block; vertical-align: middle }
+.data.report td:has(.meter), .data.report td:has(.dot) { white-space: nowrap }
+.table-scroll { overflow-x: auto }
+
+/* ---------- motor de reservas (público) ---------- */
+.bar.s-pendiente { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ch) 14%, var(--bg)) 0 6px, var(--bg) 6px 12px); color: var(--ink); border: 1.5px dashed var(--ch) }
+.booking-shell { position: relative; max-width: 860px; margin: 0 auto; background: var(--bg); min-height: 100vh; box-shadow: var(--shadow) }
+.booking-shell .flow-hero { background: var(--brand); padding: 44px 26px 26px }
+.booking-shell .flow-hero b { font-size: 30px }
+.booking-shell h2 { font-size: 18px; margin: 6px 0 0 }
+.booking-search { display: grid; grid-template-columns: 1fr 1fr 90px 90px auto; gap: 10px; align-items: end; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px }
+.booking-search label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted) }
+.booking-results { display: grid; gap: 10px }
+.booking-offer { display: flex; justify-content: space-between; gap: 16px; align-items: center; border: 1.5px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--bg); color: inherit; text-decoration: none }
+.booking-offer h3 { margin: 0 0 2px; font-size: 17px }
+.booking-offer.on { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft) }
+.booking-offer.off { opacity: .7 }
+.booking-offer.as-link:hover { border-color: var(--brand) }
+.booking-price { display: grid; justify-items: end; gap: 4px; text-align: right }
+.booking-price b { font-size: 22px }
+.booking-form { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 14px }
+.booking-form label { display: grid; gap: 4px; font-size: 14px; font-weight: 600 }
+.booking-form label.check { display: flex; font-weight: 500 }
+.booking-terms { background: var(--panel); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px }
+.booking-terms p { white-space: pre-line; margin: 0 }
+.booking-summary { margin: 0 }
+@media (max-width: 640px) {
+  .booking-search { grid-template-columns: 1fr 1fr }
+  .booking-search .btn { grid-column: 1 / -1 }
+  .booking-offer { flex-direction: column; align-items: stretch }
+  .booking-price { justify-items: start; text-align: left }
+}
+.input-prefix { display: flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding-left: 10px; background: var(--bg) }
+.input-prefix small { white-space: nowrap }
+.input-prefix input { border: 0; flex: 1; min-width: 120px }
+.booking-share { border-top: 1px solid var(--line); padding-top: 10px }
+.booking-share h4 { margin: 0 0 8px }
+textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; width: 100% }

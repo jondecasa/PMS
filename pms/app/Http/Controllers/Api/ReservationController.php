@@ -29,7 +29,8 @@ class ReservationController extends Controller
             'holder_phone' => ['nullable', 'string', 'max:32'],
             'adults' => ['nullable', 'integer', 'min:1', 'max:20'],
             'children' => ['nullable', 'integer', 'min:0', 'max:20'],
-            'channel' => ['nullable', 'in:direct,booking,airbnb,expedia'],
+            'channel' => ['nullable', 'in:direct,booking,airbnb,expedia,other'],
+            'locale' => ['nullable', 'in:es,en'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
         $access->assert($request->user(), Unit::whereKey($data['unit_id'])->value('property_id'));

@@ -43,7 +43,7 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
       <h3>{t('Folio')}</h3>
       <table className="folio">
         <tbody>
-          <tr><td>{tn(r.nights, 'Alojamiento · :n noche', 'Alojamiento · :n noches')}</td><td className="num">{eur(r.total)}</td></tr>
+          <tr title={r.nightly?.map(n => `${n.date}: ${eur(n.price)}${n.season ? ` (${n.season})` : ''}`).join('\n')}><td>{tn(r.nights, 'Alojamiento · :n noche', 'Alojamiento · :n noches')}{r.rate_plan && <small className="muted"> · {r.rate_plan}</small>}</td><td className="num">{eur(r.total)}</td></tr>
           {r.charges.map(c => (
             <tr key={c.id} className={c.voided_at ? 'voided' : ''}>
               <td>
@@ -70,6 +70,12 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
             </tr>
           ))}
           <tr className="sub"><td>{t('Pagado')}</td><td className="num">−{eur(r.paid)}</td></tr>
+          {r.payments?.map(p => (
+            <tr key={p.id} className="pay-line">
+              <td><small className="muted">{new Date(p.paid_at).toLocaleString(intlLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {p.method_label}{p.note ? ` · ${p.note}` : ''}{p.user ? ` · ${p.user}` : ''}</small></td>
+              <td className="num"><small className="muted">{eur(p.amount)}</small></td>
+            </tr>
+          ))}
           <tr className="tot"><td>{t('Pendiente')}</td><td className="num">{eur(Math.max(0, balance))}</td></tr>
         </tbody>
       </table>

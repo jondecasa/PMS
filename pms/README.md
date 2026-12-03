@@ -47,19 +47,136 @@ Cliente (cuenta, aislamiento fuerte)
   - En el planning se ve marcada y no se puede reservar en ella.
 - **Migración desde las tipologías por alojamiento:** las que tenían el mismo nombre se fusionan en una. Si el precio era distinto, cada unidad conserva el suyo como precio propio, así que ningún precio cambia.
 
-### Tarifas: calendario de precios
+## Tarifas
 
-Sigue el modelo estándar de los PMS y channel managers (ARI: disponibilidad, tarifas e inventario por fecha): el precio es de cada noche, no de la habitación.
+Se configuran en **Configuración → Tarifas**, por alojamiento. El precio de cada noche se calcula en `app/Modules/Rates/RateEngine.php`:
 
-- **Calendario:** precio por noche de una **tipología en un alojamiento** y una fecha (`daily_rates`). La misma tipología puede tener precios distintos en cada alojamiento.
-- **Pantalla «Tarifas»** (`/tarifas`): cuadrícula de tipologías por días. Se edita por rangos de fechas, eligiendo tipologías y días de la semana (por ejemplo, «agosto, solo viernes y sábado, 140 €»). Con «Volver al precio por defecto» se quitan esas noches del calendario. Un clic en una celda prepara el formulario para esa noche.
-- **Precio de una estancia** (`app/Modules/Reservations/Pricing.php`), noche a noche:
-  1. el del calendario, si esa noche tiene;
-  2. si no, el **precio por defecto**: el propio de la unidad o el de su tipología, +20 % viernes y sábado.
-- El calendario manda también sobre el precio propio de la unidad. La pantalla avisa de cuántas unidades de cada tipología lo tienen.
-- Se aplica al crear y al mover una reserva. El formulario de nueva reserva pide el presupuesto al servidor (`/tarifas/presupuesto`).
-- **Permiso `rates.manage`:** propietario y gerente, solo en sus alojamientos.
-- **Pendiente sobre el mismo calendario:** restricciones (estancia mínima, cierres a la llegada o la salida, cerrado a la venta) y planes de tarifa derivados (no reembolsable, desayuno, descuento por duración).
+1. **Precio base:** el de la unidad o, si no tiene, el de su tipología.
+2. **Temporada:** si una cubre esa noche, su precio fijo o su % sobre la base. Puede ser para todas las tipologías o para una. Si se solapan, manda la de una tipología concreta y, entre iguales, la más corta (un puente dentro del verano gana al verano).
+3. **Fin de semana:** las noches de viernes y sábado, el % del alojamiento (por defecto +20 %; 0 = sin recargo). Se aplica también en temporada.
+4. **Personas de más:** en la tipología se indica cuántas incluye el precio y el suplemento por adulto o niño extra y noche. Primero cuentan los adultos.
+5. **Plan de tarifa:** su % sobre todo lo anterior (−10 % un no reembolsable) y su suplemento por persona y noche (el desayuno). Uno es el de por defecto; sin planes se cobra el precio tal cual.
+
+**Restricciones** (en las temporadas): estancia mínima y cerrado a llegadas, según el día de llegada; cerrado a salidas, según el de salida. Al reservar se avisa, y recepción puede reservar igualmente marcando «Reservar igualmente».
+
+- La reserva guarda su plan y el precio de cada noche (`nightly`). Cambiar tarifas no toca las reservas hechas; mover una reserva directa la recalcula con su plan.
+- Las reservas que llegan con importe (canales) lo conservan y no se les aplican restricciones.
+- Un plan con reservas no se borra: se desactiva.
+- El formulario de reserva pide el presupuesto al servidor (`GET /presupuesto`), con el total de cada plan.
+
+### Calendario de precios
+
+Pantalla **Tarifas** (`/tarifas`, permiso `rates.manage`: propietario y gerente, en sus alojamientos). Es la vista día a día del modelo ARI estándar de los PMS y channel managers:
+
+- **Cuadrícula** de tipologías por días (14, 28 o 42) con el precio efectivo de cada noche para las personas que incluye la tipología, antes del plan de tarifa. Cada celda indica de dónde sale el precio (calendario, temporada o base) y marca las restricciones del día (estancia mínima, cerrado a llegadas o a salidas).
+- **Precio de un día concreto** (`daily_rates`: tipología × alojamiento × fecha). Se fija por rangos de fechas, eligiendo tipologías y días de la semana (por ejemplo, «agosto, solo viernes y sábado, 140 €»). Un clic en una celda prepara el formulario para esa noche. «Volver al precio calculado» quita esas noches del calendario.
+- **En el cálculo** es el paso 0: si la noche tiene precio en el calendario, ese precio sustituye a la base, la temporada y el recargo de fin de semana (también al precio propio de la unidad). Las personas de más y el plan de tarifa se aplican encima igual. Las restricciones siguen viniendo de las temporadas.
+- Cada cambio se apunta para Channex, así que llega a los canales y al motor de reservas como el resto de tarifas.
+
+## Channel manager (Channex)
+
+Las reservas de Booking.com, Airbnb, Expedia y demás canales entran solas en el planning, y la disponibilidad, los precios y las restricciones se envían solos a todos los canales. Se configura en **Configuración → Canales**, por alojamiento.
+
+- **Conectar:** crea la propiedad en Channex con un *room type* por tipología y un *rate plan* por tipología y plan de tarifa (o uno solo si no hay planes). Si la propiedad ya existe en Channex, se enlaza con su id y las correspondencias se rellenan a mano.
+- **Qué se envía (ARI):**
+  - **Disponibilidad:** unidades de cada tipología que no están en mantenimiento, menos las ocupadas cada noche.
+  - **Precios:** el de la tipología (no el propio de cada unidad) para las personas que incluye, con temporadas, fin de semana y plan.
+  - **Restricciones:** estancia mínima, cerrado a llegadas y a salidas. Un plan desactivado o borrado cierra la venta de su tarifa.
+  - Días seguidos iguales se mandan como un solo rango. Se envían `CHANNEX_HORIZON_DAYS` días (365 por defecto).
+- **Cuándo se envía:**
+  - Cualquier cambio (reserva, cambio de fechas o unidad, cancelación, mantenimiento, tarifa, temporada…) apunta sus fechas en `channel_pending`.
+  - `channex:sync` (cada minuto) agrupa lo apuntado y lo manda. Si Channex falla, queda pendiente para la siguiente pasada.
+  - Desde la pantalla, **Enviar disponibilidad y precios** reenvía todo el horizonte.
+- **Reservas que entran:**
+  - El webhook `POST /directory/webhooks/channex` llega al directorio, que lo enruta al cliente por el id de propiedad (tabla `channex_properties`). Se protege con la cabecera `X-Channex-Secret` = `CHANNEX_WEBHOOK_SECRET`.
+  - En el contexto del cliente se descarga el *feed* de revisiones; el aviso no se usa como dato. `channex:sync` también lo descarga, por si se pierde un webhook.
+  - **Alta:** primera unidad libre de la tipología. Conserva el importe del canal y no se le aplican restricciones.
+  - **Modificación:** cambia fechas o unidad, personas e importe.
+  - **Cancelación:** la reserva pasa a cancelada. Si el huésped ya está en casa, se avisa en vez de cancelarla.
+  - Cada revisión procesada se confirma (*ack*) a Channex.
+  - **Si no queda unidad libre (overbooking):** no se confirma. Queda como error en el registro y se reintenta en cada pasada, así que entra sola en cuanto se libera una unidad.
+- **Modo simulado** (sin `CHANNEX_API_KEY`): ids falsos, envíos que no salen y botones para simular reservas y cancelaciones de cada canal.
+- **Para conectar de verdad:**
+  1. Clave de API de socio de Channex en `CHANNEX_API_KEY`.
+  2. `CHANNEX_BASE_URL`: staging o `https://app.channex.io/api/v1`.
+  3. En Channex, un webhook de reservas hacia `https://<directorio>/directory/webhooks/channex` con la cabecera `X-Channex-Secret`.
+
+## Motor de reservas (web del alojamiento)
+
+Cada alojamiento tiene su página pública de reservas, sin login ni comisiones. La dirección es `{cliente}.dominio/booking-{alojamiento}`, por ejemplo `olivar.kaku.com/booking-apartamentos-el-pajar`. Si el cliente tiene varios alojamientos, `/booking` muestra la lista.
+
+1. **Búsqueda:** el huésped elige fechas y personas. Ve las tipologías con alguna unidad libre, al precio de la más barata.
+   - El precio es el de la tarifa por defecto, con temporadas y fin de semana.
+   - Si una restricción no se cumple (estancia mínima, cerrado a llegadas), la tipología aparece con el motivo y no se puede reservar.
+2. **Reserva:** deja sus datos y acepta las condiciones. La reserva nace **pendiente de pago** (canal «Web propia»).
+   - Ocupa la unidad 30 minutos: no se ofrece a nadie más, recepción no puede usarla y se descuenta de la disponibilidad que va a Channex.
+   - En PostgreSQL, la restricción de solapamiento incluye `pending`.
+3. **Pago:** con tarjeta, en Stripe o Redsys, por el % que fije el alojamiento. El resto se cobra en el alojamiento.
+   - Si se rechaza, puede reintentarlo mientras dure el plazo.
+   - Al confirmarse el pago, la reserva pasa a confirmada y aparece en el planning. El huésped recibe un email con localizador, fechas, tipología, importes y sus comentarios.
+4. **Sin pagar a tiempo:** `booking:expire` (cada minuto) cancela la reserva y libera la unidad.
+   - Si un pago llega tarde y la unidad sigue libre, la reserva se recupera.
+   - Si la unidad ya está ocupada, el pago se devuelve solo.
+
+**Configuración → Motor de reservas**, por alojamiento:
+- **Activación:** solo se puede activar con una cuenta de cobro activa.
+- **Opciones:** el final de la dirección, el % que se paga al reservar y las condiciones. Si hay condiciones, el huésped tiene que aceptarlas.
+- **Para la web:** enlace y botón HTML listos para copiar.
+
+**Estilo por cliente:** desde **Plataforma → ficha del cliente → Estilo del motor de reservas** se pone CSS propio para sus páginas de reserva.
+- Se guarda en el directorio (`tenants.booking_css`).
+- La página usa las variables `--brand`, `--bg` y `--ink` y la clase `.booking-page`.
+- Se neutraliza cualquier `</style` para que el CSS no pueda cerrar la etiqueta.
+
+En la demo, el motor está activo en los dos alojamientos de `olivar` con una cuenta de cobro simulada (solo si no hay `STRIPE_SECRET`).
+
+## Emails al huésped
+
+En **Configuración → Emails**, por alojamiento, se activan y se redactan los emails que recibe el huésped sin que nadie tenga que acordarse:
+
+| Email | Cuándo | Por defecto |
+|---|---|---|
+| Confirmación | Al crear la reserva | Solo reservas directas (las OTAs ya envían la suya) |
+| Recordatorio y check-in online | N días antes de la llegada | 3 días; no sale si ya hizo el check-in online |
+| Instrucciones de llegada | N días antes de la llegada | 1 día |
+| Petición de reseña | N días después de la salida | 1 día; necesita el enlace de reseña |
+
+- **Todos salen desactivados** hasta que el alojamiento los activa.
+- **Textos:** cada uno tiene asunto y texto propios por idioma (español e inglés) con marcadores como `{nombre}`, `{llegada}`, `{enlace_checkin}` o `{enlace_resena}`.
+  - Si el texto es igual al de por defecto no se guarda, y así le llegan las mejoras futuras.
+  - Un marcador que no existe da error al guardar.
+  - La vista previa usa la próxima reserva del alojamiento y no genera enlaces de check-in de verdad.
+- **Idioma:** se elige al crear la reserva y se puede cambiar en su ficha. En las reservas de Channex sale del idioma o el país del huésped.
+- **Remitente y respuestas:** el remitente lleva el nombre del alojamiento. Las respuestas van al email de «Las respuestas llegan a».
+- **Envío programado:** `guest-emails:send` se lanza cada hora. Cada alojamiento envía a partir de su hora, en su zona horaria.
+  - Cada email automático sale una sola vez por reserva.
+  - Si falla, se reintenta en la siguiente pasada, hasta 3 veces.
+  - Una reserva hecha tarde (p. ej. 2 días antes de llegar) también recibe el recordatorio.
+- **Envío manual:** desde la ficha de la reserva se envía cualquiera de los cuatro a mano.
+- **Registro:** cada envío y cada fallo queda en `guest_email_logs`, y se ve en la ficha de la reserva.
+- **Demo:** al regenerar las cuentas de demostración no se envía nada.
+- **Correo de verdad:** hay que configurar `MAIL_MAILER` (SMTP, SES, Postmark…) y `MAIL_FROM_ADDRESS`. Con `MAIL_MAILER=log` los emails solo se escriben en el registro, y la pantalla lo avisa.
+
+## Informes
+
+En **Informes** (permiso `reports.view`: propietario y gerente) aparecen, para el alojamiento elegido en la barra lateral o para todos, y para cualquier rango de fechas (con atajos de mes, trimestre y año):
+
+| Informe | Qué muestra |
+|---|---|
+| Ocupación, ADR y RevPAR | Noches disponibles y vendidas, ocupación, ingresos de alojamiento, ADR y RevPAR. Va por días hasta 62 días y por meses a partir de ahí |
+| Producción por canal | Reservas, noches, ingresos, ADR, % de ingresos y cancelaciones de cada canal |
+| Caja | Lo cobrado por forma de pago y por día, con cada movimiento: hora, reserva, importe y quién lo cobró. Las devoluciones restan |
+| Facturación para la gestoría | Las facturas emitidas con cliente, NIF, base e IVA por tipo y total. Las anuladas aparecen, pero no suman |
+
+- **Cálculo de ingresos:** salen de los precios por noche de cada reserva. Si la reserva no los tiene, se reparte su total entre sus noches.
+  - Cada noche cuenta en el periodo en que cae.
+  - Las cancelaciones no cuentan.
+  - Los importes van con IVA y sin extras. En las OTAs son los que manda el canal, antes de su comisión.
+- **Exportación:** cada informe se descarga en CSV para Excel (`/informes/{informe}.csv`), con `;` y coma decimal.
+- **Registro de cobros:** cada cobro o devolución queda en la tabla `payments` con su forma de pago, el usuario y la hora. Formas de pago: efectivo, datáfono, transferencia, online, cobrado por el canal y otro.
+  - Al cobrar en recepción se elige la forma de pago.
+  - Los pagos con enlace de Stripe entran como «online».
+  - Lo pagado antes de este registro se pasó como «Saldo anterior».
 
 ## Roles y permisos
 
@@ -68,7 +185,7 @@ Cada usuario tiene dos ejes independientes: **qué alojamientos ve** (todos o lo
 | Rol | Puede |
 |---|---|
 | Propietario | Todo, incluida la configuración. Ve siempre todos los alojamientos |
-| Gerente | Recepción, tarifas y facturación completas, también rectificar y anular. Sin configuración |
+| Gerente | Recepción, tarifas y facturación completas, también rectificar y anular, e informes. Sin configuración |
 | Recepción | Reservas, check-in/out, cargos, cobros y emitir facturas |
 | Limpieza | Solo el tablero de limpieza, sin nombres ni datos de huéspedes |
 | Contabilidad | Solo facturas: consultar, rectificar y anular |
@@ -145,6 +262,7 @@ php artisan serve --port=8000
      - Cada cambio queda en un registro: quién, día y hora. Las salidas que dejan la unidad por limpiar también se apuntan.
      - Cada unidad muestra su último cambio, y abajo está el registro del día, con selector de fecha.
      - El nombre se guarda en el registro, así que se conserva aunque se borre el usuario.
+     - **Revisión nocturna** (opcional, por alojamiento, en Configuración → editar alojamiento): cada día a las 4:00 de su zona horaria, las unidades limpias con huésped alojado que no sale ese día pasan a «Por revisar». Las que están por limpiar no se tocan. Lo hace `housekeeping:stayovers`, que el planificador lanza cada hora (necesita `* * * * * php artisan schedule:run` en producción); queda en el registro como «Revisión nocturna (4:00)».
    - **Check-in**: OCR simulado, firma y pago. Guarda los documentos cifrados y envía el parte a SES.
    - **Check-in online del huésped**: desde la ficha de una reserva confirmada se envía por email (o se copia) un enlace `/checkin/{token}` en el subdominio del alojamiento. El huésped registra documentos, firma y hora de llegada desde el móvil, y recepción recibe los datos ya cargados en el check-in.
 
@@ -195,6 +313,10 @@ php artisan tenant:create "Hotel Ejemplo" --slug=hotel-ejemplo
 php artisan tenant:create "Cadena X" --cell=cell-cadena-x
 php artisan demo:reset              # regenera las cuentas demo con las fechas de hoy
 php artisan demo:reset olivar
+php artisan housekeeping:stayovers --now  # revisión nocturna ya, sin esperar a las 4:00
+php artisan channex:sync            # envía a Channex lo cambiado y recoge reservas (--all: todo el horizonte)
+php artisan guest-emails:send       # emails automáticos al huésped que tocan ahora
+php artisan booking:expire          # cancela las reservas web no pagadas a tiempo
 ```
 
 ### Cuentas de demostración
@@ -251,29 +373,47 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 
 ## Suscripción (lo que paga cada cliente por el PMS)
 
-La cuota es un fijo por cuenta más un precio por unidad (habitación, apartamento, cama o parcela) en **tramos graduados**. Las tarifas están en `config/billing.php` y la lógica en `app/Modules/Billing/PriceList.php`.
+La cuota es un fijo por cuenta más un precio por unidad (habitación, apartamento, cama o parcela) en **tramos graduados**. Las tarifas se gestionan en **Plataforma → Tarifas** (ver más abajo) y se guardan en el directorio (tabla `price_lists`); `config/billing.php` solo es la carga inicial. La lógica está en `app/Modules/Billing/PriceList.php`.
 
 **Tarifa vigente: `2026-12-v2`.** Todos los precios son sin IVA.
 
 | Concepto | Precio |
 |---|---|
 | Fijo por cuenta | 99 €/mes |
-| 1.ª habitación | 10,00 € |
-| De la 2.ª a la 59.ª | ~0,10 € menos cada una (6 € en 59 pasos: 9,90 · 9,80 · … · 4,10) |
+| 1.ª habitación | 7,50 € |
+| De la 2.ª a la 59.ª | ~0,06 € menos cada una (3,50 € en 59 pasos: 7,44 · 7,38 · … · 4,12) |
 | Desde la 60.ª | 4,00 € (suelo) |
 
-- El escalado es lineal y va habitación a habitación. Se define con `linear` en `config/billing.php` (`first`, `last`, `until_unit`), y `PriceList::linearTiers()` genera un precio por habitación.
+- El escalado es lineal y va habitación a habitación. Se define con `linear` (`first`, `last`, `until_unit`), y `PriceList::linearTiers()` genera un precio por habitación.
 - Crecer nunca abarata la factura total, pero sí baja el precio medio por habitación.
 
 | Habitaciones | Al mes | Por habitación |
 |---|---|---|
-| 10 | 194,42 € | 19,44 € |
-| 30 | 354,75 € | 11,83 € |
-| 60 | 519,00 € | 8,65 € |
-| 100 | 679,00 € | 6,79 € |
-| 200 | 1.079,00 € | 5,40 € |
+| 10 | 171,32 € | 17,13 € |
+| 30 | 298,19 € | 9,94 € |
+| 60 | 444,00 € | 7,40 € |
+| 100 | 604,00 € | 6,04 € |
+| 200 | 1.004,00 € | 5,02 € |
 
-- La tarifa anterior (`2026-12`: 19 € fijos y tramos de 6 € a 4 €) sigue en la configuración como histórico.
+- La tarifa anterior (`2026-12`: 19 € fijos y tramos de 6 € a 4 €) se conserva como histórico.
+
+### Sección Plataforma (la cuenta de Kaku)
+
+Los administradores de la cuenta `plataforma` tienen en la barra lateral **Plataforma** (gate `platform`; nadie más la ve, y solo en la celda que sirve el directorio):
+
+- **Resumen:** ingreso mensual recurrente (lo que pagan al mes los clientes activos según su última foto de uso, sin IVA), clientes activos y suspendidos, unidades facturadas y cobros fallidos o pendientes.
+- **Clientes:** lista con tarifa, unidades, cuota, estado de pago y último cobro, con filtros «Requieren atención» y «Suspendidos».
+- **Ficha de cliente:**
+  - Datos de facturación, uso actual y cobros con enlace a su factura.
+  - Cambiar su tarifa o ciclo de pago (se aplica desde la próxima foto mensual).
+  - Reintentar un cobro pendiente o fallido.
+  - Suspender o reactivar la cuenta. Suspendida, nadie entra (página «Cuenta suspendida») y no se factura; sus datos se conservan. La celda se entera en proceso o por `PUT /internal/tenants/{id}/status`.
+- **Alta de clientes:** nombre, subdominio y propietario. Se crea su cuenta con la tarifa vigente y se enseña una vez la contraseña inicial.
+- **Tarifas:**
+  - Se crean con escalado lineal o por tramos y se validan (tramos crecientes, precio que no sube, nunca bajo el suelo).
+  - Se hace vigente una; los clientes actuales conservan la suya.
+  - Solo se puede borrar una tarifa que no sea la vigente y que ningún cliente tenga ni haya tenido.
+  - Una tarifa no se edita: para cambiar precios se crea otra.
 - Los tramos clásicos (`tiers`) siguen siendo válidos en otras tarifas.
 - **Suelo garantizado:** la tarifa no carga si un tramo baja del suelo, si un precio sube con el volumen o si el último tramo tiene límite. Una prueba recorre de 1 a 1.000 unidades.
 - **Tarifas versionadas:** cada cliente guarda en el directorio la versión con la que contrató, y se le respeta. Para cambiar precios se añade una versión nueva y se marca como `current`.
@@ -398,7 +538,7 @@ Una sociedad con domicilio fiscal en Araba, Bizkaia o Gipuzkoa factura con **Tic
 - OCR real de documentos y envío real a SES.Hospedajes (ahora simulado).
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
-- Enrutador de webhooks de Channex hacia la celda del cliente (Stripe ya se enruta).
+- Channex: probar con una cuenta real de staging, y avisar al canal de los cambios hechos en el PMS sobre reservas de OTA (hoy solo se actualiza la disponibilidad).
 - Verifactu: envío real a la AEAT (SOAP con certificado), validación contra XSD, facturas fuera de reservas (TPV) y rectificativas parciales.
 - TicketBAI: alta como software garante, pruebas con certificados reales en cada diputación, modelo 140 de Bizkaia y subsanación de rechazos.
 - Cobros a huéspedes: probar Stripe Connect con claves reales; pagos con tarjeta guardada (MOTO / Stripe off-session) para cargos tras la salida.

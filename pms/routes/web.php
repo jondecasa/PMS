@@ -33,10 +33,18 @@ Route::middleware('tenant')->group(function () {
     Route::middleware('throttle:60,1')->prefix('pago/{token}')->group(function () {
         Route::get('/', [\App\Http\Controllers\Web\PublicPaymentController::class, 'show']);
         Route::post('iniciar', [\App\Http\Controllers\Web\PublicPaymentController::class, 'start']);
+        Route::post('reintentar', [\App\Http\Controllers\Web\PublicPaymentController::class, 'retry'])->middleware('throttle:10,1');
         Route::get('ok', [\App\Http\Controllers\Web\PublicPaymentController::class, 'back']);
         Route::get('ko', [\App\Http\Controllers\Web\PublicPaymentController::class, 'back']);
         Route::post('notificacion', [\App\Http\Controllers\Web\PublicPaymentController::class, 'notify']); // Redsys, servidor a servidor
         Route::match(['get', 'post'], 'simulado', [\App\Http\Controllers\Web\PublicPaymentController::class, 'simulated']);
+    });
+
+    // Motor de reservas de la web del alojamiento: público, sin login.
+    Route::middleware('throttle:60,1')->group(function () {
+        Route::get('booking', [\App\Http\Controllers\Web\BookingEngineController::class, 'index']);
+        Route::get('booking-{slug}', [\App\Http\Controllers\Web\BookingEngineController::class, 'show'])->where('slug', '[a-z0-9-]+');
+        Route::post('booking-{slug}', [\App\Http\Controllers\Web\BookingEngineController::class, 'store'])->where('slug', '[a-z0-9-]+')->middleware('throttle:10,1');
     });
 
     Route::get('login', [SessionController::class, 'create'])->name('login');
@@ -65,21 +73,21 @@ Route::middleware('tenant')->group(function () {
         // Recepción: operar reservas.
         Route::middleware('can:reservations.manage')->group(function () {
             Route::post('reservas', [FrontDeskController::class, 'store'])->name('reservations.store');
+            Route::get('presupuesto', [\App\Http\Controllers\Web\RatesController::class, 'quote'])->middleware('throttle:120,1');
             Route::patch('reservas/{reservation}/mover', [FrontDeskController::class, 'move'])->name('reservations.move');
             Route::post('reservas/{reservation}/checkin', [FrontDeskController::class, 'checkIn'])->name('reservations.checkin');
             Route::post('reservas/{reservation}/checkout', [FrontDeskController::class, 'checkOut'])->name('reservations.checkout');
             Route::post('reservas/{reservation}/cancelar', [FrontDeskController::class, 'cancel'])->name('reservations.cancel');
             Route::get('reservas/{reservation}/huespedes', [FrontDeskController::class, 'guests'])->name('reservations.guests');
             Route::post('reservas/{reservation}/enlace-checkin', [FrontDeskController::class, 'checkinLink'])->name('reservations.checkin-link');
+            Route::post('reservas/{reservation}/emails', [\App\Http\Controllers\Web\GuestEmailsController::class, 'send'])->middleware('throttle:20,1');
+            Route::patch('reservas/{reservation}/idioma', [\App\Http\Controllers\Web\GuestEmailsController::class, 'locale']);
         });
 
-        // Presupuesto de una estancia (formulario de nueva reserva).
-        Route::get('tarifas/presupuesto', [\App\Http\Controllers\Web\RatesController::class, 'quote'])->middleware('can:reservations.manage')->name('rates.quote');
-
-        // Calendario de tarifas: precio por noche de cada tipología.
+        // Calendario de precios: precio por noche de cada tipología y fecha.
         Route::middleware('can:rates.manage')->group(function () {
-            Route::get('tarifas', [\App\Http\Controllers\Web\RatesController::class, 'index'])->name('rates');
-            Route::post('tarifas', [\App\Http\Controllers\Web\RatesController::class, 'update'])->name('rates.update');
+            Route::get('tarifas', [\App\Http\Controllers\Web\RatesCalendarController::class, 'index'])->name('rates');
+            Route::post('tarifas', [\App\Http\Controllers\Web\RatesCalendarController::class, 'update'])->name('rates.update');
         });
 
         // Cobros con tarjeta (enlace de pago, fianzas).
@@ -103,12 +111,33 @@ Route::middleware('tenant')->group(function () {
             Route::patch('unidades/{unit}/limpieza', [FrontDeskController::class, 'housekeeping'])->name('units.housekeeping');
         });
 
+        // Informes (y su exportación a CSV para Excel).
+        Route::middleware('can:reports.view')->group(function () {
+            Route::get('informes', [\App\Http\Controllers\Web\ReportsController::class, 'index'])->name('reports');
+            Route::get('informes/{report}.csv', [\App\Http\Controllers\Web\ReportsController::class, 'export'])->middleware('throttle:30,1');
+        });
+
         // Facturación (Verifactu).
         Route::get('facturas', [InvoiceController::class, 'index'])->middleware('can:invoices.view')->name('invoices');
         Route::get('facturas/{invoice}', [InvoiceController::class, 'show'])->middleware('can:invoices.view')->name('invoices.show');
         Route::post('reservas/{reservation}/facturar', [InvoiceController::class, 'storeForReservation'])->middleware('can:invoices.issue')->name('reservations.invoice');
         Route::post('facturas/{invoice}/rectificar', [InvoiceController::class, 'rectify'])->middleware('can:invoices.correct')->name('invoices.rectify');
         Route::post('facturas/{invoice}/anular', [InvoiceController::class, 'void'])->middleware('can:invoices.correct')->name('invoices.void');
+
+        // Plataforma: clientes, cobros y tarifas de Kaku (solo en la cuenta que factura la suscripción).
+        Route::middleware('can:platform')->prefix('plataforma')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Web\PlatformController::class, 'index'])->name('platform');
+            Route::post('clientes', [\App\Http\Controllers\Web\PlatformController::class, 'store'])->middleware('throttle:10,1');
+            Route::get('clientes/{client}', [\App\Http\Controllers\Web\PlatformController::class, 'show'])->whereUuid('client');
+            Route::put('clientes/{client}/estado', [\App\Http\Controllers\Web\PlatformController::class, 'status'])->whereUuid('client');
+            Route::put('clientes/{client}/tarifa', [\App\Http\Controllers\Web\PlatformController::class, 'plan'])->whereUuid('client');
+            Route::put('clientes/{client}/css', [\App\Http\Controllers\Web\PlatformController::class, 'css'])->whereUuid('client');
+            Route::post('cobros/{charge}/reintentar', [\App\Http\Controllers\Web\PlatformController::class, 'retry'])->middleware('throttle:10,1');
+            Route::get('tarifas', [\App\Http\Controllers\Web\PlatformController::class, 'priceLists']);
+            Route::post('tarifas', [\App\Http\Controllers\Web\PlatformController::class, 'storePriceList']);
+            Route::put('tarifas/{version}/vigente', [\App\Http\Controllers\Web\PlatformController::class, 'currentPriceList']);
+            Route::delete('tarifas/{version}', [\App\Http\Controllers\Web\PlatformController::class, 'destroyPriceList']);
+        });
 
         // Configuración del cliente: solo administradores (propietario con acceso a todo).
         Route::middleware('can:admin')->prefix('configuracion')->group(function () {
@@ -131,6 +160,31 @@ Route::middleware('tenant')->group(function () {
             Route::patch('unidades/{unit}/mantenimiento', [SettingsController::class, 'unitMaintenance']);
             Route::patch('unidades/{unit}/orden', [SettingsController::class, 'moveUnit']);
             Route::delete('unidades/{unit}', [SettingsController::class, 'destroyUnit']);
+            // Tarifas: recargo de fin de semana, planes y temporadas de cada alojamiento.
+            Route::put('tarifas/alojamiento/{property}', [\App\Http\Controllers\Web\RatesController::class, 'updateProperty']);
+            Route::post('tarifas/planes', [\App\Http\Controllers\Web\RatesController::class, 'storePlan']);
+            Route::put('tarifas/planes/{plan}', [\App\Http\Controllers\Web\RatesController::class, 'updatePlan']);
+            Route::delete('tarifas/planes/{plan}', [\App\Http\Controllers\Web\RatesController::class, 'destroyPlan']);
+            Route::post('tarifas/temporadas', [\App\Http\Controllers\Web\RatesController::class, 'storeSeason']);
+            Route::put('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'updateSeason']);
+            Route::delete('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'destroySeason']);
+            // Motor de reservas de la web de cada alojamiento.
+            Route::put('motor-reservas/{property}', [\App\Http\Controllers\Web\BookingSettingsController::class, 'update']);
+            // Emails al huésped: cuándo se envía cada uno y con qué texto.
+            Route::put('emails/{property}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateProperty']);
+            Route::put('emails/{property}/{kind}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateKind'])->whereIn('kind', \App\Modules\GuestEmails\GuestEmails::KINDS);
+            Route::post('emails/{property}/{kind}/vista-previa', [\App\Http\Controllers\Web\GuestEmailsController::class, 'preview'])->whereIn('kind', \App\Modules\GuestEmails\GuestEmails::KINDS)->middleware('throttle:60,1');
+            // Canales: conexión con Channex de cada alojamiento.
+            Route::prefix('canales/{property}')->controller(\App\Http\Controllers\Web\ChannelsController::class)->group(function () {
+                Route::post('/', 'connect')->middleware('throttle:10,1');
+                Route::delete('/', 'disconnect');
+                Route::put('activa', 'toggle');
+                Route::post('estructura', 'structure')->middleware('throttle:10,1');
+                Route::put('correspondencias', 'mapping');
+                Route::post('enviar', 'push')->middleware('throttle:10,1');
+                Route::post('recibir', 'pull')->middleware('throttle:20,1');
+                Route::post('simular', 'simulate')->middleware('throttle:30,1');
+            });
             Route::post('equipo', [SettingsController::class, 'storeUser']);
             Route::put('equipo/{user}', [SettingsController::class, 'updateUser']);
             Route::post('suscripcion/metodo-pago', [\App\Http\Controllers\Web\SubscriptionController::class, 'setup']);

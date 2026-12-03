@@ -28,6 +28,36 @@ class Property extends Model
     ];
 
     protected $guarded = ['id', 'tenant_id'];
+    protected $casts = ['auto_inspect_stayovers' => 'boolean', 'auto_inspect_last_run' => 'date', 'weekend_percent' => 'decimal:2', 'booking_enabled' => 'boolean', 'booking_deposit_percent' => 'integer'];
+
+    protected static function booted(): void
+    {
+        // Dirección de su motor de reservas: /booking-{slug}.
+        static::creating(function (Property $p) {
+            $p->booking_slug ??= self::uniqueBookingSlug($p->name, $p->tenant_id);
+        });
+    }
+
+    /** Slug libre en la cuenta a partir del nombre (apartamentos-el-pajar, -2, -3…). */
+    public static function uniqueBookingSlug(string $name, ?string $tenantId, ?string $ignoreId = null): string
+    {
+        $base = \Illuminate\Support\Str::slug($name) ?: 'alojamiento';
+        $taken = fn (string $s) => \Illuminate\Support\Facades\DB::table('properties')
+            ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
+            ->where('booking_slug', $s)->exists();
+        $slug = $base;
+        for ($i = 2; $taken($slug); $i++) {
+            $slug = "{$base}-{$i}";
+        }
+
+        return $slug;
+    }
+
+    public function bookingPath(): string
+    {
+        return '/booking-'.$this->booking_slug;
+    }
 
     public function legalEntity(): BelongsTo
     {

@@ -23,19 +23,28 @@ class Reservation extends Model
 {
     use BelongsToTenant, HasUuids;
 
+    /** Reserva web a la espera del pago: ocupa la unidad hasta hold_expires_at. */
+    public const PENDING = 'pending';
     public const CONFIRMED = 'confirmed';
     public const CHECKED_IN = 'checked_in';
     public const CHECKED_OUT = 'checked_out';
     public const CANCELLED = 'cancelled';
     public const NO_SHOW = 'no_show';
 
-    /** Estados que ocupan la unidad. */
+    /** Estados que ocupan la unidad (para el día a día: llegadas, planning, avisos). */
     public const BLOCKING = [self::CONFIRMED, self::CHECKED_IN];
+
+    /** Estados que impiden otra reserva en la misma unidad y fechas. */
+    public const OCCUPYING = [self::PENDING, self::CONFIRMED, self::CHECKED_IN];
+
+    /** Canales de venta propia (sin OTA): precio del PMS y emails del alojamiento. */
+    public const OWN_CHANNELS = ['direct', 'web'];
 
     protected $guarded = ['id', 'tenant_id'];
 
     protected $casts = [
         'arrival' => 'date:Y-m-d',
+        'nightly' => 'array',
         'departure' => 'date:Y-m-d',
         'adults' => 'integer',
         'children' => 'integer',
@@ -48,6 +57,7 @@ class Reservation extends Model
         'ses_sent_at' => 'datetime',
         'checkin_link_sent_at' => 'datetime',
         'online_checkin_at' => 'datetime',
+        'hold_expires_at' => 'datetime',
     ];
 
     /** El hash del enlace de check-in nunca sale del servidor. */
@@ -88,7 +98,7 @@ class Reservation extends Model
     public function scopeOverlapping(Builder $q, string $unitId, string $arrival, string $departure): Builder
     {
         return $q->where('unit_id', $unitId)
-            ->whereIn('status', self::BLOCKING)
+            ->whereIn('status', self::OCCUPYING)
             ->where('arrival', '<', $departure)
             ->where('departure', '>', $arrival);
     }
@@ -103,5 +113,11 @@ class Reservation extends Model
     public function scopeBetween(Builder $q, string $from, string $to): Builder
     {
         return $q->where('arrival', '<', $to)->where('departure', '>', $from);
+    }
+
+    /** Plan de tarifa con el que se calculó el precio (null = sin plan). */
+    public function ratePlan(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Modules\Rates\Models\RatePlan::class);
     }
 }

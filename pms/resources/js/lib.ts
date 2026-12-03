@@ -1,8 +1,8 @@
 // Tipos de datos que llegan del servidor y utilidades de fecha y formato.
 import { getLocale, intlLocale, lazy } from './i18n'
 
-export type Channel = 'direct' | 'booking' | 'airbnb' | 'expedia'
-export type Status = 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'no_show'
+export type Channel = 'direct' | 'web' | 'booking' | 'airbnb' | 'expedia' | 'other'
+export type Status = 'pending' | 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'no_show'
 
 export interface Reservation {
   id: string
@@ -58,6 +58,8 @@ export interface Charge {
 
 export interface ReservationDetail extends Reservation {
   nights: number
+  rate_plan: string | null
+  nightly: { date: string; price: string; season: string | null }[] | null
   charges: Charge[]
   folio_open: boolean
   invoice: { id: string; number: string; type: string; total: string; status: string } | null
@@ -71,9 +73,26 @@ export interface ReservationDetail extends Reservation {
   signed_at: string | null
   checkin_link_sent_at: string | null
   balance: string
+  locale: 'es' | 'en' | null
+  emails: GuestEmailLog[]
+  payments: { id: string; amount: string; method: string; method_label: string; note: string | null; user: string | null; paid_at: string }[]
   unit: { id: string; name: string; unit_type: { name: string; capacity: number } }
   guests: { id: string; first_name: string; last_name: string; document_type: string; nationality: string; is_holder: boolean }[]
 }
+
+export type GuestEmailKind = 'confirmation' | 'reminder' | 'arrival' | 'review'
+export interface GuestEmailLog {
+  id: string; kind: GuestEmailKind; manual: boolean; to: string | null; subject: string | null
+  status: 'sent' | 'failed' | 'skipped'; error: string | null; user: string | null; at: string
+}
+
+/** Emails al huésped: nombre de cada tipo. */
+export const GUEST_EMAIL_KINDS: Record<GuestEmailKind, string> = lazy({
+  confirmation: 'Confirmación',
+  reminder: 'Recordatorio y check-in online',
+  arrival: 'Instrucciones de llegada',
+  review: 'Petición de reseña',
+})
 
 export interface PropertyRef { id: string; name: string; type: string }
 export interface UnitType { id: string; property_id: string; name: string; capacity: number; base_rate: string }
@@ -90,7 +109,7 @@ export const PROPERTY_TYPES: Record<string, string> = lazy({
 
 export interface Shared {
   tenant: { name: string; slug: string } | null
-  auth: { user: { id: number; name: string; email: string; role: string } | null; is_admin: boolean; permissions: Permission[] }
+  auth: { user: { id: number; name: string; email: string; role: string } | null; is_admin: boolean; is_platform: boolean; permissions: Permission[] }
   user_properties: PropertyRef[]
   selected_property: string | null
   billing_alert: boolean
@@ -105,6 +124,7 @@ export interface Shared {
     checkin_link: string | null
     invoice: string | null
     payment_link: string | null
+    credentials: { email: string; password: string; slug: string } | null
   }
   errors: Record<string, string>
   [key: string]: unknown
@@ -115,9 +135,12 @@ export const CHANNELS: Record<Channel, { label: string; color: string }> = lazy(
   airbnb: { label: 'Airbnb', color: '#d9365a' },
   expedia: { label: 'Expedia', color: '#c78a05' },
   direct: { label: 'Directa', color: '#3d5a48' },
+  web: { label: 'Web propia', color: '#1f8a8a' },
+  other: { label: 'Otro canal', color: '#6b5b8a' },
 })
 
 export const STATUS_LABEL: Record<Status, string> = lazy({
+  pending: 'Pendiente de pago',
   confirmed: 'Confirmada',
   checked_in: 'En casa',
   checked_out: 'Salida hecha',
@@ -148,10 +171,23 @@ export const eur = (v: number | string) => {
   return n.toLocaleString(intlLocale(), { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 ? 2 : 0, useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)
 }
 
+
 export async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
   if (!res.ok) throw new Error(`Error ${res.status}`)
   return res.json() as Promise<T>
+}
+
+/** POST con respuesta JSON (CSRF por la cookie XSRF-TOKEN de Laravel). Lanza los errores de validación. */
+export async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const xsrf = decodeURIComponent(document.cookie.split('; ').find(c => c.startsWith('XSRF-TOKEN='))?.slice(11) ?? '')
+  const res = await fetch(url, {
+    method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf },
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw Object.assign(new Error(data.message ?? `Error ${res.status}`), { errors: data.errors ?? {} })
+  return data as T
 }
 
 /** Fecha local de hoy en YYYY-MM-DD (no toISOString, que usa UTC). */
@@ -162,4 +198,4 @@ export function todayIso() {
 
 export type Permission =
   | 'frontdesk.view' | 'reservations.manage' | 'folio.manage' | 'invoices.view'
-  | 'invoices.issue' | 'invoices.correct' | 'housekeeping' | 'settings' | 'payments.refund' | 'rates.manage'
+  | 'invoices.issue' | 'invoices.correct' | 'housekeeping' | 'settings' | 'payments.refund' | 'rates.manage' | 'reports.view'

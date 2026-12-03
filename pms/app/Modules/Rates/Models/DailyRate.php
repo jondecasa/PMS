@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Modules\Reservations\Models;
+namespace App\Modules\Rates\Models;
 
 use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\UnitType;

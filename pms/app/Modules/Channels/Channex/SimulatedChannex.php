@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Modules\Channels\Channex;
+
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+
+/**
+ * Channex simulado (sin CHANNEX_API_KEY): crea ids falsos, acepta los envíos
+ * sin mandarlos a ningún sitio y guarda en caché una cola de reservas de
+ * prueba que se generan desde Configuración → Canales.
+ */
+class SimulatedChannex implements ChannexApi
+{
+    public function simulated(): bool
+    {
+        return true;
+    }
+
+    public function createProperty(array $data): string
+    {
+        return 'sim-'.Str::uuid();
+    }
+
+    public function createRoomType(string $propertyId, string $title, int $count, int $adults): string
+    {
+        return 'sim-'.Str::uuid();
+    }
+
+    public function createRatePlan(string $propertyId, string $roomTypeId, string $title, int $adults): string
+    {
+        return 'sim-'.Str::uuid();
+    }
+
+    public function pushAvailability(string $propertyId, array $values): void
+    {
+        $this->remember($propertyId, 'availability', $values);
+    }
+
+    public function pushRestrictions(string $propertyId, array $values): void
+    {
+        $this->remember($propertyId, 'restrictions', $values);
+    }
+
+    public function bookingFeed(string $propertyId): array
+    {
+        return array_values(Cache::get($this->key($propertyId), []));
+    }
+
+    public function ack(string $revisionId): void
+    {
+        $owner = Cache::pull("channex-sim:rev:{$revisionId}");
+        if ($owner) {
+            $feed = Cache::get($this->key($owner), []);
+            unset($feed[$revisionId]);
+            Cache::forever($this->key($owner), $feed);
+        }
+    }
+
+    /** Pone una revisión en la cola, como si llegase de una OTA. Devuelve su id. */
+    public function enqueue(string $propertyId, array $revision): string
+    {
+        $revision['id'] ??= 'sim-rev-'.Str::uuid();
+        $feed = Cache::get($this->key($propertyId), []);
+        $feed[$revision['id']] = $revision;
+        Cache::forever($this->key($propertyId), $feed);
+        Cache::forever("channex-sim:rev:{$revision['id']}", $propertyId);
+
+        return $revision['id'];
+    }
+
+    /** Último envío de cada tipo (para las pruebas). */
+    public function last(string $propertyId, string $kind): array
+    {
+        return Cache::get("channex-sim:{$propertyId}:{$kind}", []);
+    }
+
+    private function remember(string $propertyId, string $kind, array $values): void
+    {
+        Cache::forever("channex-sim:{$propertyId}:{$kind}", $values);
+    }
+
+    private function key(string $propertyId): string
+    {
+        return "channex-sim:feed:{$propertyId}";
+    }
+}

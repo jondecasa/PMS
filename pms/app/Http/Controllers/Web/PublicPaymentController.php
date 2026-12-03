@@ -70,6 +70,22 @@ class PublicPaymentController extends Controller
         return Inertia::render('GuestPay', [...$this->props($p, $token), 'simulated' => true]);
     }
 
+    /**
+     * Reserva web con el pago rechazado: mientras la unidad siga guardada, el
+     * huésped puede volver a intentarlo con un enlace nuevo.
+     */
+    public function retry(string $token): SymfonyResponse
+    {
+        $p = $this->payments->findByToken($token) ?? abort(404);
+        $r = $p->reservation;
+        abort_unless($p->status === 'failed' && $r->channel === 'web' && $r->status === \App\Modules\Reservations\Models\Reservation::PENDING && $r->hold_expires_at?->isFuture(), 404);
+
+        [$new, $newToken] = $this->payments->createLink($r, (string) $p->amount, 'charge', null);
+        $new->forceFill(['expires_at' => $r->hold_expires_at, 'description' => $p->description])->save();
+
+        return redirect("/pago/{$newToken}");
+    }
+
     private function urls(string $token): array
     {
         return [
@@ -98,6 +114,16 @@ class PublicPaymentController extends Controller
             'property' => $r->property->name,
             'first_name' => explode(' ', $r->holder_name)[0],
             'stay' => ['arrival' => $r->arrival->toDateString(), 'departure' => $r->departure->toDateString()],
+            // Reserva hecha en el motor web: localizador, plazo para pagar y estado.
+            'booking' => $r->channel === 'web' ? [
+                'code' => $r->code,
+                'status' => $r->status,
+                'hold_expires_at' => $r->hold_expires_at?->toIso8601String(),
+                'email' => $r->holder_email,
+                'room' => $r->unit?->unitType?->name,
+                'total' => $r->total,
+                'path' => $r->property->bookingPath(),
+            ] : null,
             // Redsys: formulario firmado para enviar desde el navegador.
             'redsys_form' => $p->provider === 'redsys' && $p->status === 'pending' && ! $expired
                 ? $this->payments->start($p, $this->urls($token))['form'] ?? null

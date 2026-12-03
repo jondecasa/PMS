@@ -4,14 +4,19 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Modules\Properties\Models\Property;
-use App\Modules\Reservations\Models\DailyRate;
+use App\Modules\Channels\ChannelManager;
+use App\Modules\Channels\Channex\ChannexApi;
+use App\Modules\Rates\Models\DailyRate;
+use App\Modules\Rates\Models\RatePlan;
+use App\Modules\Rates\Models\RateSeason;
 use App\Modules\Reservations\Pricing;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
- * Calendario de tarifas: precio por noche de cada tipología en cada
- * alojamiento. Las noches sin precio usan el de por defecto (+20 % vie/sáb).
+ * Calendario de precios: precio fijado por tipología y fecha. En RateEngine
+ * manda sobre la base, la temporada y el fin de semana; las personas de más
+ * y el plan de tarifa se aplican encima.
  */
 class RatesCalendarTest extends TestCase
 {
@@ -122,16 +127,68 @@ class RatesCalendarTest extends TestCase
         $this->assertSame('240.00', $this->as(fn () => $r->fresh()->total));
     }
 
+    private function quoteUrl(string $arrival, string $departure): string
+    {
+        return $this->url('/presupuesto?'.http_build_query(['unit_id' => $this->a['units'][0]->id, 'arrival' => $arrival, 'departure' => $departure, 'adults' => 2]));
+    }
+
     public function test_presupuesto_para_el_formulario_de_nueva_reserva(): void
     {
         $this->actingAs($this->a['user']);
         $this->setRates('2027-03-04', '2027-03-04', 75)->assertSessionHasNoErrors();
 
-        $this->getJson($this->url('/tarifas/presupuesto?'.http_build_query(['unit_id' => $this->a['units'][0]->id, 'arrival' => '2027-03-04', 'departure' => '2027-03-06'])))
+        $this->getJson($this->quoteUrl('2027-03-04', '2027-03-06'))
             ->assertOk()
-            ->assertJsonPath('total', '195.00')
-            ->assertJsonPath('nights.0', ['date' => '2027-03-04', 'price' => '75.00'])
-            ->assertJsonPath('nights.1', ['date' => '2027-03-05', 'price' => '120.00']);
+            ->assertJsonPath('plans.0.total', '195.00')
+            ->assertJsonPath('plans.0.nights.0.price', '75.00')
+            ->assertJsonPath('plans.0.nights.0.source', 'calendar')
+            ->assertJsonPath('plans.0.nights.1.price', '120.00')
+            ->assertJsonPath('plans.0.nights.1.source', 'base');
+    }
+
+    public function test_el_calendario_manda_sobre_la_temporada_y_el_plan_se_aplica_encima(): void
+    {
+        $this->actingAs($this->a['user']);
+        $this->as(function () {
+            RateSeason::create(['property_id' => $this->a['property']->id, 'name' => 'Puente', 'starts_on' => '2027-03-04', 'ends_on' => '2027-03-06', 'price' => 200, 'min_stay' => 2]);
+            RatePlan::create(['property_id' => $this->a['property']->id, 'name' => 'Con desayuno', 'per_guest' => 10, 'is_default' => true]);
+        });
+        // El viernes 5 fijado a 150: sin temporada ni recargo de fin de semana.
+        $this->setRates('2027-03-05', '2027-03-05', 150)->assertSessionHasNoErrors();
+
+        // Jueves 200 (temporada) + viernes 150 (calendario), más 2 personas × 10 € cada noche.
+        $this->getJson($this->quoteUrl('2027-03-04', '2027-03-06'))
+            ->assertOk()
+            ->assertJsonPath('plans.0.total', '390.00')
+            ->assertJsonPath('plans.0.nights.0.source', 'season')
+            ->assertJsonPath('plans.0.nights.1.price', '170.00')
+            ->assertJsonPath('plans.0.nights.1.source', 'calendar');
+
+        // Las restricciones siguen viniendo de la temporada.
+        $this->getJson($this->quoteUrl('2027-03-05', '2027-03-06'))->assertOk()->assertJsonCount(1, 'violations');
+    }
+
+    public function test_los_cambios_del_calendario_llegan_a_channex(): void
+    {
+        $this->travelTo('2027-02-01 10:00:00');
+        config(['services.channex.api_key' => null, 'services.channex.horizon' => 60]);
+        \App\Directory\Models\Cell::create(['id' => config('cells.id'), 'name' => 'local', 'region' => 'eu', 'base_url' => 'http://x', 'capacity' => 50]);
+        \App\Directory\Models\DirectoryTenant::create(['id' => $this->a['tenant']->id, 'slug' => 'a', 'name' => 'A', 'cell_id' => config('cells.id')]);
+        $conn = $this->as(function () {
+            $conn = app(ChannelManager::class)->connect($this->a['property']);
+            app(ChannelManager::class)->pushPending($conn);
+
+            return $conn;
+        });
+
+        $this->actingAs($this->a['user']);
+        $this->setRates('2027-02-10', '2027-02-11', 133)->assertSessionHasNoErrors();
+        $this->as(fn () => $this->assertSame(1, app(ChannelManager::class)->pushPending($conn->fresh())));
+
+        $sent = app(ChannexApi::class)->last($conn->channex_property_id, 'restrictions');
+        $this->assertSame('2027-02-10', $sent[0]['date_from']);
+        $this->assertSame('2027-02-11', $sent[0]['date_to']);
+        $this->assertSame('133.00', $sent[0]['rate']);
     }
 
     public function test_pantalla_de_tarifas(): void
@@ -145,7 +202,11 @@ class RatesCalendarTest extends TestCase
                 ->where('from', '2027-03-01')
                 ->has('unit_types', 1)
                 ->where('unit_types.0.units', 2)
-                ->where("rates.{$this->a['property']->id}:{$this->typeId()}.2027-03-02", '99.00'));
+                ->where("cells.{$this->a['property']->id}:{$this->typeId()}.2027-03-02.price", '99.00')
+                ->where("cells.{$this->a['property']->id}:{$this->typeId()}.2027-03-02.source", 'calendar')
+                ->where("cells.{$this->a['property']->id}:{$this->typeId()}.2027-03-05.price", '120.00')
+                ->where("cells.{$this->a['property']->id}:{$this->typeId()}.2027-03-05.source", 'base')
+                ->where("cells.{$this->a['property']->id}:{$this->typeId()}.2027-03-05.min_stay", 1));
     }
 
     public function test_permisos_gerente_si_recepcion_no(): void
@@ -159,8 +220,8 @@ class RatesCalendarTest extends TestCase
         $this->get($this->url('/tarifas'))->assertForbidden();
         $this->setRates('2027-03-01', '2027-03-01', 50)->assertForbidden();
         // Recepción sí ve el presupuesto al crear una reserva.
-        $this->getJson($this->url('/tarifas/presupuesto?'.http_build_query(['unit_id' => $this->a['units'][0]->id, 'arrival' => '2027-03-01', 'departure' => '2027-03-02'])))
-            ->assertOk()->assertJsonPath('total', '100.00');
+        $this->getJson($this->quoteUrl('2027-03-01', '2027-03-02'))
+            ->assertOk()->assertJsonPath('plans.0.total', '100.00');
 
         $this->actingAs($gerente);
         $this->get($this->url('/tarifas'))->assertOk();
@@ -179,8 +240,7 @@ class RatesCalendarTest extends TestCase
 
         $this->actingAs($gerente);
         $this->setRates('2027-03-01', '2027-03-01', 50)->assertNotFound();
-        $this->getJson($this->url('/tarifas/presupuesto?'.http_build_query(['unit_id' => $this->a['units'][0]->id, 'arrival' => '2027-03-01', 'departure' => '2027-03-02'])))
-            ->assertNotFound();
+        $this->getJson($this->quoteUrl('2027-03-01', '2027-03-02'))->assertNotFound();
         $this->as(fn () => $this->assertSame(0, DailyRate::count()));
     }
 

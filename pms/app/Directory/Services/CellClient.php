@@ -33,4 +33,20 @@ class CellClient
             ])
             ->throw();
     }
+
+    /** Activa o suspende el espacio del cliente en su celda (una cuenta suspendida no abre). */
+    public function setTenantStatus(Cell $cell, DirectoryTenant $tenant, string $status): void
+    {
+        if ($cell->id === config('cells.id')) {
+            \App\Tenancy\Models\Tenant::whereKey($tenant->id)->update(['status' => $status]);
+
+            return;
+        }
+
+        Http::withToken((string) config('services.cells.internal_token'))
+            ->acceptJson()
+            ->timeout(15)
+            ->put(rtrim($cell->base_url, '/')."/internal/tenants/{$tenant->id}/status", ['status' => $status])
+            ->throw();
+    }
 }

@@ -5,13 +5,13 @@ namespace App\Modules\Reservations\Actions;
 use App\Modules\Properties\Models\Unit;
 use App\Modules\Reservations\Exceptions\UnitNotAvailable;
 use App\Modules\Reservations\Models\Reservation;
-use App\Modules\Reservations\Pricing;
+use App\Modules\Rates\RateEngine;
 use Illuminate\Support\Facades\DB;
 
 /** Mover en el planning: cambiar fechas, noches o unidad. Recalcula el precio de las reservas directas. */
 class MoveReservation
 {
-    public function __construct(private CreateReservation $create, private Pricing $pricing) {}
+    public function __construct(private CreateReservation $create, private RateEngine $rates) {}
 
     public function handle(Reservation $reservation, string $unitId, string $arrival, string $departure): Reservation
     {
@@ -40,12 +40,17 @@ class MoveReservation
                 'arrival' => $arrival,
                 'departure' => $departure,
             ]);
-            if ($reservation->channel === 'direct') {
-                $reservation->total = $this->pricing->quote($unit, $arrival, $departure);
+            if (in_array($reservation->channel, Reservation::OWN_CHANNELS, true)) {
+                // Mismo plan y mismas personas, con los precios de las nuevas fechas o unidad.
+                $plan = $reservation->rate_plan_id ? \App\Modules\Rates\Models\RatePlan::find($reservation->rate_plan_id) : null;
+                $quote = $this->rates->quote($unit, $arrival, $departure, $reservation->adults, $reservation->children ?? 0, $plan);
+                $reservation->total = $quote['total'];
+                $reservation->nightly = $quote['nights'];
             }
             $reservation->save();
 
-            // Pendiente: avisar al channel manager si la reserva viene de una OTA.
+            // La disponibilidad nueva se envía a Channex sola (ChannelHooks). Al canal no se le
+            // cambia la reserva: un cambio de fechas de una OTA lo pide el huésped en la OTA.
             return $reservation->refresh();
         }));
     }

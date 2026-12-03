@@ -119,6 +119,15 @@ class FrontDeskController extends Controller
                 'void_reason' => $c->void_reason,
             ]),
             'nights' => $reservation->nights(),
+            // Plan de tarifa y precio de cada noche tal como se calculó.
+            'rate_plan' => $reservation->ratePlan?->name,
+            'nightly' => $reservation->nightly,
+            // Cobros de la reserva, uno por movimiento.
+            'payments' => \App\Modules\Reservations\Models\Payment::with('user:id,name')->where('reservation_id', $reservation->id)->orderBy('paid_at')->get()
+                ->map(fn ($p) => ['id' => $p->id, 'amount' => (string) $p->amount, 'method' => $p->method, 'method_label' => __(\App\Modules\Reservations\Models\Payment::METHODS[$p->method] ?? $p->method), 'note' => $p->note, 'user' => $p->user?->name, 'paid_at' => $p->paid_at->toIso8601String()]),
+            // Emails al huésped enviados (y los que fallaron).
+            'emails' => \App\Modules\GuestEmails\Models\GuestEmailLog::with('user:id,name')->where('reservation_id', $reservation->id)->orderByDesc('created_at')->get()
+                ->map(fn ($l) => [...$l->only('id', 'kind', 'manual', 'to', 'subject', 'status', 'error'), 'user' => $l->user?->name, 'at' => $l->created_at->toIso8601String()]),
             'balance' => $this->desk->balance($reservation),
             'folio_open' => in_array($reservation->status, Folio::OPEN, true) && ! $reservation->invoice_id,
             'invoice' => $reservation->invoice?->only('id', 'number', 'type', 'total', 'status'),
@@ -177,9 +186,13 @@ class FrontDeskController extends Controller
             'holder_phone' => ['nullable', 'string', 'max:32'],
             'adults' => ['required', 'integer', 'min:1', 'max:20'],
             'children' => ['nullable', 'integer', 'min:0', 'max:20'],
-            'channel' => ['required', 'in:direct,booking,airbnb,expedia'],
+            'channel' => ['required', 'in:direct,booking,airbnb,expedia,other'],
+            'locale' => ['nullable', 'in:es,en'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'rate_plan_id' => ['nullable', 'uuid'],
+            'override_restrictions' => ['sometimes', 'nullable', 'boolean'],
         ]);
+        $data['override_restrictions'] = $request->boolean('override_restrictions');
         // Solo en unidades de sus alojamientos (una unidad ajena responde 404).
         $this->access->assert($request->user(), Unit::whereKey($data['unit_id'])->value('property_id'));
 
@@ -224,7 +237,7 @@ class FrontDeskController extends Controller
 
         $balance = $this->desk->balance($reservation);
         $amount = $data['payment'] === 'later' || bccomp($balance, '0', 2) <= 0 ? null : $balance;
-        $r = $this->desk->checkIn($reservation, $data['guests'], $amount);
+        $r = $this->desk->checkIn($reservation, $data['guests'], $amount, $data['payment'] === 'card' ? 'card' : 'cash');
 
         return back()->with('success', __(':holder_name está en casa.', ['holder_name' => $r->holder_name]))->with('checked_in', $r->id);
     }
@@ -270,8 +283,11 @@ class FrontDeskController extends Controller
 
     public function pay(Request $request, Reservation $reservation): RedirectResponse
     {
-        $data = $request->validate(['amount' => ['required', 'numeric', 'min:0.01', 'max:100000']]);
-        $this->desk->pay($reservation, number_format((float) $data['amount'], 2, '.', ''));
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:100000'],
+            'method' => ['nullable', 'in:'.implode(',', \App\Modules\Reservations\Models\Payment::MANUAL)],
+        ]);
+        $this->desk->pay($reservation, number_format((float) $data['amount'], 2, '.', ''), $data['method'] ?? 'cash');
 
         return back()->with('success', __('Cobro registrado.'));
     }
