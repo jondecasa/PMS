@@ -214,6 +214,33 @@ La cuota es un fijo por cuenta más un precio por unidad (habitación, apartamen
 - **Pantallas:** el propietario ve su cuota en Configuración → Suscripción, con un simulador. La web pública de precios está en `/precios`, en el dominio central.
 - **Pendiente:** el cobro (Stripe Billing o remesas SEPA a partir de las fotos mensuales) y la factura de la suscripción al cliente.
 
+### Cobro con Stripe
+
+La tarifa la calcula el PMS y Stripe solo cobra. Cada mes se crea en Stripe una factura con las líneas del cliente (cuota fija, escalado de habitaciones y el IVA del 21 % como TaxRate) y se cobra automáticamente a su tarjeta o domiciliación SEPA.
+
+- **Método de pago:** el propietario lo añade en Configuración → Suscripción. Se usa Stripe Checkout en modo `setup`, con tarjeta o SEPA. «Recibos y datos de pago» abre el portal de cliente de Stripe.
+- **Cobro mensual:** `php artisan billing:charge [--period=AAAA-MM]` cobra a partir de la foto de uso (`billing:snapshot`). El planificador lo lanza el día 1 de cada mes y reintenta el día 8 (`routes/console.php`).
+- **Garantías:**
+  - Un único cobro por cliente y mes: índice único, más claves de idempotencia en cada llamada a Stripe.
+  - Un cobro fallido se reintenta sobre la **misma** factura de Stripe, también al cambiar de tarjeta.
+  - Un evento atrasado no deshace un pago.
+- **Webhook:** `POST /directory/webhooks/stripe`.
+  - Solo acepta eventos firmados con `STRIPE_WEBHOOK_SECRET` y procesa cada evento una sola vez (tabla `stripe_events`).
+  - Eventos que hay que activar en Stripe: `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `invoice.voided`.
+- **Impagos:** el cliente pasa a `past_due` y el propietario ve un aviso en todas las pantallas. No se bloquea el servicio automáticamente.
+- **Sin `STRIPE_SECRET`:** modo simulado. El método de pago se guarda como «Visa ···4242 (simulada)» y los cobros se dan por pagados. Si el email de facturación contiene «fallo», el cobro falla, para probar los impagos.
+
+**Para usar Stripe de verdad, en modo pruebas:**
+1. Pon `STRIPE_SECRET=sk_test_…` en `.env`.
+2. Escucha los webhooks con `stripe listen --forward-to localhost:8000/directory/webhooks/stripe`.
+3. Copia el `whsec_…` que te da en `STRIPE_WEBHOOK_SECRET`.
+4. Activa el portal de cliente en el panel de Stripe.
+
+**Pendiente:**
+- La factura legal de la suscripción. La de Stripe sirve de recibo, pero la empresa del PMS también debe facturar con Verifactu a sus clientes españoles.
+- El pago anual.
+- La suspensión por impago prolongado.
+
 ## Facturación con Verifactu
 
 Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.000 € en hostelería) o completa (F1, con nombre y NIF del cliente). Entran el alojamiento al 10 % y los extras con su tipo de IVA.

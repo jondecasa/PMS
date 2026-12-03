@@ -40,4 +40,11 @@ return [
         'internal_token' => env('CELL_INTERNAL_TOKEN'),
     ],
 
+    // Cobro de la suscripción. Sin STRIPE_SECRET funciona en modo simulado.
+    'stripe' => [
+        'secret' => env('STRIPE_SECRET'),                 // sk_test_… / sk_live_…
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'), // whsec_…
+        'tax_rate_id' => env('STRIPE_TAX_RATE_ID'),       // opcional: TaxRate del IVA ya creado
+    ],
+
 ];

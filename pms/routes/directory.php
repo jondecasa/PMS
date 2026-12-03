@@ -14,3 +14,6 @@ Route::get('resolve/{slug}', function (string $slug, CellRouter $router) {
         ? response()->json(['slug' => $route['slug'], 'cell_url' => $route['base_url']])
         : response()->json(['message' => 'Cliente no encontrado.'], 404);
 })->middleware('throttle:30,1');
+
+// Webhook de Stripe (cobro de suscripciones). Sin CSRF (grupo api); lo protege la firma.
+Route::post('webhooks/stripe', \App\Http\Controllers\Directory\StripeWebhookController::class);

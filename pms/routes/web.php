@@ -88,6 +88,9 @@ Route::middleware('tenant')->group(function () {
             Route::post('alojamientos/{property}/tipologias', [SettingsController::class, 'storeUnitType']);
             Route::post('equipo', [SettingsController::class, 'storeUser']);
             Route::put('equipo/{user}', [SettingsController::class, 'updateUser']);
+            Route::post('suscripcion/metodo-pago', [\App\Http\Controllers\Web\SubscriptionController::class, 'setup']);
+            Route::get('suscripcion/metodo-pago/ok', [\App\Http\Controllers\Web\SubscriptionController::class, 'setupDone']);
+            Route::post('suscripcion/portal', [\App\Http\Controllers\Web\SubscriptionController::class, 'portal']);
         });
     });
 });

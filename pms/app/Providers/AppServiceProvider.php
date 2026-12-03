@@ -13,6 +13,11 @@ class AppServiceProvider extends ServiceProvider
     {
         // Una instancia por petición o trabajo: la caché de permisos no pasa de uno a otro.
         $this->app->scoped(\App\Modules\Properties\PropertyAccess::class);
+
+        // Pasarela de cobro: Stripe si hay clave; si no, simulada (desarrollo).
+        $this->app->bind(\App\Modules\Billing\Payments\PaymentGateway::class, fn () => config('services.stripe.secret')
+            ? new \App\Modules\Billing\Payments\StripeGateway(new \Stripe\StripeClient(config('services.stripe.secret')))
+            : new \App\Modules\Billing\Payments\SimulatedGateway);
     }
 
     /**

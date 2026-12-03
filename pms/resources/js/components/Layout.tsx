@@ -103,6 +103,9 @@ export default function Layout({ title, actions, children }: { title: string; ac
         </aside>
 
         <main className="main">
+          {page.props.billing_alert && (
+            <p className="banner danger-banner">No hemos podido cobrar la suscripción. <Link href="/configuracion?tab=suscripcion">Revisa el método de pago</Link>.</p>
+          )}
           <header className="top">
             <h1>{title}</h1>
             {actions}
