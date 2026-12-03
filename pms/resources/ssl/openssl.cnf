@@ -1,0 +1,9 @@
+# Configuración mínima de OpenSSL para generar certificados de prueba (TicketBAI).
+[ req ]
+distinguished_name = req_dn
+
+[ req_dn ]
+
+[ v3_firma ]
+basicConstraints = CA:FALSE
+keyUsage = critical, digitalSignature, nonRepudiation

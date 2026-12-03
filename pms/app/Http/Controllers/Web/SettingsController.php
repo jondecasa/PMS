@@ -31,7 +31,13 @@ class SettingsController extends Controller
     public function index(): Response
     {
         return Inertia::render('Settings', [
-            'entities' => LegalEntity::withCount('properties')->orderBy('name')->get(),
+            'entities' => LegalEntity::withCount('properties')->orderBy('name')->get()->map(fn (LegalEntity $e) => [
+                ...$e->toArray(),
+                'invoices_count' => \App\Modules\Invoicing\Models\Invoice::where('legal_entity_id', $e->id)->count(),
+                // Territorio foral que sugiere la provincia (para proponer TicketBAI).
+                'suggested_territory' => \App\Modules\Invoicing\TicketBai\Territory::fromProvince($e->province),
+            ]),
+            'tbai' => ['mode' => config('ticketbai.mode'), 'territories' => \App\Modules\Invoicing\TicketBai\Territory::LABELS],
             'properties' => Property::with(['units' => fn ($q) => $q->withCount(['reservations as upcoming_count' => fn ($r) => $r->upcoming()])])
                 ->orderBy('name')->get()
                 ->map(fn (Property $p) => [

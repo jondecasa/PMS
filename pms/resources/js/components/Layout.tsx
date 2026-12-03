@@ -21,7 +21,7 @@ const NAV: { href: string; label: string; hint: string; match: string; perm: Per
   { href: '/hoy', label: 'Hoy', hint: 'Llegadas, salidas y limpieza', match: '/hoy', perm: 'frontdesk.view' },
   { href: '/planning', label: 'Planning', hint: 'Calendario de ocupación', match: '/planning', perm: 'frontdesk.view' },
   { href: '/limpieza', label: 'Limpieza', hint: 'Estado de las unidades', match: '/limpieza', perm: 'housekeeping' },
-  { href: '/facturas', label: 'Facturas', hint: 'Verifactu', match: '/facturas', perm: 'invoices.view' },
+  { href: '/facturas', label: 'Facturas', hint: 'Verifactu y TicketBAI', match: '/facturas', perm: 'invoices.view' },
   { href: '/configuracion', label: 'Configuración', hint: 'Sociedades, alojamientos y equipo', match: '/configuracion', perm: 'settings' },
 ])
 

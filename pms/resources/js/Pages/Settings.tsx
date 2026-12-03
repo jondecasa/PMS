@@ -280,7 +280,12 @@ function Subscription({ s }: { s: Sub }) {
   )
 }
 
-interface Entity { id: string; name: string; tax_id: string | null; address: string | null; postal_code: string | null; city: string | null; province: string | null; properties_count: number }
+interface CertInfo { subject: string; tax_id: string | null; issuer: string; valid_to: string; test?: boolean }
+interface Entity {
+  id: string; name: string; tax_id: string | null; address: string | null; postal_code: string | null; city: string | null; province: string | null; properties_count: number
+  tax_system: 'verifactu' | 'ticketbai'; tbai_territory: string | null; tbai_certificate_info: CertInfo | null
+  invoices_count: number; suggested_territory: string | null
+}
 interface PType { id: string; name: string; capacity: number; base_rate: string; description: string | null; units_count: number; properties: string[] }
 interface PUnit {
   id: string; name: string; unit_type_id: string; base_rate: string | null; maintenance: boolean; maintenance_reason: string | null
@@ -303,6 +308,7 @@ interface Props {
   subscription: Sub
   payment_accounts: PayItem[]
   payments_mode: 'stripe' | 'simulated'
+  tbai: { mode: 'simulated' | 'pruebas' | 'produccion'; territories: Record<string, string> }
 }
 
 const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
@@ -585,25 +591,105 @@ function NewUnits({ property, types }: { property: Prop; types: PType[] }) {
 
 // ---------- sociedades ----------
 
-function Entities({ entities }: Props) {
+function Entities({ entities, tbai }: Props) {
   const [editing, setEditing] = useState<Entity | 'new' | null>(null)
+  const [fiscal, setFiscal] = useState<string | null>(null)
+  const fiscalEntity = entities.find(e => e.id === fiscal)
   return (
     <section className="settings">
-      <p className="muted">{t('Cada sociedad (NIF) tendrá sus propias series de facturas y su registro en Verifactu. Un hotel y unos apartamentos del mismo dueño pueden ser sociedades distintas.')}</p>
+      <p className="muted">{t('Cada sociedad (NIF) tiene sus propias series de facturas y su sistema fiscal: Verifactu en territorio común o TicketBAI si su domicilio fiscal está en Araba, Bizkaia o Gipuzkoa.')}</p>
       <table className="data">
-        <thead><tr><th>{t('Razón social')}</th><th>{t('NIF')}</th><th>{t('Localidad')}</th><th className="num">{t('Alojamientos')}</th><th /></tr></thead>
+        <thead><tr><th>{t('Razón social')}</th><th>{t('NIF')}</th><th>{t('Localidad')}</th><th className="num">{t('Alojamientos')}</th><th>{t('Facturación')}</th><th /></tr></thead>
         <tbody>
           {entities.map(en => (
             <tr key={en.id}>
               <td>{en.name}</td><td>{en.tax_id}</td><td>{en.city}</td><td className="num">{en.properties_count}</td>
-              <td className="num"><button className="btn sm ghost" onClick={() => setEditing(en)}>{t('Editar')}</button></td>
+              <td>
+                {en.tax_system === 'ticketbai' ? <>TicketBAI · {tbai.territories[en.tbai_territory ?? ''] ?? '—'}</> : 'Verifactu'}
+                {en.tax_system === 'ticketbai' && !en.tbai_certificate_info && <><br /><small className="err">{t('Falta el certificado')}</small></>}
+                {en.tax_system === 'verifactu' && en.suggested_territory && <><br /><small className="err">{t('Domicilio en :territory: le corresponde TicketBAI', { territory: tbai.territories[en.suggested_territory] })}</small></>}
+              </td>
+              <td className="num">
+                <button className="btn sm ghost" onClick={() => { setFiscal(null); setEditing(en) }}>{t('Editar')}</button>{' '}
+                <button className="btn sm ghost" onClick={() => { setEditing(null); setFiscal(en.id) }}>{t('Sistema fiscal')}</button>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <button className="btn primary" onClick={() => setEditing('new')}>{t('Nueva sociedad')}</button>
+      <button className="btn primary" onClick={() => { setFiscal(null); setEditing('new') }}>{t('Nueva sociedad')}</button>
       {editing && <EntityForm en={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />}
+      {fiscalEntity && <FiscalForm key={fiscalEntity.id} en={fiscalEntity} tbai={tbai} onDone={() => setFiscal(null)} />}
     </section>
+  )
+}
+
+/** Sistema fiscal de una sociedad: Verifactu o TicketBAI con su territorio y su certificado de firma. */
+function FiscalForm({ en, tbai, onDone }: { en: Entity; tbai: Props['tbai']; onDone: () => void }) {
+  const f = useForm({ tax_system: en.tax_system, tbai_territory: en.tbai_territory ?? en.suggested_territory ?? '' })
+  const cert = useForm<{ certificate: File | null; password: string }>({ certificate: null, password: '' })
+  const locked = en.invoices_count > 0
+  const save = (e: React.FormEvent) => { e.preventDefault(); f.put(`/configuracion/sociedades/${en.id}/fiscal`, { preserveScroll: true }) }
+  const upload = (e: React.FormEvent) => {
+    e.preventDefault()
+    cert.post(`/configuracion/sociedades/${en.id}/certificado`, { preserveScroll: true, forceFormData: true, onSuccess: () => cert.reset() })
+  }
+  const info = en.tbai_certificate_info
+  return (
+    <div className="panel-form">
+      <h3>{t('Sistema fiscal de :name', { name: en.name })}</h3>
+      <form onSubmit={save} className="stack">
+        <div className="seg" role="radiogroup">
+          {(['verifactu', 'ticketbai'] as const).map(k => (
+            <button type="button" key={k} role="radio" aria-checked={f.data.tax_system === k} disabled={locked && en.tax_system !== k}
+              className={`btn ghost ${f.data.tax_system === k ? 'on' : ''}`} onClick={() => f.setData('tax_system', k)}>
+              {k === 'verifactu' ? t('Verifactu (territorio común)') : t('TicketBAI (País Vasco)')}
+            </button>
+          ))}
+        </div>
+        {f.data.tax_system === 'ticketbai' && (
+          <label>{t('Territorio (domicilio fiscal)')}
+            <select value={f.data.tbai_territory} onChange={e => f.setData('tbai_territory', e.target.value)} disabled={locked && en.tax_system === 'ticketbai'}>
+              <option value="">—</option>
+              {Object.entries(tbai.territories).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+            <Err m={f.errors.tbai_territory} />
+          </label>
+        )}
+        <Err m={f.errors.tax_system} />
+        {locked && <p className="small muted">{t('La sociedad ya tiene facturas: su sistema fiscal no se puede cambiar.')}</p>}
+        <div className="row gap">
+          <button className="btn primary" disabled={f.processing || (locked && f.data.tax_system === en.tax_system && f.data.tbai_territory === (en.tbai_territory ?? ''))}>{t('Guardar')}</button>
+          <button type="button" className="btn ghost" onClick={onDone}>{t('Cerrar')}</button>
+        </div>
+      </form>
+
+      {en.tax_system === 'ticketbai' && (
+        <form onSubmit={upload} className="stack">
+          <h3>{t('Certificado de firma')}</h3>
+          {info ? (
+            <p className="small">
+              <b>{info.subject}</b>{info.tax_id ? ` · ${info.tax_id}` : ''} · {t('caduca el :date', { date: info.valid_to })}
+              {info.test && <> · <span className="err">{t('de pruebas: solo vale en modo simulado')}</span></>}
+              {' '}<button type="button" className="link-btn inline" onClick={() => router.delete(`/configuracion/sociedades/${en.id}/certificado`, { preserveScroll: true })}>{t('Quitar')}</button>
+            </p>
+          ) : (
+            <p className="small muted">{t('Sin certificado: hace falta para firmar cada factura. Sirve el certificado de representante de la sociedad (FNMT, Izenpe, Camerfirma...) en formato .p12 o .pfx.')}</p>
+          )}
+          <div className="grid2">
+            <label>{t('Fichero (.p12 / .pfx)')}<input type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={e => cert.setData('certificate', e.target.files?.[0] ?? null)} /><Err m={cert.errors.certificate} /></label>
+            <label>{t('Contraseña del certificado')}<input type="password" value={cert.data.password} onChange={e => cert.setData('password', e.target.value)} autoComplete="off" /></label>
+          </div>
+          <p className="small muted">{t('El certificado se guarda cifrado con la clave de tu cuenta y solo se usa para firmar y enviar tus facturas.')}</p>
+          <div className="row gap">
+            <button className="btn primary" disabled={cert.processing || !cert.data.certificate}>{info ? t('Sustituir certificado') : t('Subir certificado')}</button>
+            {tbai.mode === 'simulated' && (
+              <button type="button" className="btn ghost" onClick={() => router.post(`/configuracion/sociedades/${en.id}/certificado-pruebas`, {}, { preserveScroll: true })}>{t('Generar certificado de pruebas')}</button>
+            )}
+          </div>
+        </form>
+      )}
+    </div>
   )
 }
 

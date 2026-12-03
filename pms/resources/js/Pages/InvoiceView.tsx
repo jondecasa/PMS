@@ -6,6 +6,8 @@ import { intlLocale, lazy, t } from '../i18n'
 
 interface Line { description: string; quantity: string; unit_price: string; amount: string; vat_rate: string }
 interface Rec { kind: string; sequence: number; hash: string; previous_hash: string | null; generated_at: string; status: string; aeat_csv: string | null; xml: string }
+interface TbaiRec { kind: string; sequence: number; tbai_id: string; territory: string; status: string; response_code: string | null; response: string | null; xml: string }
+interface Tbai { id: string; territory: string; qr_url: string; qr_svg: string; records: TbaiRec[]; mode: string }
 
 interface Props {
   invoice: {
@@ -24,13 +26,16 @@ interface Props {
   qr_svg: string
   qr_url: string
   mode: string
+  /** TicketBAI (sociedades del País Vasco): sustituye al QR de Verifactu. */
+  tbai: Tbai | null
 }
 
 const STATUS = lazy({ issued: 'Vigente', rectified: 'Rectificada', voided: 'Anulada' })
 const AEAT = lazy({ pending: 'Pendiente de envío', sent: 'Enviado', accepted: 'Aceptado', rejected: 'Rechazado' } as Record<string, string>)
+const HACIENDA = lazy({ araba: 'Hacienda Foral de Álava', bizkaia: 'Hacienda Foral de Bizkaia', gipuzkoa: 'Hacienda Foral de Gipuzkoa' } as Record<string, string>)
 
-/** Factura imprimible con QR tributario y leyenda VERI*FACTU. */
-export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, readonly = false, back_url = '/facturas' }: Props & { readonly?: boolean; back_url?: string }) {
+/** Factura imprimible con QR tributario: VERI*FACTU o, en el País Vasco, TicketBAI con su identificador. */
+export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, readonly = false, back_url = '/facturas' }: Props & { readonly?: boolean; back_url?: string }) {
   const [action, setAction] = useState<'rectify' | 'void' | null>(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -63,7 +68,9 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, readonly
           <p className="small muted">
             {action === 'rectify'
               ? t('Se emite una factura rectificativa por el importe total en negativo. La reserva podrá volver a facturarse (por ejemplo, como factura completa).')
-              : t('Solo para facturas emitidas por error (duplicadas, a quien no correspondía). Se genera un registro de anulación para la AEAT. Para devolver importes, usa la rectificativa.')}
+              : tbai
+                ? t('Solo para facturas emitidas por error (duplicadas, a quien no correspondía). Se genera un fichero TicketBAI de anulación para la hacienda foral. Para devolver importes, usa la rectificativa.')
+                : t('Solo para facturas emitidas por error (duplicadas, a quien no correspondía). Se genera un registro de anulación para la AEAT. Para devolver importes, usa la rectificativa.')}
           </p>
           <label>{t('Motivo')}<input value={reason} onChange={e => setReason(e.target.value)} autoFocus /></label>
           <div className="row gap">
@@ -125,11 +132,20 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, readonly
         </table>
 
         <div className="inv-bottom">
-          <div className="inv-qr">
-            <div className="qr" dangerouslySetInnerHTML={{ __html: qr_svg }} />
-            <b>VERI*FACTU</b>
-            <small>{t('Factura verificable en la sede electrónica de la AEAT')}</small>
-          </div>
+          {tbai ? (
+            <div className="inv-qr tbai">
+              <div className="qr" dangerouslySetInnerHTML={{ __html: tbai.qr_svg }} />
+              <code className="tbai-id">{tbai.id}</code>
+              <b>TicketBAI</b>
+              <small>{t('Factura verificable en la :hacienda', { hacienda: HACIENDA[tbai.territory] ?? '' })}</small>
+            </div>
+          ) : (
+            <div className="inv-qr">
+              <div className="qr" dangerouslySetInnerHTML={{ __html: qr_svg }} />
+              <b>VERI*FACTU</b>
+              <small>{t('Factura verificable en la sede electrónica de la AEAT')}</small>
+            </div>
+          )}
           <table className="inv-totals">
             <tbody>
               {i.breakdown.map(b => (
@@ -146,7 +162,26 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, readonly
         {i.void_reason && <p className="inv-note">{t('Anulada:')} {i.void_reason}</p>}
       </article>
 
-      {!readonly && <section className="inv-records no-print">
+      {!readonly && tbai && <section className="inv-records no-print">
+        <h2>{t('Ficheros TicketBAI')}</h2>
+        {tbai.mode === 'simulated' && <p className="banner warn-banner">{t('Modo simulado: los ficheros se firman pero no se envían a la hacienda foral.')}</p>}
+        {tbai.records.map(r => (
+          <details key={r.sequence} className="record" open={r.status === 'rejected'}>
+            <summary>
+              <b>#{r.sequence} · {r.kind === 'alta' ? t('Alta') : t('Anulación')}</b> · {AEAT[r.status] ?? r.status}{r.response_code ? ` · ${r.response_code}` : ''}
+            </summary>
+            <dl className="kv">
+              <dt>{t('Identificador')}</dt><dd><code>{r.tbai_id}</code></dd>
+              <dt>{t('Hacienda')}</dt><dd>{HACIENDA[r.territory] ?? r.territory}</dd>
+              {r.response && <><dt>{t('Respuesta')}</dt><dd className={r.status === 'rejected' ? 'err' : ''}>{r.response}</dd></>}
+            </dl>
+            <pre className="xml">{r.xml}</pre>
+          </details>
+        ))}
+        <p className="small muted">{t('QR:')} <a href={tbai.qr_url}>{tbai.qr_url}</a></p>
+      </section>}
+
+      {!readonly && !tbai && <section className="inv-records no-print">
         <h2>{t('Registros Verifactu')}</h2>
         {mode === 'simulated' && <p className="banner warn-banner">{t('Modo simulado: los registros no se envían a la AEAT. El envío real requiere el certificado electrónico de la sociedad.')}</p>}
         {i.records.map(r => (

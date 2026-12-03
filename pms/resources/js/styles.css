@@ -552,3 +552,7 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .guest-shell, .auth { position: relative }
 .lang-corner { color: #fff; border-color: rgb(255 255 255 / .4); z-index: 2 }
 .lang-corner button.on { background: rgb(255 255 255 / .92); color: #3d5a48 }
+.inv-qr .tbai-id { font-size: 9px; letter-spacing: .02em; word-break: break-all; max-width: 170px; text-align: center }
+.panel-form .stack { display: grid; gap: 12px }
+.panel-form .stack + .stack { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line) }
+.link-btn.inline { display: inline; margin: 0 }
