@@ -90,7 +90,7 @@ export const PROPERTY_TYPES: Record<string, string> = lazy({
 
 export interface Shared {
   tenant: { name: string; slug: string } | null
-  auth: { user: { id: number; name: string; email: string; role: string } | null; is_admin: boolean; permissions: Permission[] }
+  auth: { user: { id: number; name: string; email: string; role: string } | null; is_admin: boolean; is_platform: boolean; permissions: Permission[] }
   user_properties: PropertyRef[]
   selected_property: string | null
   billing_alert: boolean
@@ -105,6 +105,7 @@ export interface Shared {
     checkin_link: string | null
     invoice: string | null
     payment_link: string | null
+    credentials: { email: string; password: string; slug: string } | null
   }
   errors: Record<string, string>
   [key: string]: unknown

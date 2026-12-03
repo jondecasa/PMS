@@ -34,7 +34,9 @@ class IdentifyTenant
                 : $this->notInThisCell($slug);
         }
         if (! $tenant->isActive()) {
-            return response()->json(['message' => 'Cuenta no activa.'], 403);
+            return $this->isBrowser($request)
+                ? response()->view('errors.suspended', ['code' => '403'], 403)
+                : response()->json(['message' => 'Cuenta no activa.'], 403);
         }
 
         $this->context->set($tenant);
