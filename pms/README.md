@@ -1,6 +1,6 @@
 # Kaku: backend por celdas
 
-**Kaku** es el PMS para alojamientos en España. El nombre sale de `APP_NAME`; el icono está en `resources/js/brand.tsx` (propuestas en `docs/marca/iconos.html`).
+**Kaku** es el PMS para alojamientos en España. El nombre sale de `APP_NAME`; el icono (la K tricolor) está en `resources/js/brand.tsx` y en `docs/marca/kaku.svg`; las propuestas descartadas, en `docs/marca/propuestas/`.
 
 Laravel 12. Cada **celda** es una instalación completa de Kaku (app, colas, Redis y PostgreSQL) que aloja a un grupo de clientes. Todas las celdas ejecutan este mismo código y solo cambia su configuración. El **directorio** es el plano de control global: sabe en qué celda vive cada cliente y decide dónde se crea uno nuevo.
 
@@ -302,7 +302,7 @@ La empresa del PMS factura a sus clientes con el mismo módulo Verifactu: numera
   - Sin NIF solo se emite simplificada (F2) hasta 400 €, el límite para servicios. Por encima no se factura ni se cobra hasta tener los datos.
 - **El cliente** ve e imprime sus facturas desde Suscripción, en solo lectura y sin los registros internos. Nadie más puede verlas.
 - **Rectificativas:** niegan la base y la cuota exactas de la original, sin recalcular. Esto aplica a cualquier factura.
-- **Demo:** el emisor tiene datos provisionales («PENDIENTE - Empresa del PMS SL», B00000000). Usuario: `admin@plataforma.test` / `password`.
+- **Demo:** el emisor tiene datos provisionales («PENDIENTE - Kaku SL», B00000000). Usuario: `admin@plataforma.test` / `password`.
 
 **Pendiente:**
 - El pago anual.
