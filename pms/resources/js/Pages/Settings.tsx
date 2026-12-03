@@ -240,8 +240,12 @@ function Subscription({ s }: { s: Sub }) {
 }
 
 interface Entity { id: string; name: string; tax_id: string | null; address: string | null; postal_code: string | null; city: string | null; province: string | null; properties_count: number }
-interface PType { id: string; name: string; capacity: number; base_rate: string; units: string[] }
-interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; unit_types: PType[] }
+interface PType { id: string; name: string; capacity: number; base_rate: string; description: string | null; units_count: number; properties: string[] }
+interface PUnit {
+  id: string; name: string; unit_type_id: string; base_rate: string | null; maintenance: boolean; maintenance_reason: string | null
+  maintenance_since: string | null; housekeeping_status: string; upcoming_count: number
+}
+interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; units: PUnit[] }
 interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[] }
 
 interface Role { label: string; description: string }
@@ -249,6 +253,7 @@ interface Role { label: string; description: string }
 interface Props {
   entities: Entity[]
   properties: Prop[]
+  unit_types: PType[]
   users: User[]
   types: Record<string, string>
   roles: Record<string, Role>
@@ -285,36 +290,182 @@ const Err = ({ m }: { m?: string }) => (m ? <span className="err">{m}</span> : n
 
 // ---------- alojamientos ----------
 
-function Properties({ properties, entities, types }: Props) {
+function Properties({ properties, entities, types, unit_types }: Props) {
   const [editing, setEditing] = useState<Prop | 'new' | null>(null)
   return (
     <section className="settings">
-      <p className="muted">Cada alojamiento tiene su planning, sus unidades y su código de SES.Hospedajes, y factura a través de su sociedad fiscal.</p>
+      <p className="muted">Cada alojamiento tiene su planning, sus unidades y su código de SES.Hospedajes, y factura a través de su sociedad fiscal. Las tipologías son comunes a todos tus alojamientos.</p>
       {entities.length === 0 && <p className="banner warn-banner">Crea antes una sociedad fiscal.</p>}
-      <div className="cards">
-        {properties.map(p => (
-          <article key={p.id} className="card">
-            <header>
-              <div>
-                <h2>{p.name}</h2>
-                <p className="muted small">{types[p.type]} · {entities.find(e => e.id === p.legal_entity_id)?.name ?? 'sin sociedad'}{p.city ? ` · ${p.city}` : ''} · SES {p.ses_establishment_code || 'sin código'}</p>
-              </div>
-              <button className="btn sm ghost" onClick={() => setEditing(p)}>Editar</button>
-            </header>
-            {p.unit_types.length === 0 && <p className="muted small">Sin unidades todavía.</p>}
-            {p.unit_types.map(t => (
-              <div key={t.id} className="type-line">
-                <b>{t.name}</b> <span className="muted small">{t.capacity} pax · {eur(t.base_rate)}/noche</span>
-                <div className="chips">{t.units.map(u => <span key={u} className="chip-unit">{u}</span>)}</div>
-              </div>
-            ))}
-            <NewUnitType property={p} />
-          </article>
-        ))}
-      </div>
+
+      <UnitTypes types={unit_types} properties={properties} />
+
+      {properties.map(p => (
+        <article key={p.id} className="card prop-block">
+          <header>
+            <div>
+              <h2>{p.name}</h2>
+              <p className="muted small">
+                {types[p.type]} · {entities.find(e => e.id === p.legal_entity_id)?.name ?? 'sin sociedad'}{p.city ? ` · ${p.city}` : ''} · SES {p.ses_establishment_code || 'sin código'}
+                {' · '}{p.units.length} {p.units.length === 1 ? 'unidad' : 'unidades'}
+                {p.units.some(u => u.maintenance) && <> · <span className="mnt-tag">{p.units.filter(u => u.maintenance).length} en mantenimiento</span></>}
+              </p>
+            </div>
+            <button className="btn sm ghost" onClick={() => setEditing(p)}>Editar alojamiento</button>
+          </header>
+          <UnitsTable property={p} types={unit_types} />
+          <NewUnits property={p} types={unit_types} />
+        </article>
+      ))}
       {entities.length > 0 && <button className="btn primary" onClick={() => setEditing('new')}>Nuevo alojamiento</button>}
       {editing && <PropertyForm p={editing === 'new' ? null : editing} entities={entities} types={types} onDone={() => setEditing(null)} />}
     </section>
+  )
+}
+
+const opts = { preserveScroll: true, preserveState: true }
+
+/** Catálogo de tipologías de la cuenta: se reutilizan en todos los alojamientos. */
+function UnitTypes({ types, properties }: { types: PType[]; properties: Prop[] }) {
+  const [editing, setEditing] = useState<PType | 'new' | null>(null)
+  const used = (t: PType) => t.properties.map(id => properties.find(p => p.id === id)?.name).filter(Boolean).join(', ')
+  return (
+    <article className="card">
+      <header>
+        <div>
+          <h2>Tipologías</h2>
+          <p className="muted small">Capacidad y precio base por noche. Cada unidad puede tener su propio precio.</p>
+        </div>
+        <button className="btn sm primary" onClick={() => setEditing('new')}>Nueva tipología</button>
+      </header>
+      {types.length === 0 ? <p className="muted small">Aún no hay tipologías. Crea la primera (por ejemplo «Doble» o «Apartamento 4 pax»).</p> : (
+        <table className="data">
+          <thead><tr><th>Tipología</th><th className="num">Capacidad</th><th className="num">Precio base</th><th>Se usa en</th><th className="num">Unidades</th><th /></tr></thead>
+          <tbody>
+            {types.map(t => (
+              <tr key={t.id}>
+                <td><b>{t.name}</b>{t.description && <div className="muted small">{t.description}</div>}</td>
+                <td className="num">{t.capacity} pax</td>
+                <td className="num">{eur(t.base_rate)}</td>
+                <td className="small">{used(t) || <span className="muted">Ningún alojamiento</span>}</td>
+                <td className="num">{t.units_count}</td>
+                <td className="num nowrap">
+                  <button className="btn sm ghost" onClick={() => setEditing(t)}>Editar</button>
+                  {t.units_count === 0 && (
+                    <button className="btn sm ghost" onClick={() => confirm(`¿Borrar la tipología ${t.name}?`) && router.delete(`/configuracion/tipologias/${t.id}`, opts)}>Borrar</button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {editing && <UnitTypeForm t={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />}
+    </article>
+  )
+}
+
+function UnitTypeForm({ t, onDone }: { t: PType | null; onDone: () => void }) {
+  const f = useForm({ name: t?.name ?? '', capacity: t?.capacity ?? 2, base_rate: t?.base_rate ?? '', description: t?.description ?? '' })
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const o = { ...opts, onSuccess: onDone }
+    t ? f.put(`/configuracion/tipologias/${t.id}`, o) : f.post('/configuracion/tipologias', o)
+  }
+  return (
+    <form className="panel-form inline" onSubmit={submit}>
+      <h3>{t ? `Editar ${t.name}` : 'Nueva tipología'}</h3>
+      <div className="grid2">
+        <label>Nombre<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder="Apartamento 2 dormitorios" autoFocus /><Err m={f.errors.name} /></label>
+        <label>Capacidad (pax)<input type="number" min={1} max={50} value={f.data.capacity} onChange={e => f.setData('capacity', +e.target.value)} /><Err m={f.errors.capacity} /></label>
+        <label>Precio base / noche (€)<input inputMode="decimal" value={f.data.base_rate} onChange={e => f.setData('base_rate', e.target.value.replace(',', '.'))} /><Err m={f.errors.base_rate} /></label>
+        <label>Descripción (opcional)<input value={f.data.description} onChange={e => f.setData('description', e.target.value)} placeholder="Cama de matrimonio, baño privado" /><Err m={f.errors.description} /></label>
+      </div>
+      {t && t.units_count > 0 && <small className="muted">Los cambios de precio afectan a las reservas nuevas de las {t.units_count} unidades que no tienen precio propio. Las reservas hechas no cambian.</small>}
+      <div className="row gap">
+        <button className="btn primary sm" disabled={f.processing}>Guardar</button>
+        <button type="button" className="btn ghost sm" onClick={onDone}>Cancelar</button>
+      </div>
+    </form>
+  )
+}
+
+/** Unidades de un alojamiento: editar, ordenar, mantenimiento y borrar. */
+function UnitsTable({ property, types }: { property: Prop; types: PType[] }) {
+  const [editing, setEditing] = useState<string | null>(null)
+  const [mnt, setMnt] = useState<string | null>(null)
+  const units = property.units
+  if (units.length === 0) return <p className="muted small">Sin unidades todavía. Añádelas abajo eligiendo su tipología.</p>
+  const typeOf = (u: PUnit) => types.find(t => t.id === u.unit_type_id)
+  return (
+    <table className="data units-table">
+      <thead><tr><th className="ord" /><th>Unidad</th><th>Tipología</th><th className="num">Precio / noche</th><th>Estado</th><th /></tr></thead>
+      <tbody>
+        {units.map((u, i) => editing === u.id ? (
+          <tr key={u.id}><td colSpan={6}><UnitForm u={u} types={types} onDone={() => setEditing(null)} /></td></tr>
+        ) : (
+          <tr key={u.id} className={u.maintenance ? 'in-mnt' : ''}>
+            <td className="ord">
+              <button className="icon-btn" disabled={i === 0} aria-label={`Subir ${u.name}`} onClick={() => router.patch(`/configuracion/unidades/${u.id}/orden`, { direction: 'up' }, opts)}>▲</button>
+              <button className="icon-btn" disabled={i === units.length - 1} aria-label={`Bajar ${u.name}`} onClick={() => router.patch(`/configuracion/unidades/${u.id}/orden`, { direction: 'down' }, opts)}>▼</button>
+            </td>
+            <td><b>{u.name}</b></td>
+            <td>{typeOf(u)?.name} <span className="muted small">· {typeOf(u)?.capacity} pax</span></td>
+            <td className="num">
+              {u.base_rate ? <><b>{eur(u.base_rate)}</b> <span className="muted small">propio</span></> : <span className="muted">{typeOf(u) ? eur(typeOf(u)!.base_rate) : '—'}</span>}
+            </td>
+            <td>
+              {u.maintenance ? (
+                <span className="mnt-tag" title={u.maintenance_since ? `Desde el ${u.maintenance_since}` : ''}>Mantenimiento{u.maintenance_reason ? ` · ${u.maintenance_reason}` : ''}</span>
+              ) : <span className="ok-tag">Disponible</span>}
+              {u.maintenance && u.upcoming_count > 0 && <div className="err small">{u.upcoming_count} {u.upcoming_count === 1 ? 'reserva pendiente' : 'reservas pendientes'}: muévelas en el planning</div>}
+            </td>
+            <td className="num nowrap">
+              <button className="btn sm ghost" onClick={() => setEditing(u.id)}>Editar</button>
+              {u.maintenance
+                ? <button className="btn sm ghost" onClick={() => router.patch(`/configuracion/unidades/${u.id}/mantenimiento`, { maintenance: false }, opts)}>Quitar mantenimiento</button>
+                : <button className="btn sm ghost" onClick={() => setMnt(mnt === u.id ? null : u.id)}>Mantenimiento</button>}
+              <button className="btn sm ghost" onClick={() => confirm(`¿Borrar ${u.name}? Solo se puede si nunca ha tenido reservas.`) && router.delete(`/configuracion/unidades/${u.id}`, opts)}>Borrar</button>
+              {mnt === u.id && <MaintenanceForm u={u} onDone={() => setMnt(null)} />}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function MaintenanceForm({ u, onDone }: { u: PUnit; onDone: () => void }) {
+  const [reason, setReason] = useState('')
+  return (
+    <form className="mnt-form" onSubmit={e => { e.preventDefault(); router.patch(`/configuracion/unidades/${u.id}/mantenimiento`, { maintenance: true, reason }, { ...opts, onSuccess: onDone }) }}>
+      <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Motivo (opcional): pintura, avería…" maxLength={200} autoFocus aria-label={`Motivo del mantenimiento de ${u.name}`} />
+      <button className="btn sm danger">Poner en mantenimiento</button>
+      <button type="button" className="btn sm ghost" onClick={onDone}>Cancelar</button>
+      <small className="muted">No admitirá reservas nuevas hasta que la quites de mantenimiento.</small>
+    </form>
+  )
+}
+
+function UnitForm({ u, types, onDone }: { u: PUnit; types: PType[]; onDone: () => void }) {
+  const f = useForm({ name: u.name, unit_type_id: u.unit_type_id, base_rate: u.base_rate ?? '' })
+  const type = types.find(t => t.id === f.data.unit_type_id)
+  return (
+    <form className="panel-form inline unit-form" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/unidades/${u.id}`, { ...opts, onSuccess: onDone }) }}>
+      <label>Nombre<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
+      <label>Tipología
+        <select value={f.data.unit_type_id} onChange={e => f.setData('unit_type_id', e.target.value)}>
+          {types.map(t => <option key={t.id} value={t.id}>{t.name} ({t.capacity} pax)</option>)}
+        </select>
+      </label>
+      <label>Precio propio / noche (€)
+        <input inputMode="decimal" value={f.data.base_rate} onChange={e => f.setData('base_rate', e.target.value.replace(',', '.'))} placeholder={type ? `${type.base_rate} (el de la tipología)` : ''} />
+        <Err m={f.errors.base_rate} />
+      </label>
+      <div className="row gap">
+        <button className="btn primary sm" disabled={f.processing}>Guardar</button>
+        <button type="button" className="btn ghost sm" onClick={onDone}>Cancelar</button>
+      </div>
+    </form>
   )
 }
 
@@ -357,17 +508,23 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
   )
 }
 
-function NewUnitType({ property }: { property: Prop }) {
+/** Alta de unidades en un alojamiento eligiendo una tipología del catálogo. */
+function NewUnits({ property, types }: { property: Prop; types: PType[] }) {
   const [open, setOpen] = useState(false)
-  const f = useForm({ name: '', capacity: 2, base_rate: '', units: '' })
-  if (!open) return <button className="btn sm ghost" onClick={() => setOpen(true)}>Añadir tipología y unidades</button>
+  const f = useForm({ unit_type_id: types[0]?.id ?? '', names: '', base_rate: '' })
+  if (!open) return <div><button className="btn sm ghost" onClick={() => setOpen(true)}>+ Añadir unidades</button></div>
+  if (types.length === 0) return <p className="muted small">Crea antes una tipología arriba.</p>
   return (
-    <form className="panel-form inline" onSubmit={e => { e.preventDefault(); f.post(`/configuracion/alojamientos/${property.id}/tipologias`, { preserveScroll: true, onSuccess: () => { f.reset(); setOpen(false) } }) }}>
+    <form className="panel-form inline" onSubmit={e => { e.preventDefault(); f.post(`/configuracion/alojamientos/${property.id}/unidades`, { ...opts, onSuccess: () => { f.reset('names', 'base_rate'); setOpen(false) } }) }}>
       <div className="grid2">
-        <label>Tipología<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder="Apartamento 2 dormitorios" autoFocus /><Err m={f.errors.name} /></label>
-        <label>Capacidad (pax)<input type="number" min={1} value={f.data.capacity} onChange={e => f.setData('capacity', +e.target.value)} /><Err m={f.errors.capacity} /></label>
-        <label>Precio base / noche (€)<input inputMode="decimal" value={f.data.base_rate} onChange={e => f.setData('base_rate', e.target.value.replace(',', '.'))} /><Err m={f.errors.base_rate} /></label>
-        <label>Unidades (separadas por comas)<input value={f.data.units} onChange={e => f.setData('units', e.target.value)} placeholder="A1, A2, A3" /><Err m={f.errors.units} /></label>
+        <label>Tipología
+          <select value={f.data.unit_type_id} onChange={e => f.setData('unit_type_id', e.target.value)} autoFocus>
+            {types.map(t => <option key={t.id} value={t.id}>{t.name} · {t.capacity} pax · {eur(t.base_rate)}</option>)}
+          </select>
+          <Err m={f.errors.unit_type_id} />
+        </label>
+        <label>Nombres (separados por comas)<input value={f.data.names} onChange={e => f.setData('names', e.target.value)} placeholder="101, 102, 103" /><Err m={f.errors.names} /></label>
+        <label>Precio propio / noche (opcional)<input inputMode="decimal" value={f.data.base_rate} onChange={e => f.setData('base_rate', e.target.value.replace(',', '.'))} placeholder="Vacío = el de la tipología" /><Err m={f.errors.base_rate} /></label>
       </div>
       <div className="row gap">
         <button className="btn primary sm" disabled={f.processing}>Añadir</button>

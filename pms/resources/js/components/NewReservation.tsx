@@ -11,7 +11,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
   const propName = (id: string) => properties.find(p => p.id === id)?.name ?? ''
   const arrival0 = prefill.arrival ?? todayIso()
   const form = useForm({
-    unit_id: prefill.unit_id ?? units[0]?.id ?? '',
+    unit_id: prefill.unit_id ?? units.find(u => !u.maintenance)?.id ?? '',
     arrival: arrival0,
     departure: toIso(fromIso(arrival0) + 2),
     holder_name: '',
@@ -33,7 +33,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
   const type = types.find(t => t.id === unit?.unit_type_id)
   const a = fromIso(data.arrival)
   const nights = Math.max(1, fromIso(data.departure) - a)
-  const total = type ? quote(type.base_rate, a, a + nights) : 0
+  const total = unit && type ? quote(unit.base_rate, a, a + nights) : 0
 
   const setNights = (n: number) => setData('departure', toIso(a + Math.max(1, n)))
   const setArrival = (v: string) => setData(d => ({ ...d, arrival: v, departure: toIso(fromIso(v) + nights) }))
@@ -64,8 +64,10 @@ export default function NewReservation({ prefill, units, types, properties, onCl
               <label className="span2">Unidad
                 <select value={data.unit_id} onChange={e => setData('unit_id', e.target.value)}>
                   {types.map(t => (
-                    <optgroup key={t.id} label={`${many ? `${propName(t.property_id)} · ` : ''}${t.name} · ${t.capacity} pax`}>
-                      {units.filter(u => u.unit_type_id === t.id).map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+                    <optgroup key={`${t.property_id}:${t.id}`} label={`${many ? `${propName(t.property_id)} · ` : ''}${t.name} · ${t.capacity} pax`}>
+                      {units.filter(u => u.unit_type_id === t.id && u.property_id === t.property_id).map(u => (
+                        <option key={u.id} value={u.id} disabled={u.maintenance}>{u.name}{u.maintenance ? ' · en mantenimiento' : ''}</option>
+                      ))}
                     </optgroup>
                   ))}
                 </select>

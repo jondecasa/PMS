@@ -28,6 +28,10 @@ class MoveReservation
                 // Otro alojamiento puede ser otra sociedad, con otras tarifas y otro registro en SES.
                 throw new UnitNotAvailable('No se puede mover una reserva a otro alojamiento: cancélala y créala allí.');
             }
+            if ($unit->id !== $reservation->unit_id) {
+                // Cambiar fechas en su misma unidad sí se permite: la reserva ya estaba allí.
+                $this->create->assertBookable($unit);
+            }
             $this->create->assertFree($unit, $arrival, $departure, $reservation->id);
 
             $reservation->fill([
@@ -37,7 +41,7 @@ class MoveReservation
                 'departure' => $departure,
             ]);
             if ($reservation->channel === 'direct') {
-                $reservation->total = $this->pricing->quote($unit->unitType, $arrival, $departure);
+                $reservation->total = $this->pricing->quote($unit, $arrival, $departure);
             }
             $reservation->save();
 

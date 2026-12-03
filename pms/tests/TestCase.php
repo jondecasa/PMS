@@ -61,7 +61,7 @@ abstract class TestCase extends BaseTestCase
             ]);
             $entity = LegalEntity::create(['name' => "Sociedad {$slug} SL", 'tax_id' => 'B'.str_pad((string) crc32($slug), 8, '0')]);
             $property = Property::create(['name' => "Alojamiento {$slug}", 'legal_entity_id' => $entity->id]);
-            $type = $property->unitTypes()->create(['name' => 'Doble', 'capacity' => 2, 'base_rate' => 100]);
+            $type = \App\Modules\Properties\Models\UnitType::create(['name' => 'Doble', 'capacity' => 2, 'base_rate' => 100]);
             $units = [
                 $property->units()->create(['unit_type_id' => $type->id, 'name' => 'A1', 'sort' => 0]),
                 $property->units()->create(['unit_type_id' => $type->id, 'name' => 'A2', 'sort' => 1]),

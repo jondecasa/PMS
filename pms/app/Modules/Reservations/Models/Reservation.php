@@ -93,6 +93,12 @@ class Reservation extends Model
             ->where('departure', '>', $arrival);
     }
 
+    /** Reservas activas que aún no han terminado (en casa o por llegar). */
+    public function scopeUpcoming(Builder $q): Builder
+    {
+        return $q->whereIn('status', self::BLOCKING)->where('departure', '>', now()->toDateString());
+    }
+
     /** Reservas que tocan el rango visible del planning. */
     public function scopeBetween(Builder $q, string $from, string $to): Builder
     {

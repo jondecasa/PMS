@@ -9,8 +9,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
+ * Tipología de unidad (doble, suite, apartamento 4 pax...). Catálogo común a
+ * toda la cuenta: la misma tipología sirve para varios alojamientos.
+ *
  * @property int $capacity
- * @property string $base_rate
+ * @property string $base_rate  precio por noche por defecto de sus unidades
  */
 class UnitType extends Model
 {
@@ -18,11 +21,6 @@ class UnitType extends Model
 
     protected $guarded = ['id', 'tenant_id'];
     protected $casts = ['capacity' => 'integer', 'base_rate' => 'decimal:2'];
-
-    public function property(): BelongsTo
-    {
-        return $this->belongsTo(Property::class);
-    }
 
     public function units(): HasMany
     {

@@ -117,7 +117,7 @@ class DatabaseSeeder extends Seeder
                 ]);
                 $sort = 0;
                 foreach ($types as [$typeName, $capacity, $rate, $unitNames]) {
-                    $t = $property->unitTypes()->create(['name' => $typeName, 'capacity' => $capacity, 'base_rate' => $rate]);
+                    $t = \App\Modules\Properties\Models\UnitType::create(['name' => $typeName, 'capacity' => $capacity, 'base_rate' => $rate]);
                     foreach ($unitNames as $u) {
                         $units->push($property->units()->create(['unit_type_id' => $t->id, 'name' => $u, 'sort' => $sort++]));
                     }

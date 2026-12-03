@@ -34,7 +34,7 @@ class SubscriptionBillingTest extends TestCase
     {
         $this->ctx()->run($this->a['tenant'], function () {
             $p = Property::create(['name' => 'Apartamentos', 'legal_entity_id' => $this->a['property']->legal_entity_id]);
-            $t = $p->unitTypes()->create(['name' => 'Apto', 'capacity' => 4, 'base_rate' => 100]);
+            $t = \App\Modules\Properties\Models\UnitType::create(['name' => 'Apto', 'capacity' => 4, 'base_rate' => 100]);
             foreach (['A1', 'A2', 'A3'] as $n) {
                 $p->units()->create(['unit_type_id' => $t->id, 'name' => $n]);
             }

@@ -32,6 +32,19 @@ Cliente (cuenta, aislamiento fuerte)
 - No se puede mover una reserva a otro alojamiento: puede ser otra sociedad, con otras tarifas y otro registro en SES.
 - En **Configuración** (solo para propietarios con acceso a todo) se gestionan sociedades, alojamientos, tipologías y unidades, y el equipo con sus accesos.
 
+### Tipologías y unidades
+
+- **Tipologías comunes a la cuenta:** «Doble» o «Apartamento 4 pax» se crean una vez, con su capacidad, precio base y descripción, y se usan en cualquier alojamiento. El nombre es único en la cuenta. No se puede borrar una tipología que tenga unidades.
+- **Unidades:** se dan de alta en un alojamiento eligiendo la tipología del catálogo, una o varias a la vez («101, 102, 103»). Desde la lista de cada alojamiento se puede:
+  - editar el nombre (único dentro del alojamiento), la tipología y un **precio propio** opcional, que si existe manda sobre el de la tipología;
+  - cambiar su orden en el planning;
+  - borrarla, solo si nunca ha tenido reservas.
+- **Mantenimiento:** una unidad en mantenimiento, con motivo opcional, **no admite reservas nuevas** por ninguna vía (recepción, API o mover una reserva a ella).
+  - Las reservas que ya tenía se mantienen, y Configuración avisa de cuántas quedan pendientes para moverlas desde el planning.
+  - Una reserva que ya está en esa unidad sí puede cambiar de fechas.
+  - En el planning se ve marcada y no se puede reservar en ella.
+- **Migración desde las tipologías por alojamiento:** las que tenían el mismo nombre se fusionan en una. Si el precio era distinto, cada unidad conserva el suyo como precio propio, así que ningún precio cambia.
+
 ## Roles y permisos
 
 Cada usuario tiene dos ejes independientes: **qué alojamientos ve** (todos o los asignados) y **qué puede hacer** (su rol). Los permisos están en `app/Modules/Access/Roles.php`. Cada uno es un Gate (`can:reservations.manage`) y se aplica en las rutas web y en la API. La interfaz solo oculta lo que el rol no puede hacer: el servidor vuelve a comprobarlo siempre.
@@ -299,7 +312,7 @@ Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.0
 
 ## Pendiente
 
-- Interfaz: catálogo de productos por alojamiento, edición y baja de unidades, invitación de usuarios por email.
+- Interfaz: catálogo de productos por alojamiento, invitación de usuarios por email.
 - OCR real de documentos y envío real a SES.Hospedajes (ahora simulado).
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).

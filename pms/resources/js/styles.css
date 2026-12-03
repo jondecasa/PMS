@@ -492,3 +492,25 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .pay-list li { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px }
 .pay-list li > div:first-child { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
 .sim-card { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--brand-soft); border-radius: 10px }
+
+/* ---------- configuración: alojamientos y unidades ---------- */
+.prop-block { gap: 12px }
+.units-table td { vertical-align: middle }
+.units-table td.num, .units-table th { white-space: nowrap }
+.units-table .ord { width: 34px; padding: 4px 0 }
+.units-table tr.in-mnt td { background: repeating-linear-gradient(-45deg, transparent 0 8px, color-mix(in srgb, var(--hot) 6%, transparent) 8px 16px) }
+.units-table td .btn { margin-left: 4px }
+.icon-btn { display: block; border: 0; background: transparent; color: var(--muted); cursor: pointer; font-size: 10px; line-height: 1; padding: 3px 8px }
+.icon-btn:hover:not(:disabled) { color: var(--brand) }
+.icon-btn:disabled { opacity: .25; cursor: default }
+.nowrap { white-space: nowrap }
+.mnt-tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--hot); background: color-mix(in srgb, var(--hot) 12%, var(--bg)); padding: 2px 8px; border-radius: 99px }
+.ok-tag { display: inline-block; font-size: 12px; font-weight: 700; color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, var(--bg)); padding: 2px 8px; border-radius: 99px }
+.mnt-form { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-top: 8px; white-space: normal }
+.mnt-form input { flex: 1 1 220px; min-width: 0 }
+.mnt-form small { flex-basis: 100%; text-align: right }
+.unit-form { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end }
+@media (max-width: 760px) { .unit-form { grid-template-columns: 1fr } }
+.urow.mnt .track { background-color: color-mix(in srgb, var(--hot) 9%, transparent); cursor: not-allowed }
+.urow.mnt .track:hover { background-color: color-mix(in srgb, var(--hot) 12%, transparent) }
+.urow.mnt .lab small { color: var(--hot); font-weight: 700 }

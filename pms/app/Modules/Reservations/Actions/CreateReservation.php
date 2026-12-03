@@ -23,6 +23,7 @@ class CreateReservation
             // Bloquea la unidad: dos altas simultáneas se ejecutan en serie.
             // La consulta ya va filtrada por cliente: una unidad ajena "no existe".
             $unit = Unit::with('unitType')->lockForUpdate()->findOrFail($data['unit_id']);
+            $this->assertBookable($unit);
 
             $guests = ($data['adults'] ?? 2) + ($data['children'] ?? 0);
             if ($guests > $unit->unitType->capacity) {
@@ -45,10 +46,18 @@ class CreateReservation
                 'holder_phone' => $data['holder_phone'] ?? null,
                 'adults' => $data['adults'] ?? 2,
                 'children' => $data['children'] ?? 0,
-                'total' => $data['total'] ?? $this->pricing->quote($unit->unitType, $data['arrival'], $data['departure']),
+                'total' => $data['total'] ?? $this->pricing->quote($unit, $data['arrival'], $data['departure']),
                 'notes' => $data['notes'] ?? null,
             ]);
         }));
+    }
+
+    /** Una unidad en mantenimiento no admite reservas nuevas (ni que se muevan a ella). */
+    public function assertBookable(Unit $unit): void
+    {
+        if ($unit->maintenance) {
+            throw new UnitNotAvailable(trim("{$unit->name} está en mantenimiento y no admite reservas. {$unit->maintenance_reason}"));
+        }
     }
 
     public function assertFree(Unit $unit, string $arrival, string $departure, ?string $ignoreId = null): void
