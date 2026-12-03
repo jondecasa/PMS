@@ -125,6 +125,10 @@ php artisan serve --port=8000
    - **Hoy**: llegadas, salidas, huéspedes en casa y limpieza.
    - **Planning**: arrastrar para mover reservas, con validación en el servidor y opción de deshacer.
    - **Ficha de reserva**: folio con cargos extra (atajos frecuentes, IVA por categoría y anulación con motivo y autor, nunca borrado), cobro, check-out (exige saldo cero, extras incluidos) y cancelación.
+   - **Limpieza**: tablero por unidad (por limpiar → por revisar → limpia).
+     - Cada cambio queda en un registro: quién, día y hora. Las salidas que dejan la unidad por limpiar también se apuntan.
+     - Cada unidad muestra su último cambio, y abajo está el registro del día, con selector de fecha.
+     - El nombre se guarda en el registro, así que se conserva aunque se borre el usuario.
    - **Check-in**: OCR simulado, firma y pago. Guarda los documentos cifrados y envía el parte a SES.
    - **Check-in online del huésped**: desde la ficha de una reserva confirmada se envía por email (o se copia) un enlace `/checkin/{token}` en el subdominio del alojamiento. El huésped registra documentos, firma y hora de llegada desde el móvil, y recepción recibe los datos ya cargados en el check-in.
 

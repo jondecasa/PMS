@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Housekeeping\Housekeeping;
+use App\Modules\Housekeeping\Models\HousekeepingLog;
 use App\Modules\Properties\Models\Unit;
 use App\Modules\Properties\PropertyAccess;
 use App\Modules\Reservations\Actions\CreateReservation;
@@ -293,9 +295,30 @@ class FrontDeskController extends Controller
             ->where('arrival', '<=', $today)->where('departure', '>=', $today)
             ->get(['unit_id', 'arrival', 'departure', 'status']);
 
+        // Último cambio de cada unidad (quién y cuándo).
+        $last = HousekeepingLog::whereIn('property_id', $ids)->where('created_at', '>=', now()->subDays(30))->orderByDesc('created_at')->limit(2000)
+            ->get(['unit_id', 'to_status', 'source', 'user_name', 'created_at'])->unique('unit_id')->keyBy('unit_id');
+
+        // Registro del día elegido.
+        $day = $request->date('fecha')?->toDateString() ?? $today;
+        $log = HousekeepingLog::with('unit:id,name')->whereIn('property_id', $ids)
+            ->whereBetween('created_at', [$day.' 00:00:00', $day.' 23:59:59'])
+            ->orderByDesc('created_at')->limit(500)->get()
+            ->map(fn (HousekeepingLog $l) => [
+                'id' => $l->id,
+                'at' => $l->created_at->toIso8601String(),
+                'unit' => $l->unit?->name,
+                'property_id' => $l->property_id,
+                'from' => $l->from_status,
+                'to' => $l->to_status,
+                'source' => $l->source,
+                'user' => $l->user_name,
+            ]);
+
         $units = Unit::with('property:id,name', 'unitType:id,name')->whereIn('property_id', $ids)->orderBy('property_id')->orderBy('sort')->get()
-            ->map(function (Unit $u) use ($active, $today) {
+            ->map(function (Unit $u) use ($active, $today, $last) {
                 $mine = $active->where('unit_id', $u->id);
+                $l = $last->get($u->id);
 
                 return [
                     'id' => $u->id,
@@ -306,16 +329,17 @@ class FrontDeskController extends Controller
                     'departure_today' => $mine->contains(fn ($r) => $r->departure->toDateString() === $today),
                     'arrival_today' => $mine->contains(fn ($r) => $r->arrival->toDateString() === $today && $r->status === Reservation::CONFIRMED),
                     'occupied' => $mine->contains(fn ($r) => $r->status === Reservation::CHECKED_IN && $r->departure->toDateString() > $today),
+                    'last_change' => $l ? ['at' => $l->created_at->toIso8601String(), 'user' => $l->user_name, 'source' => $l->source] : null,
                 ];
             });
 
-        return Inertia::render('Housekeeping', ['today' => $today, 'units' => $units]);
+        return Inertia::render('Housekeeping', ['today' => $today, 'day' => $day, 'units' => $units, 'log' => $log]);
     }
 
     public function housekeeping(Request $request, Unit $unit): RedirectResponse
     {
         $data = $request->validate(['status' => ['required', 'in:clean,dirty,inspect']]);
-        $unit->update(['housekeeping_status' => $data['status']]);
+        app(Housekeeping::class)->set($unit, $data['status'], $request->user());
 
         return back();
     }

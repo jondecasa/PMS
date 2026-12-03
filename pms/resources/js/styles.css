@@ -522,3 +522,11 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .pay-prop { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px }
 .pay-prop-head { align-items: center }
 .pay-editor { display: grid; gap: 10px }
+
+/* ---------- registro de limpieza ---------- */
+.hk-tile .hk-who { display: block; font-size: 11.5px; opacity: .85 }
+.hk-log { margin-top: 18px }
+.hk-log-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px }
+.hk-log-head h2 { margin: 0; font-size: 17px }
+.hk-log-head input[type=date] { width: auto }
+.hk-log .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: middle }
