@@ -23,5 +23,5 @@ createInertiaApp({
       </StrictMode>,
     )
   },
-  progress: { color: '#e8553d' },
+  progress: { color: '#b2593e' },
 })

@@ -10,8 +10,8 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <title>@yield('title') · {{ $brand }}</title>
     <style>
-        :root { --brand: #0f4c5c; --accent: #e8553d; --ink: #17242b; --muted: #5d6b72; --bg: #f4f7f7; --panel: #fff; --line: #dbe3e5 }
-        @media (prefers-color-scheme: dark) { :root { --ink: #e8eef0; --muted: #9aaab1; --bg: #0d1b21; --panel: #132830; --line: #24414b } }
+        :root { --brand: #3d5a48; --accent: #b2593e; --ink: #161816; --muted: #646b64; --bg: #f4f3ee; --panel: #fff; --line: #e4e2da }
+        @media (prefers-color-scheme: dark) { :root { --ink: #ebede7; --muted: #9aa298; --bg: #111312; --panel: #191c1a; --line: #2a2f2b } }
         * { box-sizing: border-box }
         body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--ink);
                font: 16px/1.5 Figtree, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif }
@@ -28,7 +28,7 @@
 </head>
 <body>
 <main>
-    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#e8553d"/><path d="M8 22V12l8-5 8 5v10h-5v-6h-6v6z" fill="#fff"/></svg>
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#b2593e"/><path d="M8 22V12l8-5 8 5v10h-5v-6h-6v6z" fill="#fff"/></svg>
     <div class="code">{{ __('Error :code', ['code' => ($code ?? '') ?: (isset($exception) ? $exception->getStatusCode() : 500)]) }}</div>
     <h1>@yield('title')</h1>
     <p>@yield('message')</p>
