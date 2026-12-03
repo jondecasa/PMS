@@ -1,0 +1,148 @@
+<?php
+
+namespace App\Modules\Channels\Channex;
+
+use App\Modules\Channels\ChannelError;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * Cliente de la API de Channex (v1). Una sola clave de API (la del PMS como
+ * socio de Channex) con acceso a las propiedades de todos los clientes.
+ * Documentación: https://docs.channex.io
+ */
+class ChannexClient implements ChannexApi
+{
+    public function __construct(private string $apiKey, private string $baseUrl) {}
+
+    public function simulated(): bool
+    {
+        return false;
+    }
+
+    public function createProperty(array $data): string
+    {
+        return $this->send('post', 'properties', ['property' => array_filter([
+            'title' => $data['title'],
+            'currency' => $data['currency'],
+            'timezone' => $data['timezone'],
+            'country' => 'ES',
+            'city' => $data['city'] ?? null,
+            'address' => $data['address'] ?? null,
+            'property_type' => 'hotel',
+        ])])['data']['id'];
+    }
+
+    public function createRoomType(string $propertyId, string $title, int $count, int $adults): string
+    {
+        return $this->send('post', 'room_types', ['room_type' => [
+            'property_id' => $propertyId,
+            'title' => $title,
+            'count_of_rooms' => $count,
+            'occ_adults' => $adults,
+            'occ_children' => 0,
+            'occ_infants' => 0,
+            'default_occupancy' => $adults,
+        ]])['data']['id'];
+    }
+
+    public function createRatePlan(string $propertyId, string $roomTypeId, string $title, int $adults): string
+    {
+        return $this->send('post', 'rate_plans', ['rate_plan' => [
+            'property_id' => $propertyId,
+            'room_type_id' => $roomTypeId,
+            'title' => $title,
+            'currency' => 'EUR',
+            'sell_mode' => 'per_room',
+            'rate_mode' => 'manual',
+            'options' => [['occupancy' => $adults, 'is_primary' => true, 'rate' => 0]],
+        ]])['data']['id'];
+    }
+
+    public function pushAvailability(string $propertyId, array $values): void
+    {
+        foreach (array_chunk($values, 500) as $chunk) {
+            $this->send('post', 'availability', ['values' => array_map(fn ($v) => ['property_id' => $propertyId] + $v, $chunk)]);
+        }
+    }
+
+    public function pushRestrictions(string $propertyId, array $values): void
+    {
+        foreach (array_chunk($values, 500) as $chunk) {
+            $this->send('post', 'restrictions', ['values' => array_map(fn ($v) => ['property_id' => $propertyId] + $v, $chunk)]);
+        }
+    }
+
+    public function bookingFeed(string $propertyId): array
+    {
+        $data = $this->send('get', 'booking_revisions/feed', ['filter' => ['property_id' => $propertyId]])['data'] ?? [];
+
+        return array_map(fn (array $row) => $this->normalize($row), $data);
+    }
+
+    public function ack(string $revisionId): void
+    {
+        $this->send('post', "booking_revisions/{$revisionId}/ack");
+    }
+
+    /** Revisión de Channex → formato del PMS (ver ChannexApi). */
+    private function normalize(array $row): array
+    {
+        $a = $row['attributes'] ?? [];
+        $c = $a['customer'] ?? [];
+
+        return [
+            'id' => (string) ($row['id'] ?? $a['id']),
+            'booking_id' => (string) $a['booking_id'],
+            'status' => (string) $a['status'],
+            'ota' => (string) ($a['ota_name'] ?? ''),
+            'ota_code' => $a['ota_reservation_code'] ?? null,
+            'arrival' => $a['arrival_date'],
+            'departure' => $a['departure_date'],
+            'amount' => (string) ($a['amount'] ?? '0'),
+            'currency' => $a['currency'] ?? 'EUR',
+            'notes' => $a['notes'] ?? null,
+            'payment_collect' => $a['payment_collect'] ?? null,
+            'customer' => [
+                'name' => trim(($c['name'] ?? '').' '.($c['surname'] ?? '')),
+                'email' => $c['mail'] ?? null,
+                'phone' => $c['phone'] ?? null,
+            ],
+            'rooms' => array_map(fn (array $r) => [
+                'room_type_id' => $r['room_type_id'] ?? null,
+                'rate_plan_id' => $r['rate_plan_id'] ?? null,
+                'arrival' => $r['checkin_date'] ?? $a['arrival_date'],
+                'departure' => $r['checkout_date'] ?? $a['departure_date'],
+                'adults' => (int) ($r['occupancy']['adults'] ?? 2),
+                'children' => (int) ($r['occupancy']['children'] ?? 0) + (int) ($r['occupancy']['infants'] ?? 0),
+                'amount' => (string) ($r['amount'] ?? '0'),
+            ], $a['rooms'] ?? []),
+        ];
+    }
+
+    private function http(): PendingRequest
+    {
+        return Http::baseUrl(rtrim($this->baseUrl, '/'))
+            ->withHeaders(['user-api-key' => $this->apiKey])
+            ->acceptJson()->asJson()->timeout(20)->retry(2, 500, throw: false);
+    }
+
+    private function send(string $method, string $path, array $body = []): array
+    {
+        try {
+            /** @var Response $res */
+            $res = $this->http()->{$method}($path, $body);
+        } catch (ConnectionException $e) {
+            throw new ChannelError(__('No se pudo conectar con Channex: :error', ['error' => $e->getMessage()]), 0, $e);
+        }
+        if ($res->failed()) {
+            $errors = $res->json('errors');
+            $detail = is_array($errors) ? json_encode($errors, JSON_UNESCAPED_UNICODE) : $res->body();
+            throw new ChannelError(__('Channex respondió :status: :detail', ['status' => $res->status(), 'detail' => mb_substr((string) $detail, 0, 400)]));
+        }
+
+        return $res->json() ?? [];
+    }
+}

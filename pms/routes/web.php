@@ -145,6 +145,17 @@ Route::middleware('tenant')->group(function () {
             Route::post('tarifas/temporadas', [\App\Http\Controllers\Web\RatesController::class, 'storeSeason']);
             Route::put('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'updateSeason']);
             Route::delete('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'destroySeason']);
+            // Canales: conexión con Channex de cada alojamiento.
+            Route::prefix('canales/{property}')->controller(\App\Http\Controllers\Web\ChannelsController::class)->group(function () {
+                Route::post('/', 'connect')->middleware('throttle:10,1');
+                Route::delete('/', 'disconnect');
+                Route::put('activa', 'toggle');
+                Route::post('estructura', 'structure')->middleware('throttle:10,1');
+                Route::put('correspondencias', 'mapping');
+                Route::post('enviar', 'push')->middleware('throttle:10,1');
+                Route::post('recibir', 'pull')->middleware('throttle:20,1');
+                Route::post('simular', 'simulate')->middleware('throttle:30,1');
+            });
             Route::post('equipo', [SettingsController::class, 'storeUser']);
             Route::put('equipo/{user}', [SettingsController::class, 'updateUser']);
             Route::post('suscripcion/metodo-pago', [\App\Http\Controllers\Web\SubscriptionController::class, 'setup']);

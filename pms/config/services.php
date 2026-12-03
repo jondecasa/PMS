@@ -47,4 +47,12 @@ return [
         'connect_webhook_secret' => env('STRIPE_CONNECT_WEBHOOK_SECRET'), // whsec_… (cobros a huéspedes, Connect)
     ],
 
+    // Channel manager. Sin CHANNEX_API_KEY funciona en modo simulado.
+    'channex' => [
+        'api_key' => env('CHANNEX_API_KEY'),
+        'base_url' => env('CHANNEX_BASE_URL', 'https://staging.channex.io/api/v1'), // producción: https://app.channex.io/api/v1
+        'webhook_secret' => env('CHANNEX_WEBHOOK_SECRET'), // valor de la cabecera X-Channex-Secret del webhook en Channex
+        'horizon' => (int) env('CHANNEX_HORIZON_DAYS', 365),
+    ],
+
 ];

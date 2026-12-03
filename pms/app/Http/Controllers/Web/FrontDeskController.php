@@ -180,7 +180,7 @@ class FrontDeskController extends Controller
             'holder_phone' => ['nullable', 'string', 'max:32'],
             'adults' => ['required', 'integer', 'min:1', 'max:20'],
             'children' => ['nullable', 'integer', 'min:0', 'max:20'],
-            'channel' => ['required', 'in:direct,booking,airbnb,expedia'],
+            'channel' => ['required', 'in:direct,booking,airbnb,expedia,other'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'rate_plan_id' => ['nullable', 'uuid'],
             'override_restrictions' => ['sometimes', 'nullable', 'boolean'],

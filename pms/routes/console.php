@@ -29,3 +29,10 @@ Schedule::command('billing:charge', ['--period' => now()->subMonthNoOverflow()->
 | sus habitaciones ocupadas. Una vez al día por alojamiento.
 */
 Schedule::command('housekeeping:stayovers')->hourlyAt(1)->onOneServer()->withoutOverlapping();
+
+/*
+| Channex: cada minuto se envían los cambios de disponibilidad y precios
+| apuntados y se recogen las reservas nuevas (además del webhook, por si se
+| pierde alguno).
+*/
+Schedule::command('channex:sync')->everyMinute()->onOneServer()->withoutOverlapping();
