@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react'
+import { Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
 import { eur } from '../lib'
@@ -15,11 +15,40 @@ interface Sub {
   history: { period: string; billable_units: number; properties: number; monthly_amount: string; price_list: string }[]
   billing: {
     mode: 'stripe' | 'simulated'; status: 'no_method' | 'active' | 'past_due'; payment_method: string | null; email: string | null
-    charges: { period: string; net: string; vat: string; total: string; status: string; status_label: string; hosted_invoice_url: string | null; failure_message: string | null }[]
+    charges: { id: number; period: string; net: string; vat: string; total: string; status: string; status_label: string; hosted_invoice_url: string | null; failure_message: string | null; invoice_number: string | null }[]
+    details: { name: string | null; tax_id: string | null; address: string | null; country: string; custom: boolean } | null
   }
 }
 
 // ---------- suscripción ----------
+
+/** Datos fiscales con los que se emite la factura de la suscripción. */
+function BillingDetails({ d }: { d: NonNullable<Sub['billing']['details']> }) {
+  const [open, setOpen] = useState(false)
+  const f = useForm({ billing_name: d.name ?? '', billing_tax_id: d.tax_id ?? '', billing_address: d.address ?? '', billing_country: d.country ?? 'ES' })
+  return (
+    <div className="role-box">
+      <p className="role-help">
+        <b>Facturamos a:</b> {d.name ?? '—'} · NIF {d.tax_id ?? <span className="err">sin NIF</span>}{d.address ? ` · ${d.address}` : ''}
+        {!d.custom && d.tax_id && ' (tomado de tu primera sociedad)'}
+      </p>
+      {!d.tax_id && <p className="err">Sin NIF solo podemos emitir factura simplificada (hasta 400 €). Añade tus datos fiscales.</p>}
+      {!open ? (
+        <button className="btn sm ghost" onClick={() => setOpen(true)}>Cambiar datos de facturación</button>
+      ) : (
+        <form className="grid2" onSubmit={e => { e.preventDefault(); f.put('/configuracion/suscripcion/datos', { preserveScroll: true, onSuccess: () => setOpen(false) }) }}>
+          <label>Razón social<input value={f.data.billing_name} onChange={e => f.setData('billing_name', e.target.value)} /><Err m={f.errors.billing_name} /></label>
+          <label>NIF<input value={f.data.billing_tax_id} onChange={e => f.setData('billing_tax_id', e.target.value.toUpperCase())} /><Err m={f.errors.billing_tax_id} /></label>
+          <label className="span2">Dirección fiscal<input value={f.data.billing_address} onChange={e => f.setData('billing_address', e.target.value)} /></label>
+          <div className="row gap span2">
+            <button className="btn sm primary" disabled={f.processing}>Guardar</button>
+            <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}>Cancelar</button>
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
 
 /** Cobro con Stripe: método de pago, portal y recibos mensuales. */
 function Billing({ b }: { b: Sub['billing'] }) {
@@ -37,13 +66,16 @@ function Billing({ b }: { b: Sub['billing'] }) {
         <button className="btn sm primary" disabled={busy} onClick={() => go('/configuracion/suscripcion/metodo-pago')}>{b.payment_method ? 'Cambiar método de pago' : 'Añadir tarjeta o domiciliación'}</button>
         {b.payment_method && <button className="btn sm ghost" disabled={busy} onClick={() => go('/configuracion/suscripcion/portal')}>Recibos y datos de pago</button>}
       </div>
+      {b.details && <BillingDetails d={b.details} />}
       {b.charges.length > 0 && (
         <table className="data">
-          <thead><tr><th>Mes</th><th className="num">Base</th><th className="num">IVA</th><th className="num">Total</th><th>Estado</th></tr></thead>
+          <thead><tr><th>Mes</th><th>Factura</th><th className="num">Base</th><th className="num">IVA</th><th className="num">Total</th><th>Estado</th></tr></thead>
           <tbody>
             {b.charges.map(c => (
               <tr key={c.period}>
-                <td>{c.period}</td><td className="num">{eur(c.net)}</td><td className="num">{eur(c.vat)}</td><td className="num">{eur(c.total)}</td>
+                <td>{c.period}</td>
+                <td>{c.invoice_number ? <Link href={`/configuracion/suscripcion/facturas/${c.id}`}>{c.invoice_number}</Link> : <span className="muted">—</span>}</td>
+                <td className="num">{eur(c.net)}</td><td className="num">{eur(c.vat)}</td><td className="num">{eur(c.total)}</td>
                 <td>
                   <span className={`charge-st ${c.status}`}>{c.status_label}</span>
                   {c.failure_message && <small className="muted"> · {c.failure_message}</small>}

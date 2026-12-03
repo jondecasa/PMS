@@ -76,9 +76,14 @@ class SettingsController extends Controller
                 'status' => $entry?->billing_status ?? 'no_method',
                 'payment_method' => $entry?->payment_method,
                 'email' => $entry?->billing_email,
+                // Datos con los que se emitirá la factura (los suyos o, si no, los de su primera sociedad).
+                'details' => $entry ? [
+                    ...app(\App\Modules\Billing\PlatformInvoicer::class)->customerData($entry),
+                    'custom' => (bool) $entry->billing_tax_id,
+                ] : null,
                 'charges' => \App\Modules\Billing\SubscriptionCharge::where('tenant_id', $tenant->id)->orderByDesc('period')->limit(12)->get()
                     ->map(fn ($c) => [
-                        ...$c->only('period', 'net', 'vat', 'total', 'status', 'hosted_invoice_url', 'failure_message'),
+                        ...$c->only('id', 'period', 'net', 'vat', 'total', 'status', 'hosted_invoice_url', 'failure_message', 'invoice_number'),
                         'status_label' => \App\Modules\Billing\SubscriptionCharge::STATUS[$c->status] ?? $c->status,
                     ]),
             ],

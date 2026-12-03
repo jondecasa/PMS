@@ -29,7 +29,7 @@ const STATUS = { issued: 'Vigente', rectified: 'Rectificada', voided: 'Anulada' 
 const AEAT = { pending: 'Pendiente de envío', sent: 'Enviado', accepted: 'Aceptado', rejected: 'Rechazado' } as Record<string, string>
 
 /** Factura imprimible con QR tributario y leyenda VERI*FACTU. */
-export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode }: Props) {
+export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, readonly = false, back_url = '/facturas' }: Props & { readonly?: boolean; back_url?: string }) {
   const [action, setAction] = useState<'rectify' | 'void' | null>(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -45,9 +45,9 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode }: Props)
     <div className="invoice-page">
       <Head title={`Factura ${i.number}`} />
       <nav className="invoice-tools no-print">
-        <Link href="/facturas" className="btn ghost">← Facturas</Link>
+        <Link href={back_url} className="btn ghost">← {readonly ? 'Suscripción' : 'Facturas'}</Link>
         <span className="grow" />
-        {can('invoices.correct') && i.status === 'issued' && i.type.startsWith('F') && (
+        {!readonly && can('invoices.correct') && i.status === 'issued' && i.type.startsWith('F') && (
           <>
             <button className="btn ghost" onClick={() => setAction('rectify')}>Rectificar</button>
             <button className="btn ghost" onClick={() => setAction('void')}>Anular</button>
@@ -145,7 +145,7 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode }: Props)
         {i.void_reason && <p className="inv-note">Anulada: {i.void_reason}</p>}
       </article>
 
-      <section className="inv-records no-print">
+      {!readonly && <section className="inv-records no-print">
         <h2>Registros Verifactu</h2>
         {mode === 'simulated' && <p className="banner warn-banner">Modo simulado: los registros no se envían a la AEAT. El envío real requiere el certificado electrónico de la sociedad.</p>}
         {i.records.map(r => (
@@ -162,7 +162,7 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode }: Props)
           </details>
         ))}
         {alta && <p className="small muted">QR: <a href={qr_url}>{qr_url}</a></p>}
-      </section>
+      </section>}
     </div>
   )
 }

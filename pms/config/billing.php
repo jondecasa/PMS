@@ -23,6 +23,18 @@ return [
 
     'current' => '2026-12-v2',
 
+    /*
+    | Emisor de las facturas de la suscripción: la empresa del PMS, dada de
+    | alta como un cliente más ("plataforma") con su sociedad fiscal. Así sus
+    | facturas usan el mismo Verifactu (numeración, huella, QR, rectificativas).
+    | Se crea con: php artisan platform:setup "Razón social SL" B12345678
+    */
+    'issuer' => [
+        'tenant' => env('PLATFORM_TENANT', 'plataforma'),
+        // Factura simplificada para servicios (no hostelería): hasta 400 € (RD 1619/2012, art. 4.1).
+        'simplified_limit' => '400.00',
+    ],
+
     'price_lists' => [
         // Fijo de 99 € + escalado habitación a habitación: la 1.ª a 10 €, cada
         // una ~0,10 € menos (6 € repartidos en 59 pasos) hasta la 60.ª a 4 €,

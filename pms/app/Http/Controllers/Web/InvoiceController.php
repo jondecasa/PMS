@@ -60,7 +60,13 @@ class InvoiceController extends Controller
     {
         $invoice->load('lines', 'legalEntity', 'property', 'rectified:id,number,issue_date', 'records', 'reservation:id,code,holder_name');
 
-        return Inertia::render('InvoiceView', [
+        return Inertia::render('InvoiceView', self::viewProps($invoice));
+    }
+
+    /** Datos de la factura para la vista imprimible (también la usa el cliente para sus facturas de suscripción). */
+    public static function viewProps(Invoice $invoice): array
+    {
+        return [
             'invoice' => [
                 ...$invoice->only('id', 'number', 'type', 'description', 'customer_name', 'customer_tax_id', 'customer_address', 'customer_country',
                     'base_total', 'vat_total', 'total', 'status', 'void_reason', 'rectification_reason'),
@@ -77,7 +83,7 @@ class InvoiceController extends Controller
             'qr_svg' => QrCode::svg($invoice),
             'qr_url' => QrCode::url($invoice),
             'mode' => config('verifactu.mode'),
-        ]);
+        ];
     }
 
     public function storeForReservation(Request $request, Reservation $reservation): RedirectResponse

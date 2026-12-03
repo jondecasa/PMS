@@ -25,6 +25,7 @@ class StripeBillingTest extends TestCase
     {
         parent::setUp();
         Cell::create(['id' => config('cells.id'), 'name' => 'local', 'region' => 'eu', 'base_url' => 'http://x', 'capacity' => 50]);
+        $this->makePlatform(); // emisora de las facturas de suscripción
         $this->a = $this->makeTenantWithData('a'); // 2 unidades
         $this->entry = DirectoryTenant::create(['id' => $this->a['tenant']->id, 'slug' => 'a', 'name' => 'Hotel A', 'cell_id' => config('cells.id'), 'price_list' => '2026-12-v2']);
         $this->gw = new FakeGateway;
@@ -92,10 +93,11 @@ class StripeBillingTest extends TestCase
         $this->assertNotNull($c->paid_at);
 
         [, $args] = $this->gw->calls[array_key_last($this->gw->calls)];
-        [$customer, $lines, $vat] = $args;
+        [$customer, $lines] = $args;
         $this->assertSame('cus_test_a', $customer);
-        $this->assertSame(21, $vat);
-        $this->assertSame(11890, array_sum(array_column($lines, 'amount_cents')));
+        // Stripe cobra exactamente la factura legal: bases + línea de IVA.
+        $this->assertSame(14387, array_sum(array_column($lines, 'amount_cents')));
+        $this->assertSame(['description' => 'IVA 21 %', 'amount_cents' => 2497], end($lines));
         $this->assertSame('Cuota fija mensual', $lines[0]['description']);
         $this->assertStringContainsString('Habitaciones 1–2 (escalado de 10,00 € a 9,90 €)', $lines[1]['description']);
     }

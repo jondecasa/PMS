@@ -216,7 +216,7 @@ La cuota es un fijo por cuenta más un precio por unidad (habitación, apartamen
 
 ### Cobro con Stripe
 
-La tarifa la calcula el PMS y Stripe solo cobra. Cada mes se crea en Stripe una factura con las líneas del cliente (cuota fija, escalado de habitaciones y el IVA del 21 % como TaxRate) y se cobra automáticamente a su tarjeta o domiciliación SEPA.
+La tarifa la calcula el PMS y Stripe solo cobra. Cada mes se crea en Stripe una factura con las líneas del cliente de la factura legal (cuota fija, escalado de habitaciones y la cuota de IVA como línea) y se cobra automáticamente a su tarjeta o domiciliación SEPA.
 
 - **Método de pago:** el propietario lo añade en Configuración → Suscripción. Se usa Stripe Checkout en modo `setup`, con tarjeta o SEPA. «Recibos y datos de pago» abre el portal de cliente de Stripe.
 - **Cobro mensual:** `php artisan billing:charge [--period=AAAA-MM]` cobra a partir de la foto de uso (`billing:snapshot`). El planificador lo lanza el día 1 de cada mes y reintenta el día 8 (`routes/console.php`).
@@ -236,8 +236,21 @@ La tarifa la calcula el PMS y Stripe solo cobra. Cada mes se crea en Stripe una 
 3. Copia el `whsec_…` que te da en `STRIPE_WEBHOOK_SECRET`.
 4. Activa el portal de cliente en el panel de Stripe.
 
+### Factura legal de la suscripción (Verifactu)
+
+La empresa del PMS factura a sus clientes con el mismo módulo Verifactu: numeración, huella encadenada, QR, inmutabilidad y rectificativas.
+
+- **La empresa emisora** se da de alta como un cliente más, `plataforma` (configurable con `PLATFORM_TENANT`), con su sociedad fiscal: `php artisan platform:setup "Razón social SL" B12345678 --address=… --city=…`. Su personal entra en `plataforma.dominio` y gestiona esas facturas en «Facturas». La plataforma no se cobra a sí misma.
+- **Orden:** primero se emite la factura legal (también sin método de pago, porque el servicio ya se prestó) y después Stripe cobra **exactamente** sus importes. El IVA va como línea propia con la cuota de la factura, sin `TaxRate` de Stripe, para que no haya ni un céntimo de diferencia. La factura de Stripe es solo el recibo de cobro.
+- **Datos del cliente:**
+  - Los rellena el propietario en Suscripción. Si no, se toman de su primera sociedad.
+  - Con NIF se emite factura completa (F1).
+  - Sin NIF solo se emite simplificada (F2) hasta 400 €, el límite para servicios. Por encima no se factura ni se cobra hasta tener los datos.
+- **El cliente** ve e imprime sus facturas desde Suscripción, en solo lectura y sin los registros internos. Nadie más puede verlas.
+- **Rectificativas:** niegan la base y la cuota exactas de la original, sin recalcular. Esto aplica a cualquier factura.
+- **Demo:** el emisor tiene datos provisionales («PENDIENTE - Empresa del PMS SL», B00000000). Usuario: `admin@plataforma.test` / `password`.
+
 **Pendiente:**
-- La factura legal de la suscripción. La de Stripe sirve de recibo, pero la empresa del PMS también debe facturar con Verifactu a sus clientes españoles.
 - El pago anual.
 - La suspensión por impago prolongado.
 

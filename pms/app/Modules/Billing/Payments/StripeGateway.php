@@ -2,7 +2,6 @@
 
 namespace App\Modules\Billing\Payments;
 
-use Illuminate\Support\Facades\Cache;
 use Stripe\Exception\CardException;
 use Stripe\StripeClient;
 
@@ -11,8 +10,9 @@ use Stripe\StripeClient;
  *
  * - Método de pago: Checkout en modo "setup" (tarjeta o adeudo SEPA) y se
  *   fija como método por defecto de las facturas del cliente.
- * - Cobro: factura de Stripe con una línea por concepto y el IVA como
- *   TaxRate; cobro automático. SEPA se confirma días después por webhook.
+ * - Cobro: factura de Stripe con las líneas de la factura legal (Verifactu),
+ *   incluida la cuota de IVA como línea, para cobrar exactamente lo facturado.
+ *   Cobro automático; SEPA se confirma días después por webhook.
  * - Todas las escrituras llevan clave de idempotencia: un reintento nunca
  *   crea un segundo cliente, factura o cobro.
  */
@@ -76,10 +76,8 @@ class StripeGateway implements PaymentGateway
         ])->url;
     }
 
-    public function chargeInvoice(string $customerId, array $lines, int $vatRate, string $description, array $metadata, string $idempotencyKey): array
+    public function chargeInvoice(string $customerId, array $lines, string $description, array $metadata, string $idempotencyKey): array
     {
-        $taxRate = $this->taxRate($vatRate);
-
         $invoice = $this->stripe->invoices->create([
             'customer' => $customerId,
             'currency' => 'eur',
@@ -97,7 +95,6 @@ class StripeGateway implements PaymentGateway
                 'currency' => 'eur',
                 'amount' => $line['amount_cents'],
                 'description' => $line['description'],
-                'tax_rates' => [$taxRate],
             ], ['idempotency_key' => "{$idempotencyKey}-line-{$i}"]);
         }
 
@@ -123,18 +120,5 @@ class StripeGateway implements PaymentGateway
 
         // SEPA: queda "open" hasta que el banco confirma (llega por webhook invoice.paid).
         return ['id' => $inv->id, 'status' => $inv->status === 'paid' ? 'paid' : 'open', 'hosted_url' => $inv->hosted_invoice_url, 'failure' => null];
-    }
-
-    /** TaxRate del IVA: el configurado o uno creado una vez y recordado. */
-    private function taxRate(int $rate): string
-    {
-        return config('services.stripe.tax_rate_id') ?: Cache::rememberForever("stripe:tax-rate:{$rate}", fn () => $this->stripe->taxRates->create([
-            'display_name' => 'IVA',
-            'percentage' => $rate,
-            'inclusive' => false,
-            'country' => 'ES',
-            'jurisdiction' => 'ES',
-            'description' => "IVA {$rate} %",
-        ], ['idempotency_key' => "tax-rate-iva-{$rate}"])->id);
     }
 }

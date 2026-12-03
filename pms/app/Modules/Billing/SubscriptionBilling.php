@@ -4,6 +4,7 @@ namespace App\Modules\Billing;
 
 use App\Directory\Models\DirectoryTenant;
 use App\Modules\Billing\Payments\PaymentGateway;
+use App\Modules\Invoicing\InvoicingError;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -22,7 +23,7 @@ class SubscriptionBilling
 {
     public const VAT_RATE = 21;
 
-    public function __construct(private PaymentGateway $gateway) {}
+    public function __construct(private PaymentGateway $gateway, private PlatformInvoicer $invoicer) {}
 
     public function mode(): string
     {
@@ -76,6 +77,17 @@ class SubscriptionBilling
         if (in_array($charge->status, ['paid', 'open', 'void'], true)) {
             return $charge; // ya cobrado o en curso: nunca dos veces
         }
+
+        // 1) Factura legal (Verifactu) antes de cobrar: el servicio ya se prestó,
+        //    se factura aunque aún no haya método de pago. Una sola vez por cobro.
+        try {
+            $charge = $this->invoicer->issueFor($charge, $t);
+        } catch (InvoicingError $e) {
+            $charge->update(['status' => 'pending', 'failure_message' => 'Sin factura: '.$e->getMessage()]);
+
+            return $charge->refresh(); // sin factura no se cobra
+        }
+
         if (! $t->stripe_customer_id || ! $t->payment_method) {
             $charge->update(['status' => 'pending', 'failure_message' => 'Sin método de pago.']);
 
@@ -86,12 +98,16 @@ class SubscriptionBilling
         $key = "subscription-{$t->id}-{$period}";
         $result = $charge->stripe_invoice_id
             ? $this->gateway->retryInvoice($charge->stripe_invoice_id, "{$key}-retry-{$charge->attempts}")
+            // 2) Stripe cobra EXACTAMENTE la factura: sus bases y su cuota de IVA como
+            //    línea propia (sin que Stripe recalcule impuestos ni redondee distinto).
             : $this->gateway->chargeInvoice(
                 $t->stripe_customer_id,
-                array_map(fn ($l) => ['description' => $l['description'], 'amount_cents' => self::cents($l['amount'])], $charge->lines),
-                self::VAT_RATE,
-                "Suscripción PMS {$period} · {$snapshot->billable_units} unidades",
-                ['tenant_id' => $t->id, 'period' => $period, 'billing_email' => (string) $t->billing_email],
+                [
+                    ...array_map(fn ($l) => ['description' => $l['description'], 'amount_cents' => self::cents($l['amount'])], $charge->lines),
+                    ['description' => 'IVA '.self::VAT_RATE.' %', 'amount_cents' => self::cents((string) $charge->vat)],
+                ],
+                "Factura {$charge->invoice_number} · suscripción PMS {$period} · {$snapshot->billable_units} unidades",
+                ['tenant_id' => $t->id, 'period' => $period, 'invoice_number' => (string) $charge->invoice_number, 'billing_email' => (string) $t->billing_email],
                 $key,
             );
 
