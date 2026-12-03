@@ -40,7 +40,7 @@ class MoveReservation
                 'arrival' => $arrival,
                 'departure' => $departure,
             ]);
-            if ($reservation->channel === 'direct') {
+            if (in_array($reservation->channel, Reservation::OWN_CHANNELS, true)) {
                 // Mismo plan y mismas personas, con los precios de las nuevas fechas o unidad.
                 $plan = $reservation->rate_plan_id ? \App\Modules\Rates\Models\RatePlan::find($reservation->rate_plan_id) : null;
                 $quote = $this->rates->quote($unit, $arrival, $departure, $reservation->adults, $reservation->children ?? 0, $plan);

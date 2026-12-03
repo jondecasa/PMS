@@ -93,7 +93,7 @@ class ReportsController extends Controller
     /** @return array{0: array<int, string>, 1: array<int, array<int, mixed>>} */
     private function table(string $report, array $d): array
     {
-        $channel = fn (string $c) => __(['direct' => 'Directa', 'booking' => 'Booking.com', 'airbnb' => 'Airbnb', 'expedia' => 'Expedia', 'other' => 'Otro canal'][$c] ?? $c);
+        $channel = fn (string $c) => __(['direct' => 'Directa', 'web' => 'Web propia', 'booking' => 'Booking.com', 'airbnb' => 'Airbnb', 'expedia' => 'Expedia', 'other' => 'Otro canal'][$c] ?? $c);
 
         return match ($report) {
             'ocupacion' => [

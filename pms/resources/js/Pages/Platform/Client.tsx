@@ -19,6 +19,8 @@ interface Props {
     quote: { monthly: string; net: string; cycle: string } | null
     charges: Charge[]
     snapshots: { period: string; billable_units: number; properties: number; monthly_amount: string; price_list: string }[]
+    booking_css: string | null
+    booking_urls: { name: string; url: string }[]
   }
   price_lists: { version: string; name: string; is_current: boolean }[]
 }
@@ -151,7 +153,27 @@ export default function PlatformClient({ client: c, price_lists }: Props) {
             </tbody>
           </table>
         )}
+
+        <BookingCss c={c} />
       </section>
     </Layout>
+  )
+}
+
+/** CSS propio del motor de reservas del cliente: se añade a sus páginas públicas de reserva. */
+function BookingCss({ c }: { c: Props['client'] }) {
+  const f = useForm({ booking_css: c.booking_css ?? '' })
+  return (
+    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/plataforma/clientes/${c.id}/css`, { preserveScroll: true }) }}>
+      <header><h3>{t('Estilo del motor de reservas')}</h3></header>
+      <p className="small muted">{t('CSS que se añade a las páginas de reserva de este cliente, para adaptarlas a su web (colores, tipografía, logo…). La página usa las variables --brand, --bg, --ink y la clase .booking-page.')}</p>
+      <textarea className="code" rows={10} spellCheck={false} value={f.data.booking_css} onChange={e => f.setData('booking_css', e.target.value)}
+        placeholder={':root { --brand: #0f4c81; }\n.booking-page h1 { font-family: Georgia, serif; }'} aria-label={t('CSS propio')} />
+      {f.errors.booking_css && <span className="err">{f.errors.booking_css}</span>}
+      <div className="row gap wrap">
+        <button className="btn primary" disabled={f.processing || !f.isDirty}>{t('Guardar')}</button>
+        {c.booking_urls.map(u => <a key={u.url} className="btn ghost sm" href={u.url} target="_blank" rel="noreferrer">{u.name} ↗</a>)}
+      </div>
+    </form>
   )
 }

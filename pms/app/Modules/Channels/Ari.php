@@ -32,7 +32,7 @@ class Ari
 
         $busy = [];
         $end = CarbonImmutable::parse($to)->addDay()->toDateString();
-        Reservation::where('property_id', $property->id)->whereIn('status', Reservation::BLOCKING)
+        Reservation::where('property_id', $property->id)->whereIn('status', Reservation::OCCUPYING)
             ->between($from, $end)->get(['unit_id', 'arrival', 'departure'])
             ->each(function (Reservation $r) use (&$busy, $typeOf, $from, $to) {
                 $type = $typeOf[$r->unit_id] ?? null;

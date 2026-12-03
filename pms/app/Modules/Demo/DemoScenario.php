@@ -92,6 +92,27 @@ class DemoScenario
             ]);
         }
 
+        $this->enableBookingEngine();
+
         return $i;
+    }
+
+    /**
+     * Motor de reservas listo para enseñar: cuenta de cobro simulada en cada
+     * sociedad (solo si no hay Stripe de verdad configurado) y la página de
+     * reservas activa en cada alojamiento.
+     */
+    private function enableBookingEngine(): void
+    {
+        if (config('services.stripe.secret')) {
+            return;
+        }
+        foreach (\App\Modules\Properties\Models\LegalEntity::all() as $entity) {
+            \App\Modules\Payments\Models\PaymentAccount::firstOrCreate(
+                ['legal_entity_id' => $entity->id, 'property_id' => null],
+                ['provider' => 'stripe', 'status' => 'active', 'stripe_account_id' => 'acct_demo_'.substr($entity->id, -8), 'environment' => 'test'],
+            );
+        }
+        \App\Modules\Properties\Models\Property::whereNotNull('legal_entity_id')->update(['booking_enabled' => true]);
     }
 }
