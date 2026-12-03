@@ -5,6 +5,7 @@ import { useUi } from './Layout'
 import FolioSection from './FolioSection'
 import InvoiceBox from './InvoiceBox'
 import CardPayments from './CardPayments'
+import GuestEmailsBox from './GuestEmailsBox'
 import { useCan } from './useCan'
 import { t, tn } from '../i18n'
 
@@ -115,6 +116,8 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
                   <small className="muted">{t('El enlace caduca el día de salida. Generar uno nuevo anula el anterior.')}</small>
                 </div>
               )}
+
+              <GuestEmailsBox r={r} onChanged={load} />
 
               <FolioSection r={{ ...r, folio_open: r.folio_open && can('folio.manage') }} busy={busy} act={act} errors={errors} />
               <CardPayments r={r} onChanged={load} />

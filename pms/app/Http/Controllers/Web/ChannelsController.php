@@ -210,6 +210,7 @@ class ChannelsController extends Controller
             'booking_id' => $bookingId, 'status' => $status, 'ota' => $ota, 'ota_code' => $code,
             'arrival' => $arrival, 'departure' => $departure, 'amount' => $amount, 'currency' => 'EUR', 'notes' => null,
             'payment_collect' => $ota === 'Booking.com' ? 'property' : 'ota',
+            'locale' => in_array($first, ['Lucía', 'Javier'], true) ? 'es' : 'en',
             'customer' => ['name' => trim("$first $last"), 'email' => Str::slug($first).'@example.com', 'phone' => null],
             'rooms' => $room ? [$room + ['arrival' => $arrival, 'departure' => $departure, 'adults' => 2, 'children' => 0, 'amount' => $amount]] : [],
         ];

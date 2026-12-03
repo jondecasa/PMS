@@ -122,6 +122,9 @@ class FrontDeskController extends Controller
             // Plan de tarifa y precio de cada noche tal como se calculó.
             'rate_plan' => $reservation->ratePlan?->name,
             'nightly' => $reservation->nightly,
+            // Emails al huésped enviados (y los que fallaron).
+            'emails' => \App\Modules\GuestEmails\Models\GuestEmailLog::with('user:id,name')->where('reservation_id', $reservation->id)->orderByDesc('created_at')->get()
+                ->map(fn ($l) => [...$l->only('id', 'kind', 'manual', 'to', 'subject', 'status', 'error'), 'user' => $l->user?->name, 'at' => $l->created_at->toIso8601String()]),
             'balance' => $this->desk->balance($reservation),
             'folio_open' => in_array($reservation->status, Folio::OPEN, true) && ! $reservation->invoice_id,
             'invoice' => $reservation->invoice?->only('id', 'number', 'type', 'total', 'status'),
@@ -181,6 +184,7 @@ class FrontDeskController extends Controller
             'adults' => ['required', 'integer', 'min:1', 'max:20'],
             'children' => ['nullable', 'integer', 'min:0', 'max:20'],
             'channel' => ['required', 'in:direct,booking,airbnb,expedia,other'],
+            'locale' => ['nullable', 'in:es,en'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'rate_plan_id' => ['nullable', 'uuid'],
             'override_restrictions' => ['sometimes', 'nullable', 'boolean'],

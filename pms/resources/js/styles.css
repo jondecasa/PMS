@@ -592,3 +592,17 @@ fieldset.plans legend { font-size: 13px; font-weight: 600; color: var(--muted); 
 .channel-notice { background: color-mix(in srgb, #c4952f 12%, var(--bg)); border: 1px solid color-mix(in srgb, #c4952f 35%, var(--line)); border-radius: var(--r); padding: 10px 14px; font-size: 14px; margin: 0 }
 .channel-log td { vertical-align: top; font-size: 14px }
 .channel-log tr.bad td { background: color-mix(in srgb, var(--hot) 6%, transparent) }
+
+/* ---------- emails al huésped ---------- */
+.email-body { font-family: inherit; font-size: 14px; line-height: 1.5; resize: vertical }
+.placeholders { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.chip-btn { font: 12px ui-monospace, monospace; padding: 3px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); cursor: pointer }
+.chip-btn:hover { border-color: var(--brand) }
+.email-preview { display: grid; gap: 6px; border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; background: color-mix(in srgb, var(--brand) 4%, var(--bg)) }
+.email-preview pre { margin: 0; white-space: pre-wrap; font-family: inherit; font-size: 14px; line-height: 1.5 }
+.emails-box { display: grid; gap: 8px }
+.email-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.email-log li { display: grid; gap: 1px; font-size: 14px; padding-left: 10px; border-left: 3px solid var(--ok) }
+.email-log li.failed, .email-log li.skipped { border-left-color: var(--hot) }
+label.inline { display: flex; align-items: center; gap: 6px; font-weight: 500 }
+.emails-box select { width: auto; min-width: 0 }

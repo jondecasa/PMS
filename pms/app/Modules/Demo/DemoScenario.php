@@ -23,7 +23,7 @@ class DemoScenario
     public const GUESTS = ['Marta Gil', 'Andrés Vidal', 'Lucía Martín', 'Pierre Lefèvre', 'Emma Schneider', 'Carmen Ruiz', 'John Miller', 'Sofía Puig', 'Giulia Romano', 'Diego Fernández'];
 
     /** Tablas de operativa, en orden de borrado (hijas antes que padres). */
-    private const WIPE = ['guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'housekeeping_logs'];
+    private const WIPE = ['guest_email_logs', 'guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'housekeeping_logs'];
 
     public function __construct(private CreateReservation $create, private TenantContext $context) {}
 
@@ -39,7 +39,8 @@ class DemoScenario
             throw new RuntimeException("La cuenta {$tenant->slug} no es de demostración: no se regenera.");
         }
 
-        return $this->context->run($tenant, fn () => DB::transaction(function () use ($tenant) {
+        // Sin emails automáticos a los huéspedes de mentira.
+        return \App\Modules\GuestEmails\GuestEmails::muted(fn () => $this->context->run($tenant, fn () => DB::transaction(function () use ($tenant) {
             foreach (self::WIPE as $table) {
                 // Con el cliente activo y filtrando por él: aunque falle RLS, solo toca esta cuenta.
                 DB::table($table)->where('tenant_id', $tenant->id)->delete();
@@ -47,7 +48,7 @@ class DemoScenario
             Unit::query()->update(['housekeeping_status' => 'clean']);
 
             return $this->populate();
-        }));
+        })));
     }
 
     /** Crea las reservas de demo en las unidades disponibles. Requiere cliente activo. */
