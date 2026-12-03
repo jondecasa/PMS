@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Modules\Demo;
+
+use App\Modules\Properties\Models\Unit;
+use App\Modules\Reservations\Actions\CreateReservation;
+use App\Modules\Reservations\Models\Reservation;
+use App\Tenancy\Models\Tenant;
+use App\Tenancy\TenantContext;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+/**
+ * Escenario de demostración: reservas repartidas alrededor de hoy (dos días
+ * atrás y tres semanas adelante), con estados coherentes con las fechas.
+ *
+ * regenerate() borra la operativa de una cuenta DEMO y la vuelve a montar con
+ * las fechas de hoy. Conserva la configuración: sociedades, alojamientos,
+ * tipologías, unidades, equipo y cuentas de cobro.
+ */
+class DemoScenario
+{
+    public const GUESTS = ['Marta Gil', 'Andrés Vidal', 'Lucía Martín', 'Pierre Lefèvre', 'Emma Schneider', 'Carmen Ruiz', 'John Miller', 'Sofía Puig', 'Giulia Romano', 'Diego Fernández'];
+
+    /** Tablas de operativa, en orden de borrado (hijas antes que padres). */
+    private const WIPE = ['guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'invoices', 'invoice_series', 'reservations'];
+
+    public function __construct(private CreateReservation $create, private TenantContext $context) {}
+
+    public static function allowed(?Tenant $tenant): bool
+    {
+        return $tenant !== null && config('demo.enabled') && in_array($tenant->slug, config('demo.tenants'), true);
+    }
+
+    /** @return int reservas creadas */
+    public function regenerate(Tenant $tenant): int
+    {
+        if (! self::allowed($tenant)) {
+            throw new RuntimeException("La cuenta {$tenant->slug} no es de demostración: no se regenera.");
+        }
+
+        return $this->context->run($tenant, fn () => DB::transaction(function () use ($tenant) {
+            foreach (self::WIPE as $table) {
+                // Con el cliente activo y filtrando por él: aunque falle RLS, solo toca esta cuenta.
+                DB::table($table)->where('tenant_id', $tenant->id)->delete();
+            }
+            Unit::query()->update(['housekeeping_status' => 'clean']);
+
+            return $this->populate();
+        }));
+    }
+
+    /** Crea las reservas de demo en las unidades disponibles. Requiere cliente activo. */
+    public function populate(): int
+    {
+        $units = Unit::with('unitType')->bookable()->orderBy('property_id')->orderBy('sort')->get();
+        $channels = ['direct', 'booking', 'airbnb', 'expedia'];
+        $i = 0;
+        foreach ($units as $unit) {
+            $day = -2 + ($i % 3);
+            while ($day < 21) {
+                $nights = 1 + (($i * 7) % 4);
+                $this->create->handle([
+                    'unit_id' => $unit->id,
+                    'arrival' => today()->addDays($day)->toDateString(),
+                    'departure' => today()->addDays($day + $nights)->toDateString(),
+                    'holder_name' => self::GUESTS[$i % count(self::GUESTS)],
+                    'adults' => min(2, $unit->unitType->capacity),
+                    'channel' => $channels[$i % 4],
+                ]);
+                $day += $nights + 1 + ($i % 3);
+                $i++;
+            }
+        }
+
+        // Estado coherente con las fechas: lo pasado ya salió, lo que empezó está en casa.
+        $today = today()->toDateString();
+        Reservation::where('departure', '<', $today)->update(['status' => Reservation::CHECKED_OUT, 'paid' => DB::raw('total'), 'ses_status' => 'sent']);
+        Reservation::where('arrival', '<', $today)->where('departure', '>=', $today)
+            ->update(['status' => Reservation::CHECKED_IN, 'ses_status' => 'sent', 'ses_reference' => 'SES-DEMO', 'checked_in_at' => now()->subDay()]);
+        // Las de OTA que cobra el canal (Airbnb, Expedia) llegan pagadas.
+        Reservation::whereIn('channel', ['airbnb', 'expedia'])->update(['paid' => DB::raw('total')]);
+
+        return $i;
+    }
+}

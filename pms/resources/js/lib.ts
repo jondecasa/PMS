@@ -93,7 +93,9 @@ export interface Shared {
   user_properties: PropertyRef[]
   selected_property: string | null
   billing_alert: boolean
+  demo: boolean
   flash: {
+    id: string | null
     success: string | null
     error: string | null
     undo: { id: string; unit_id: string; arrival: string; departure: string } | null

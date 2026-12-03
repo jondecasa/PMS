@@ -31,6 +31,7 @@ export default function Layout({ title, actions, children }: { title: string; ac
   const [checkin, setCheckin] = useState<string | null>(null)
   const [creating, setCreating] = useState<{ prefill: Prefill; units: Unit[]; types: UnitType[]; properties: PropertyRef[] } | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
+  const [regenerating, setRegenerating] = useState(false)
   const seq = useRef(0)
 
   // Avisos del servidor (flash) -> toasts.
@@ -97,6 +98,15 @@ export default function Layout({ title, actions, children }: { title: string; ac
             })}
           </nav>
           <div className="side-foot">
+            {page.props.demo && (
+              <div className="demo-box">
+                <b>Cuenta de demostración</b>
+                <button className="btn sm ghost" disabled={regenerating} onClick={() => {
+                  if (!confirm('Se borrarán todas las reservas, huéspedes, cargos, cobros y facturas de esta cuenta y se crearán de nuevo con las fechas de hoy. La configuración (alojamientos, unidades, equipo) se mantiene. ¿Regenerar?')) return
+                  router.post('/configuracion/demo/regenerar', {}, { onStart: () => setRegenerating(true), onFinish: () => setRegenerating(false) })
+                }}>{regenerating ? 'Regenerando…' : '↻ Regenerar con fechas de hoy'}</button>
+              </div>
+            )}
             <p>{auth.user?.name} · {auth.user?.email}</p>
             <button className="btn sm ghost" onClick={() => router.post('/logout')}>Cerrar sesión</button>
           </div>
