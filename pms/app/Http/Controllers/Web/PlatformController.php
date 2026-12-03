@@ -39,6 +39,7 @@ class PlatformController extends Controller
         return Inertia::render('Platform/Client', [
             'client' => $this->clients->detail($t),
             'price_lists' => StoredPriceList::orderByDesc('is_current')->orderByDesc('created_at')->get(['version', 'name', 'is_current']),
+            'types' => array_map(fn ($l) => __($l), \App\Modules\Properties\Models\Property::TYPES),
         ]);
     }
 
@@ -79,6 +80,48 @@ class PlatformController extends Controller
         $this->clients->changePlan($this->clients->find($client), $data['price_list'], $data['billing_cycle']);
 
         return back()->with('success', __('Tarifa del cliente cambiada. Se aplica desde la próxima foto mensual.'));
+    }
+
+    /** Alta de un alojamiento del cliente, con su tarifa (se le facturará aparte). */
+    public function storeProperty(Request $request, string $client): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:160'],
+            'type' => ['required', Rule::in(array_keys(\App\Modules\Properties\Models\Property::TYPES))],
+            'city' => ['nullable', 'string', 'max:100'],
+            'legal_entity_id' => ['nullable', 'uuid'],
+            'entity_name' => ['required_without:legal_entity_id', 'nullable', 'string', 'max:160'],
+            'entity_tax_id' => ['nullable', 'string', 'max:20'],
+            'price_list' => ['nullable', Rule::exists('directory.price_lists', 'version')],
+            'billing_cycle' => ['nullable', 'in:monthly,annual'],
+        ], ['entity_name.required_without' => __('Elige una sociedad o escribe el nombre de una nueva.')]);
+
+        try {
+            $p = $this->clients->createProperty($this->clients->find($client), $data);
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException) {
+            throw ValidationException::withMessages(['legal_entity_id' => __('Esa sociedad no es de este cliente.')]);
+        }
+
+        return back()->with('success', __('Alojamiento :name dado de alta. Desde el mes que viene se le factura aparte.', ['name' => $p->name]));
+    }
+
+    /** Tarifa propia de un alojamiento del cliente (vacía = la por defecto del cliente). */
+    public function propertyPlan(Request $request, string $client, string $property): RedirectResponse
+    {
+        $data = $request->validate([
+            'price_list' => ['nullable', Rule::exists('directory.price_lists', 'version')],
+            'billing_cycle' => ['nullable', 'in:monthly,annual'],
+        ]);
+
+        try {
+            $this->clients->setPropertyPlan($this->clients->find($client), $property, $data['price_list'] ?? null, $data['billing_cycle'] ?? null);
+        } catch (InvalidArgumentException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', __('Tarifa del alojamiento cambiada. Se aplica desde la próxima foto mensual.'));
     }
 
     public function css(Request $request, string $client): RedirectResponse

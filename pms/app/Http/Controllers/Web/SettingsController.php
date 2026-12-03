@@ -119,17 +119,32 @@ class SettingsController extends Controller
         $meter = app(UsageMeter::class);
         $usage = $meter->measure($tenant);
         $list = PriceList::version($entry?->price_list);
+        // Se factura por alojamiento, cada uno con su tarifa.
+        $byProperty = $meter->properties($tenant);
+        $sum = fn (string $field) => $byProperty->reduce(fn ($s, $p) => bcadd($s, $p['quote']->$field, 2), '0.00');
 
         return [
             'units' => $usage['units'],
             'properties' => $usage['properties'],
             'cycle' => $entry?->billing_cycle ?? 'monthly',
             'price_list' => $list->toArray(),
-            'quote' => $list->quote($usage['units'])->toArray(),
-            'annual' => $list->quote($usage['units'], 'annual')->toArray(),
+            'monthly' => $sum('monthly'),
+            'by_property' => $byProperty->map(fn ($p) => [
+                'id' => $p['id'], 'name' => $p['name'], 'units' => $p['units'],
+                'price_list' => PriceList::version($p['price_list'])->name,
+                'cycle' => $p['billing_cycle'],
+                'quote' => $p['quote']->toArray(),
+            ])->values(),
             'newer_price_list' => $list->version !== PriceList::currentVersion() ? PriceList::current()->toArray() : null,
-            'history' => UsageSnapshot::where('tenant_id', $tenant->id)->orderByDesc('period')->limit(12)
-                ->get(['period', 'billable_units', 'properties', 'monthly_amount', 'price_list']),
+            // Un mes por fila, sumando sus alojamientos.
+            'history' => UsageSnapshot::where('tenant_id', $tenant->id)->orderByDesc('period')->limit(60)->get()
+                ->groupBy('period')->take(12)
+                ->map(fn ($g, $period) => [
+                    'period' => $period,
+                    'billable_units' => $g->sum('billable_units'),
+                    'properties' => $g->sum('properties'),
+                    'monthly_amount' => $g->reduce(fn ($s, $x) => bcadd($s, (string) $x->monthly_amount, 2), '0.00'),
+                ])->values(),
             'billing' => [
                 'mode' => app(\App\Modules\Billing\SubscriptionBilling::class)->mode(),
                 'status' => $entry?->billing_status ?? 'no_method',
@@ -142,7 +157,7 @@ class SettingsController extends Controller
                 ] : null,
                 'charges' => \App\Modules\Billing\SubscriptionCharge::where('tenant_id', $tenant->id)->orderByDesc('period')->limit(12)->get()
                     ->map(fn ($c) => [
-                        ...$c->only('id', 'period', 'net', 'vat', 'total', 'status', 'hosted_invoice_url', 'failure_message', 'invoice_number'),
+                        ...$c->only('id', 'period', 'property_name', 'net', 'vat', 'total', 'status', 'hosted_invoice_url', 'failure_message', 'invoice_number'),
                         'status_label' => __(\App\Modules\Billing\SubscriptionCharge::STATUS[$c->status] ?? $c->status),
                     ]),
             ],
