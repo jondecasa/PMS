@@ -200,8 +200,11 @@ class Invoicing
     private function create(LegalEntity $entity, ?Reservation $r, string $type, array $customer, string $description, array $lines, ?int $userId, ?Invoice $rectified = null, ?string $reason = null, ?string $propertyId = null): Invoice
     {
         $year = (int) now()->format('Y');
+        // Serie propia del alojamiento si tiene prefijo; si no, la general de la sociedad.
+        $pid = $propertyId ?? $r?->property_id ?? $rectified?->property_id;
+        $prefix = $pid ? (string) \App\Modules\Properties\Models\Property::whereKey($pid)->value('invoice_prefix') : '';
         $series = InvoiceSeries::firstOrCreate(
-            ['legal_entity_id' => $entity->id, 'code' => InvoiceSeries::CODES[$type], 'year' => $year],
+            ['legal_entity_id' => $entity->id, 'prefix' => $prefix, 'code' => InvoiceSeries::CODES[$type], 'year' => $year],
             ['next_number' => 1],
         );
         $series = InvoiceSeries::lockForUpdate()->findOrFail($series->id);

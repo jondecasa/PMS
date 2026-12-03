@@ -4,27 +4,44 @@ namespace App\Modules\Payments;
 
 use App\Modules\Payments\Models\PaymentAccount;
 use App\Modules\Properties\Models\LegalEntity;
-use App\Tenancy\TenantContext;
+use App\Modules\Properties\Models\Property;
 use Illuminate\Support\Facades\DB;
 
-/** Alta y cambio de la cuenta de cobro de cada sociedad (Stripe Connect o Redsys). */
+/**
+ * Alta y cambio de cuentas de cobro (Stripe Connect o Redsys): la general de
+ * cada sociedad ($property = null) o la propia de un alojamiento, que manda
+ * sobre la de su sociedad.
+ */
 class PaymentAccounts
 {
-    public function __construct(private TenantContext $context) {}
+    /** Cuenta existente (o nueva, sin guardar) de la sociedad o del alojamiento. */
+    public function find(LegalEntity $entity, ?Property $property = null): ?PaymentAccount
+    {
+        return $property
+            ? PaymentAccount::where('property_id', $property->id)->first()
+            : PaymentAccount::where('legal_entity_id', $entity->id)->whereNull('property_id')->first();
+    }
+
+    private function findOrNew(LegalEntity $entity, ?Property $property): PaymentAccount
+    {
+        return $this->find($entity, $property) ?? new PaymentAccount(['legal_entity_id' => $entity->id, 'property_id' => $property?->id]);
+    }
 
     /** Crea (si hace falta) la cuenta Stripe Standard y devuelve la URL de alta en Stripe. */
-    public function startStripe(LegalEntity $entity, string $email, string $returnUrl, string $refreshUrl): string
+    public function startStripe(LegalEntity $entity, ?Property $property, string $email, string $returnUrl, string $refreshUrl): string
     {
         $stripe = GuestPayments::stripe();
-        $account = PaymentAccount::where('legal_entity_id', $entity->id)->first();
+        $account = $this->findOrNew($entity, $property);
 
-        if (! $account || $account->provider !== 'stripe' || ! $account->stripe_account_id) {
-            $acctId = $stripe->createAccount($email, $entity->name, ['tenant_id' => $entity->tenant_id, 'legal_entity_id' => $entity->id]);
-            $account = PaymentAccount::updateOrCreate(['legal_entity_id' => $entity->id], [
+        if ($account->provider !== 'stripe' || ! $account->stripe_account_id) {
+            $acctId = $stripe->createAccount($email, $property?->name ?? $entity->name, array_filter([
+                'tenant_id' => $entity->tenant_id, 'legal_entity_id' => $entity->id, 'property_id' => $property?->id,
+            ]));
+            $account->fill([
                 'provider' => 'stripe', 'status' => 'pending', 'stripe_account_id' => $acctId,
                 'redsys_merchant_code' => null, 'redsys_terminal' => null, 'redsys_secret' => null,
                 'environment' => config('services.stripe.secret') && str_starts_with(config('services.stripe.secret'), 'sk_live') ? 'live' : 'test',
-            ]);
+            ])->save();
             // Para enrutar los webhooks de Connect (solo traen el id de cuenta) al cliente correcto.
             DB::connection('directory')->table('connected_accounts')->updateOrInsert(
                 ['stripe_account_id' => $acctId],
@@ -47,9 +64,9 @@ class PaymentAccounts
     }
 
     /** @param  array{merchant_code: string, terminal: string, secret: ?string, environment: string}  $data */
-    public function saveRedsys(LegalEntity $entity, array $data): PaymentAccount
+    public function saveRedsys(LegalEntity $entity, ?Property $property, array $data): PaymentAccount
     {
-        $account = PaymentAccount::firstOrNew(['legal_entity_id' => $entity->id]);
+        $account = $this->findOrNew($entity, $property);
         $account->fill([
             'provider' => 'redsys',
             'status' => 'active',
@@ -66,8 +83,9 @@ class PaymentAccounts
         return $account;
     }
 
-    public function disable(LegalEntity $entity): void
+    /** Desactiva la cuenta. Si es la de un alojamiento, vuelve a cobrar en la de su sociedad. */
+    public function disable(LegalEntity $entity, ?Property $property = null): void
     {
-        PaymentAccount::where('legal_entity_id', $entity->id)->update(['status' => 'disabled']);
+        $this->find($entity, $property)?->forceFill(['status' => 'disabled'])->save();
     }
 }

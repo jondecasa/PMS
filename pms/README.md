@@ -284,6 +284,10 @@ Cada sociedad fiscal cobra en **su propia cuenta**. El dinero de los huéspedes 
 
 - **Stripe Connect (Standard):** el hotel conecta su cuenta de Stripe, o la crea, con el alta guiada de Stripe. Los cobros son *direct charges* en su cuenta, sin `application_fee`, y Stripe le cobra a él sus comisiones.
 - **Redsys:** el TPV virtual que da el banco. El hotel introduce su FUC, su terminal y su clave SHA-256. La clave se guarda cifrada con la clave de su cuenta en el PMS.
+- **Cuenta propia por alojamiento:** cualquier alojamiento puede tener su propia cuenta (Stripe o Redsys), por ejemplo un TPV distinto para cada establecimiento de la misma sociedad.
+  - Si la tiene, se cobra en ella; si no, en la cuenta general de su sociedad.
+  - «Usar la de la sociedad» la desactiva y vuelve a la general.
+  - Base de datos: hay una cuenta general por sociedad (`property_id` nulo) y como mucho una propia por alojamiento, con índices únicos parciales.
 
 Desde la ficha de la reserva, recepción genera un **enlace de pago**, lo envía por email o lo abre en el mismo mostrador («Cobrar aquí»):
 
@@ -310,6 +314,7 @@ La confirmación es idempotente: un pago nunca suma dos veces al folio.
 Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.000 € en hostelería) o completa (F1, con nombre y NIF del cliente). Entran el alojamiento al 10 % y los extras con su tipo de IVA.
 
 - **Numeración:** por sociedad, serie y año (`S2026-000001`, `F2026-…`, `R2026-…`), correlativa y sin huecos. Se asigna con la serie bloqueada.
+- **Serie por alojamiento:** con un prefijo de facturas en la ficha del alojamiento (`OLI`), sus facturas llevan su propia serie (`OLI-S2026-000001`, `OLI-R2026-…`). La **cadena Verifactu sigue siendo una por sociedad (NIF)**, como exige la AEAT: las series son de cada alojamiento, pero las huellas se encadenan por NIF.
 - **Registros Verifactu:** cada factura genera un registro de alta (o de anulación). Cada registro lleva la huella SHA-256 encadenada con el anterior **de la misma sociedad**. La huella está verificada con los ejemplos oficiales de la AEAT (`tests/Unit/VerifactuHasherTest.php`). Se guardan la cadena exacta de entrada y el XML del registro.
 - **Inmutabilidad:** facturas, líneas y registros no se modifican ni se borran. Para devolver o corregir importes se emite una rectificativa por diferencias (R4/R5), y una factura emitida por error se anula con un registro de anulación. Una vez facturada la reserva, el folio queda cerrado.
 - **Cadena verificable:** en «Facturas» se recalculan todas las huellas de cada sociedad. Cualquier manipulación directa en la base de datos se detecta.

@@ -46,11 +46,13 @@ class GuestPayments
     }
 
     /** Cuenta de cobro activa de la sociedad del alojamiento de la reserva. */
+    /** Cuenta propia del alojamiento si está activa; si no, la general de su sociedad. */
     public function accountFor(Reservation $r): ?PaymentAccount
     {
         $entityId = $r->property()->value('legal_entity_id');
 
-        return PaymentAccount::with('legalEntity')->where('legal_entity_id', $entityId)->where('status', 'active')->first();
+        return PaymentAccount::with('legalEntity')->where('property_id', $r->property_id)->where('status', 'active')->first()
+            ?? PaymentAccount::with('legalEntity')->where('legal_entity_id', $entityId)->whereNull('property_id')->where('status', 'active')->first();
     }
 
     /**

@@ -6,7 +6,11 @@ use App\Tenancy\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
-/** Serie de facturación de una sociedad para un año. Numeración correlativa sin huecos. */
+/**
+ * Serie de facturación de una sociedad para un año. Numeración correlativa sin
+ * huecos. Con prefijo, es la serie propia de un alojamiento (PAJ-S2026-000001);
+ * la cadena Verifactu sigue siendo una por sociedad.
+ */
 class InvoiceSeries extends Model
 {
     use BelongsToTenant, HasUuids;
@@ -19,6 +23,6 @@ class InvoiceSeries extends Model
 
     public function format(int $number): string
     {
-        return sprintf('%s%d-%06d', $this->code, $this->year, $number);
+        return ($this->prefix ? "{$this->prefix}-" : '').sprintf('%s%d-%06d', $this->code, $this->year, $number);
     }
 }

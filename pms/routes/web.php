@@ -124,6 +124,12 @@ Route::middleware('tenant')->group(function () {
             Route::get('cobros/{entity}/stripe/vuelta', [\App\Http\Controllers\Web\PaymentAccountController::class, 'stripeReturn']);
             Route::put('cobros/{entity}/redsys', [\App\Http\Controllers\Web\PaymentAccountController::class, 'saveRedsys']);
             Route::delete('cobros/{entity}', [\App\Http\Controllers\Web\PaymentAccountController::class, 'disable']);
+            // Cuenta de cobro propia de un alojamiento (manda sobre la de su sociedad).
+            Route::post('cobros/alojamiento/{property}/stripe', [\App\Http\Controllers\Web\PaymentAccountController::class, 'connectStripeForProperty']);
+            Route::get('cobros/alojamiento/{property}/stripe', [\App\Http\Controllers\Web\PaymentAccountController::class, 'connectStripeForProperty']);
+            Route::get('cobros/alojamiento/{property}/stripe/vuelta', [\App\Http\Controllers\Web\PaymentAccountController::class, 'stripeReturnForProperty']);
+            Route::put('cobros/alojamiento/{property}/redsys', [\App\Http\Controllers\Web\PaymentAccountController::class, 'saveRedsysForProperty']);
+            Route::delete('cobros/alojamiento/{property}', [\App\Http\Controllers\Web\PaymentAccountController::class, 'disableForProperty']);
             Route::get('suscripcion/facturas/{charge}', [\App\Http\Controllers\Web\SubscriptionController::class, 'invoice'])->whereNumber('charge');
         });
     });

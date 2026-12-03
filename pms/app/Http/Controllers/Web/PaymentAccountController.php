@@ -3,44 +3,102 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Payments\Models\PaymentAccount;
 use App\Modules\Payments\PaymentAccounts;
 use App\Modules\Payments\Providers\RedsysProvider;
 use App\Modules\Properties\Models\LegalEntity;
+use App\Modules\Properties\Models\Property;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Configuración → Cobros a huéspedes: cuenta de cobro de cada sociedad (solo propietario). */
+/**
+ * Configuración → Cobros a huéspedes (solo propietario): la cuenta de cobro
+ * general de cada sociedad y, opcionalmente, una propia por alojamiento.
+ */
 class PaymentAccountController extends Controller
 {
     public function __construct(private PaymentAccounts $accounts) {}
 
+    // ---------- cuenta general de la sociedad ----------
+
     public function connectStripe(Request $request, LegalEntity $entity): Response
     {
-        $back = url("/configuracion/cobros/{$entity->id}/stripe/vuelta");
-
-        return Inertia::location($this->accounts->startStripe($entity, $request->user()->email, $back, url("/configuracion/cobros/{$entity->id}/stripe")));
+        return $this->stripe($request, $entity, null, "/configuracion/cobros/{$entity->id}");
     }
 
     public function stripeReturn(LegalEntity $entity): RedirectResponse
     {
-        $account = PaymentAccount::where('legal_entity_id', $entity->id)->firstOrFail();
-        $account = $this->accounts->refreshStripe($account);
-
-        return redirect('/configuracion?tab=cobros')->with($account->isActive() ? 'success' : 'error', $account->isActive()
-            ? "Stripe conectado: {$entity->name} ya puede cobrar con tarjeta."
-            : 'Stripe aún no permite cobrar con esta cuenta: completa el alta en Stripe.');
+        return $this->afterStripe($entity, null);
     }
 
     public function saveRedsys(Request $request, LegalEntity $entity): RedirectResponse
+    {
+        return $this->redsys($request, $entity, null);
+    }
+
+    public function disable(LegalEntity $entity): RedirectResponse
+    {
+        $this->accounts->disable($entity);
+
+        return back()->with('success', "Cobros con tarjeta desactivados para {$entity->name}.");
+    }
+
+    // ---------- cuenta propia de un alojamiento ----------
+
+    public function connectStripeForProperty(Request $request, Property $property): Response
+    {
+        return $this->stripe($request, $this->entityOf($property), $property, "/configuracion/cobros/alojamiento/{$property->id}");
+    }
+
+    public function stripeReturnForProperty(Property $property): RedirectResponse
+    {
+        return $this->afterStripe($this->entityOf($property), $property);
+    }
+
+    public function saveRedsysForProperty(Request $request, Property $property): RedirectResponse
+    {
+        return $this->redsys($request, $this->entityOf($property), $property);
+    }
+
+    public function disableForProperty(Property $property): RedirectResponse
+    {
+        $this->accounts->disable($this->entityOf($property), $property);
+
+        return back()->with('success', "{$property->name} vuelve a cobrar en la cuenta de su sociedad.");
+    }
+
+    // ---------- comunes ----------
+
+    private function entityOf(Property $property): LegalEntity
+    {
+        return LegalEntity::find($property->legal_entity_id)
+            ?? abort(422, 'Asigna antes una sociedad fiscal a este alojamiento.');
+    }
+
+    private function stripe(Request $request, LegalEntity $entity, ?Property $property, string $base): Response
+    {
+        return Inertia::location($this->accounts->startStripe($entity, $property, $request->user()->email, url("{$base}/stripe/vuelta"), url("{$base}/stripe")));
+    }
+
+    private function afterStripe(LegalEntity $entity, ?Property $property): RedirectResponse
+    {
+        $account = $this->accounts->find($entity, $property) ?? abort(404);
+        $account = $this->accounts->refreshStripe($account);
+        $who = $property?->name ?? $entity->name;
+
+        return redirect('/configuracion?tab=cobros')->with($account->isActive() ? 'success' : 'error', $account->isActive()
+            ? "Stripe conectado: {$who} ya puede cobrar con tarjeta."
+            : 'Stripe aún no permite cobrar con esta cuenta: completa el alta en Stripe.');
+    }
+
+    private function redsys(Request $request, LegalEntity $entity, ?Property $property): RedirectResponse
     {
         if ($request->boolean('use_test')) {
             $data = ['merchant_code' => RedsysProvider::TEST_CREDENTIALS['merchant_code'], 'terminal' => RedsysProvider::TEST_CREDENTIALS['terminal'],
                 'secret' => RedsysProvider::TEST_CREDENTIALS['secret'], 'environment' => 'test'];
         } else {
-            $existing = PaymentAccount::where('legal_entity_id', $entity->id)->where('provider', 'redsys')->exists();
+            $existing = $this->accounts->find($entity, $property)?->provider === 'redsys';
             $data = $request->validate([
                 'merchant_code' => ['required', 'digits_between:8,10'],
                 'terminal' => ['required', 'digits_between:1,3'],
@@ -52,15 +110,8 @@ class PaymentAccountController extends Controller
             ]);
         }
 
-        $this->accounts->saveRedsys($entity, $data);
+        $this->accounts->saveRedsys($entity, $property, $data);
 
-        return back()->with('success', "Redsys configurado para {$entity->name}.");
-    }
-
-    public function disable(LegalEntity $entity): RedirectResponse
-    {
-        $this->accounts->disable($entity);
-
-        return back()->with('success', "Cobros con tarjeta desactivados para {$entity->name}.");
+        return back()->with('success', 'Redsys configurado para '.($property?->name ?? $entity->name).'.');
     }
 }

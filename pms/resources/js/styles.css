@@ -516,3 +516,9 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .urow.mnt .track { background-color: color-mix(in srgb, var(--hot) 9%, transparent); cursor: not-allowed }
 .urow.mnt .track:hover { background-color: color-mix(in srgb, var(--hot) 12%, transparent) }
 .urow.mnt .lab small { color: var(--hot); font-weight: 700 }
+.spacer { flex: 1 }
+.pay-props { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 8px }
+.pay-props h3 { margin: 0; text-transform: uppercase; letter-spacing: .05em; font-size: 11px }
+.pay-prop { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px }
+.pay-prop-head { align-items: center }
+.pay-editor { display: grid; gap: 10px }
