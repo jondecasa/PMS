@@ -23,6 +23,9 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        // Las peticiones de prueba de Symfony dicen «en-us» por defecto: los tests van en español.
+        $this->withHeader('Accept-Language', 'es-ES,es;q=0.9');
+
         $this->artisan('migrate', [
             '--database' => 'directory',
             '--path' => 'database/migrations-directory',

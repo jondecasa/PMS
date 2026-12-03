@@ -44,6 +44,7 @@ Route::middleware('tenant')->group(function () {
 
     Route::middleware(['auth', 'tenant.user', 'property.access'])->group(function () {
         Route::post('logout', [SessionController::class, 'destroy'])->name('logout');
+        Route::post('idioma', [SessionController::class, 'locale'])->name('locale');
 
         // Inicio según el rol (recepción -> Hoy, limpieza -> tablero, contabilidad -> facturas).
         Route::get('/', fn () => redirect(Roles::home(request()->user()->role)))->name('home');

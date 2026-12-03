@@ -14,9 +14,10 @@ class CheckinLinkMail extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: "Agiliza tu llegada a {$this->propertyName}");
+        return new Envelope(subject: __('Agiliza tu llegada a :property', ['property' => $this->propertyName]));
     }
 
+    /** Va en el idioma de quien lo envía; la página del enlace, en el del navegador del huésped. */
     public function content(): Content
     {
         return new Content(text: 'mail.checkin-link', with: [

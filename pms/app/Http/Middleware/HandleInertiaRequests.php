@@ -24,6 +24,7 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
+            'locale' => app()->getLocale(),
             'tenant' => $tenant?->only('name', 'slug'),
             'auth' => [
                 'user' => $request->user()?->only('id', 'name', 'email', 'role'),

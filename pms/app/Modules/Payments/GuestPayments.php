@@ -63,16 +63,16 @@ class GuestPayments
      */
     public function createLink(Reservation $r, string $amount, string $kind, ?int $userId): array
     {
-        $account = $this->accountFor($r) ?? throw new UnitNotAvailable('Esta sociedad no tiene cuenta de cobro activa: configúrala en Configuración → Cobros a huéspedes.');
+        $account = $this->accountFor($r) ?? throw new UnitNotAvailable(__('Esta sociedad no tiene cuenta de cobro activa: configúrala en Configuración → Cobros a huéspedes.'));
         if (in_array($r->status, [Reservation::CANCELLED, Reservation::NO_SHOW], true)) {
-            throw new UnitNotAvailable('No se puede cobrar una reserva cancelada.');
+            throw new UnitNotAvailable(__('No se puede cobrar una reserva cancelada.'));
         }
         $amount = number_format((float) $amount, 2, '.', '');
         if (bccomp($amount, '0.50', 2) < 0) {
-            throw new UnitNotAvailable('El importe mínimo es 0,50 €.');
+            throw new UnitNotAvailable(__('El importe mínimo es 0,50 €.'));
         }
         if ($kind === 'charge' && bccomp($amount, $this->desk->balance($r), 2) > 0) {
-            throw new UnitNotAvailable('El importe supera lo pendiente del folio.');
+            throw new UnitNotAvailable(__('El importe supera lo pendiente del folio.'));
         }
 
         $token = Str::random(48);
@@ -103,7 +103,7 @@ class GuestPayments
     public function start(GuestPayment $p, array $urls): array
     {
         if ($p->status !== 'pending' || $p->expires_at?->isPast()) {
-            throw new UnitNotAvailable('Este enlace de pago ya no está disponible.');
+            throw new UnitNotAvailable(__('Este enlace de pago ya no está disponible.'));
         }
         $result = $this->provider($p->account)->start($p, $p->account, $urls);
         if (isset($result['checkout_ref'])) {
@@ -156,10 +156,10 @@ class GuestPayments
             $p = GuestPayment::with('account')->lockForUpdate()->findOrFail($payment->id);
             $amount = number_format((float) $amount, 2, '.', '');
             if ($p->kind !== 'preauth' || $p->status !== 'authorized') {
-                throw new UnitNotAvailable('Solo se puede cobrar una fianza retenida.');
+                throw new UnitNotAvailable(__('Solo se puede cobrar una fianza retenida.'));
             }
             if (bccomp($amount, '0', 2) <= 0 || bccomp($amount, (string) $p->amount, 2) > 0) {
-                throw new UnitNotAvailable('El importe a cobrar debe estar entre 0 y lo retenido.');
+                throw new UnitNotAvailable(__('El importe a cobrar debe estar entre 0 y lo retenido.'));
             }
 
             $this->provider($p->account)->capture($p, $p->account, $amount);
@@ -175,7 +175,7 @@ class GuestPayments
         return DB::transaction(function () use ($payment) {
             $p = GuestPayment::with('account')->lockForUpdate()->findOrFail($payment->id);
             if ($p->kind !== 'preauth' || $p->status !== 'authorized') {
-                throw new UnitNotAvailable('Solo se puede liberar una fianza retenida.');
+                throw new UnitNotAvailable(__('Solo se puede liberar una fianza retenida.'));
             }
             $this->provider($p->account)->release($p, $p->account);
             $p->forceFill(['status' => 'released'])->save();
@@ -190,7 +190,7 @@ class GuestPayments
             $p = GuestPayment::with('account')->lockForUpdate()->findOrFail($payment->id);
             $amount = number_format((float) $amount, 2, '.', '');
             if ($p->status !== 'paid' || bccomp($amount, '0', 2) <= 0 || bccomp($amount, $p->netCollected(), 2) > 0) {
-                throw new UnitNotAvailable('Solo se puede devolver hasta lo cobrado ('.number_format((float) $p->netCollected(), 2, ',', '.').' €).');
+                throw new UnitNotAvailable(__('Solo se puede devolver hasta lo cobrado (:amount).', ['amount' => \App\Support\Money::format($p->netCollected())]));
             }
 
             $this->provider($p->account)->refund($p, $p->account, $amount);

@@ -34,13 +34,13 @@ class SubscriptionController extends Controller
     {
         $session = (string) $request->query('session_id');
         if ($session === '') {
-            return redirect('/configuracion?tab=suscripcion')->with('error', 'No se completó el alta del método de pago.');
+            return redirect('/configuracion?tab=suscripcion')->with('error', __('No se completó el alta del método de pago.'));
         }
 
         $t = $this->entry();
         $this->billing->completeSetup($t, $session);
 
-        return redirect('/configuracion?tab=suscripcion')->with('success', "Método de pago guardado: {$t->fresh()->payment_method}.");
+        return redirect('/configuracion?tab=suscripcion')->with('success', __('Método de pago guardado: :payment_method.', ['payment_method' => $t->fresh()->payment_method]));
     }
 
     public function portal(): Response
@@ -64,7 +64,7 @@ class SubscriptionController extends Controller
             'billing_country' => strtoupper($data['billing_country'] ?? 'ES'),
         ])->save();
 
-        return back()->with('success', 'Datos de facturación guardados. Se usarán en las próximas facturas.');
+        return back()->with('success', __('Datos de facturación guardados. Se usarán en las próximas facturas.'));
     }
 
     /** Factura de un cobro de la suscripción, solo lectura (la emite la empresa del PMS). */

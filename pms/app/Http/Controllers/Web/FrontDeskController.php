@@ -128,7 +128,7 @@ class FrontDeskController extends Controller
             'card_payments' => \App\Modules\Payments\Models\GuestPayment::where('reservation_id', $reservation->id)->orderByDesc('created_at')->get()
                 ->map(fn ($p) => [
                     ...$p->only('id', 'kind', 'amount', 'captured_amount', 'refunded_amount', 'status', 'provider', 'failure_message'),
-                    'status_label' => \App\Modules\Payments\Models\GuestPayment::STATUS[$p->status] ?? $p->status,
+                    'status_label' => __(\App\Modules\Payments\Models\GuestPayment::STATUS[$p->status] ?? $p->status),
                     'refundable' => $p->status === 'paid' ? $p->netCollected() : '0.00',
                     'created_at' => $p->created_at->toIso8601String(),
                 ]),
@@ -152,7 +152,7 @@ class FrontDeskController extends Controller
 
         $c = $folio->addCharge($reservation, $data, $request->user()->id);
 
-        return back()->with('success', sprintf('Cargo añadido: %s · %s €', $c->concept, number_format((float) $c->amount, 2, ',', '.')));
+        return back()->with('success', __('Cargo añadido: :concept · :amount', ['concept' => $c->concept, 'amount' => \App\Support\Money::format($c->amount)]));
     }
 
     public function voidCharge(Request $request, Charge $charge, Folio $folio): RedirectResponse
@@ -163,7 +163,7 @@ class FrontDeskController extends Controller
 
         $c = $folio->voidCharge($charge, $data['reason'], $request->user()->id);
 
-        return back()->with('success', "Cargo anulado: {$c->concept}.");
+        return back()->with('success', __('Cargo anulado: :concept.', ['concept' => $c->concept]));
     }
 
     public function store(Request $request, CreateReservation $action): RedirectResponse
@@ -185,7 +185,7 @@ class FrontDeskController extends Controller
 
         $r = $action->handle($data);
 
-        return back()->with('success', "Reserva {$r->code} creada para {$r->holder_name}.")->with('opened', $r->id);
+        return back()->with('success', __('Reserva :code creada para :holder_name.', ['code' => $r->code, 'holder_name' => $r->holder_name]))->with('opened', $r->id);
     }
 
     public function move(Request $request, Reservation $reservation, MoveReservation $action): RedirectResponse
@@ -200,10 +200,10 @@ class FrontDeskController extends Controller
         $r = $action->handle($reservation, $data['unit_id'], $data['arrival'], $data['departure']);
 
         if ($request->boolean('undo')) {
-            return back()->with('success', 'Cambio deshecho.');
+            return back()->with('success', __('Cambio deshecho.'));
         }
 
-        return back()->with('success', sprintf('%s: %s – %s en %s · %s €', $r->holder_name, $r->arrival->format('d/m'), $r->departure->format('d/m'), $r->unit->name, number_format((float) $r->total, 2, ',', '.')))
+        return back()->with('success', __(':holder: :from – :to en :unit · :total', ['holder' => $r->holder_name, 'from' => $r->arrival->format('d/m'), 'to' => $r->departure->format('d/m'), 'unit' => $r->unit->name, 'total' => \App\Support\Money::format($r->total)]))
             ->with('undo', [
                 'id' => $r->id,
                 'unit_id' => $before['unit_id'],
@@ -226,7 +226,7 @@ class FrontDeskController extends Controller
         $amount = $data['payment'] === 'later' || bccomp($balance, '0', 2) <= 0 ? null : $balance;
         $r = $this->desk->checkIn($reservation, $data['guests'], $amount);
 
-        return back()->with('success', "{$r->holder_name} está en casa.")->with('checked_in', $r->id);
+        return back()->with('success', __(':holder_name está en casa.', ['holder_name' => $r->holder_name]))->with('checked_in', $r->id);
     }
 
     /**
@@ -255,17 +255,17 @@ class FrontDeskController extends Controller
         if ($request->boolean('send')) {
             $online->sendLink($reservation, $url);
 
-            return back()->with('success', "Enlace de check-in enviado a {$reservation->holder_email}.")->with('checkin_link', $url);
+            return back()->with('success', __('Enlace de check-in enviado a :holder_email.', ['holder_email' => $reservation->holder_email]))->with('checkin_link', $url);
         }
 
-        return back()->with('success', 'Enlace generado. Los enlaces anteriores de esta reserva dejan de funcionar.')->with('checkin_link', $url);
+        return back()->with('success', __('Enlace generado. Los enlaces anteriores de esta reserva dejan de funcionar.'))->with('checkin_link', $url);
     }
 
     public function checkOut(Reservation $reservation): RedirectResponse
     {
         $r = $this->desk->checkOut($reservation);
 
-        return back()->with('success', "Salida de {$r->holder_name}. {$r->unit->name} pasa a limpieza.");
+        return back()->with('success', __('Salida de :holder_name. :name pasa a limpieza.', ['holder_name' => $r->holder_name, 'name' => $r->unit->name]));
     }
 
     public function pay(Request $request, Reservation $reservation): RedirectResponse
@@ -273,14 +273,14 @@ class FrontDeskController extends Controller
         $data = $request->validate(['amount' => ['required', 'numeric', 'min:0.01', 'max:100000']]);
         $this->desk->pay($reservation, number_format((float) $data['amount'], 2, '.', ''));
 
-        return back()->with('success', 'Cobro registrado.');
+        return back()->with('success', __('Cobro registrado.'));
     }
 
     public function cancel(Reservation $reservation): RedirectResponse
     {
         $r = $this->desk->cancel($reservation);
 
-        return back()->with('success', "Reserva {$r->code} cancelada.");
+        return back()->with('success', __('Reserva :code cancelada.', ['code' => $r->code]));
     }
 
     /**

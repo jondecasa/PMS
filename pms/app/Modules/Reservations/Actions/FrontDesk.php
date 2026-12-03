@@ -19,10 +19,10 @@ class FrontDesk
     public function checkIn(Reservation $r, array $guests, ?string $amount): Reservation
     {
         if ($r->status !== Reservation::CONFIRMED) {
-            throw new UnitNotAvailable('Solo se puede hacer el check-in de una reserva confirmada.');
+            throw new UnitNotAvailable(__('Solo se puede hacer el check-in de una reserva confirmada.'));
         }
         if ($r->arrival->isFuture()) {
-            throw new UnitNotAvailable('La llegada es el '.$r->arrival->format('d/m').'.');
+            throw new UnitNotAvailable(__('La llegada es el :date.', ['date' => $r->arrival->format('d/m')]));
         }
 
         DB::transaction(function () use ($r, $guests, $amount) {
@@ -87,10 +87,10 @@ class FrontDesk
     public function checkOut(Reservation $r): Reservation
     {
         if ($r->status !== Reservation::CHECKED_IN) {
-            throw new UnitNotAvailable('La reserva no está en casa.');
+            throw new UnitNotAvailable(__('La reserva no está en casa.'));
         }
         if (bccomp($this->balance($r), '0', 2) > 0) {
-            throw new UnitNotAvailable('Quedan '.number_format((float) $this->balance($r), 2, ',', '.').' € pendientes: cóbralos antes de la salida.');
+            throw new UnitNotAvailable(__('Quedan :amount pendientes: cóbralos antes de la salida.', ['amount' => \App\Support\Money::format($this->balance($r))]));
         }
 
         DB::transaction(function () use ($r) {
@@ -111,7 +111,7 @@ class FrontDesk
     public function cancel(Reservation $r): Reservation
     {
         if ($r->status !== Reservation::CONFIRMED) {
-            throw new UnitNotAvailable('Solo se pueden cancelar reservas confirmadas.');
+            throw new UnitNotAvailable(__('Solo se pueden cancelar reservas confirmadas.'));
         }
         $r->forceFill(['status' => Reservation::CANCELLED])->save();
 

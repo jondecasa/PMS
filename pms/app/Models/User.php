@@ -23,7 +23,7 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use BelongsToTenant, HasApiTokens, HasFactory, Notifiable;
 
-    protected $fillable = ['name', 'email', 'password', 'role', 'all_properties'];
+    protected $fillable = ['name', 'email', 'password', 'role', 'all_properties', 'locale'];
 
     /** Los mismos valores por defecto que la tabla, también en el objeto recién creado. */
     protected $attributes = ['role' => 'recepcion', 'all_properties' => false];

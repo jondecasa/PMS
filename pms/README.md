@@ -190,6 +190,30 @@ Las cuentas de `DEMO_TENANTS` (por defecto `olivar` y `hostal-mar`) se pueden re
 - **Qué conserva:** sociedades, alojamientos, tipologías, unidades, equipo y cuentas de cobro.
 - **Dónde funciona:** solo con `DEMO_RESET` activo, que por defecto lo está únicamente en `APP_ENV=local`. Nunca toca una cuenta que no esté en la lista.
 
+## Idiomas (español e inglés)
+
+Los textos se escriben en español en el código, y esa frase es la clave de traducción. `lang/en.json` da el inglés y lo comparten Laravel y React:
+- En PHP: `__('Reserva :code cancelada.', ['code' => $r->code])`.
+- En React: `t('Reserva :code cancelada.', { code })` y `tn(n, ':n noche', ':n noches')`.
+- Los mapas de etiquetas que se definen al cargar un módulo (estados, canales, menú) van envueltos en `lazy({...})`, que traduce cada etiqueta al leerla.
+
+Qué idioma se usa:
+- Con sesión iniciada, el que el usuario elige en la barra lateral (ES/EN). Se guarda en su cuenta (`users.locale`) y se aplica al entrar.
+- En las páginas públicas (acceso, check-in online, pago), el del navegador. El huésped puede cambiarlo con el selector, que añade `?lang=` a la URL y lo recuerda en la sesión.
+- Si no hay nada de lo anterior, español.
+
+Otros detalles:
+- Los emails al huésped salen en el idioma de quien los envía. La página del enlace se abre en el idioma del navegador del huésped.
+- Fechas e importes se formatean según el idioma (`1.234,50 €` / `€1,234.50`); en PHP se usa `App\Support\Money::format`.
+- La validación tiene mensajes en español en `lang/es/validation.php`. En inglés se usan los de Laravel, con los nombres de los campos de `lang/en/validation.php`.
+- No se traducen los datos que introduce el cliente (nombres de tipologías, alojamientos…). La factura imprimible sale en el idioma de quien la abre; los datos fiscales y la numeración son los mismos.
+
+Para comprobar que no falta ninguna traducción (sale con error si falta alguna):
+
+```bash
+npm run i18n:check
+```
+
 ## Pruebas
 
 ```powershell

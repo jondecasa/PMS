@@ -1,4 +1,5 @@
 // Tipos de datos que llegan del servidor y utilidades de fecha y formato.
+import { getLocale, intlLocale, lazy } from './i18n'
 
 export type Channel = 'direct' | 'booking' | 'airbnb' | 'expedia'
 export type Status = 'confirmed' | 'checked_in' | 'checked_out' | 'cancelled' | 'no_show'
@@ -31,14 +32,14 @@ export interface Reservation {
 
 export type ChargeCategory = 'restauracion' | 'minibar' | 'parking' | 'lavanderia' | 'actividad' | 'otros'
 
-export const CHARGE_CATEGORIES: Record<ChargeCategory, { label: string; vat: number }> = {
+export const CHARGE_CATEGORIES: Record<ChargeCategory, { label: string; vat: number }> = lazy({
   restauracion: { label: 'Restauración', vat: 10 },
   minibar: { label: 'Minibar', vat: 10 },
   parking: { label: 'Parking', vat: 21 },
   lavanderia: { label: 'Lavandería', vat: 21 },
   actividad: { label: 'Actividad', vat: 21 },
   otros: { label: 'Otros', vat: 21 },
-}
+})
 
 export interface Charge {
   id: string
@@ -83,9 +84,9 @@ export interface Unit {
   maintenance: boolean; maintenance_reason: string | null
 }
 
-export const PROPERTY_TYPES: Record<string, string> = {
+export const PROPERTY_TYPES: Record<string, string> = lazy({
   hotel: 'Hotel', apartamentos: 'Apartamentos', rural: 'Casa rural', hostal: 'Hostal', albergue: 'Albergue', camping: 'Camping',
-}
+})
 
 export interface Shared {
   tenant: { name: string; slug: string } | null
@@ -109,34 +110,34 @@ export interface Shared {
   [key: string]: unknown
 }
 
-export const CHANNELS: Record<Channel, { label: string; color: string }> = {
+export const CHANNELS: Record<Channel, { label: string; color: string }> = lazy({
   booking: { label: 'Booking.com', color: '#2459c7' },
   airbnb: { label: 'Airbnb', color: '#d9365a' },
   expedia: { label: 'Expedia', color: '#c78a05' },
   direct: { label: 'Directa', color: '#0f7a62' },
-}
+})
 
-export const STATUS_LABEL: Record<Status, string> = {
+export const STATUS_LABEL: Record<Status, string> = lazy({
   confirmed: 'Confirmada',
   checked_in: 'En casa',
   checked_out: 'Salida hecha',
   cancelled: 'Cancelada',
   no_show: 'No presentado',
-}
+})
 
-export const HK_LABEL = { clean: 'Limpia', dirty: 'Por limpiar', inspect: 'Por revisar' } as const
+export const HK_LABEL = lazy({ clean: 'Limpia', dirty: 'Por limpiar', inspect: 'Por revisar' } as const)
 
 // ---------- fechas: número de día absoluto (UTC) <-> YYYY-MM-DD ----------
 const DAY = 86400000
 export const fromIso = (s: string) => Math.floor(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / DAY)
 export const toIso = (n: number) => new Date(n * DAY).toISOString().slice(0, 10)
 const d = (n: number) => new Date(n * DAY)
-const WD = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
-const MO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
-export const weekday = (n: number) => WD[d(n).getUTCDay()]
+const WD = { es: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] }
+const MO = { es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] }
+export const weekday = (n: number) => WD[getLocale()][d(n).getUTCDay()]
 export const isWeekend = (n: number) => [0, 6].includes(d(n).getUTCDay())
 export const dayOfMonth = (n: number) => d(n).getUTCDate()
-export const monthShort = (n: number) => MO[d(n).getUTCMonth()]
+export const monthShort = (n: number) => MO[getLocale()][d(n).getUTCMonth()]
 export const fmtDay = (n: number) => `${weekday(n)} ${dayOfMonth(n)} ${monthShort(n)}`
 export const fmtRange = (a: number, b: number) => `${dayOfMonth(a)} ${monthShort(a)} – ${dayOfMonth(b)} ${monthShort(b)}`
 export const nightsOf = (r: Pick<Reservation, 'arrival' | 'departure'>) => fromIso(r.departure) - fromIso(r.arrival)
@@ -144,7 +145,7 @@ export const nightsOf = (r: Pick<Reservation, 'arrival' | 'departure'>) => fromI
 export const eur = (v: number | string) => {
   const n = typeof v === 'string' ? parseFloat(v) : v
   // useGrouping 'always': en español, sin esto "5650 €" no lleva separador de miles.
-  return n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 ? 2 : 0, useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)
+  return n.toLocaleString(intlLocale(), { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 ? 2 : 0, useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)
 }
 
 /** Misma regla que el servidor (Pricing): +20 % las noches de viernes y sábado. Solo para mostrar el presupuesto. */

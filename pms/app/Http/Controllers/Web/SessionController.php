@@ -26,20 +26,38 @@ class SessionController extends Controller
         ]);
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
-            return back()->withErrors(['email' => 'Email o contraseña incorrectos.'])->onlyInput('email');
+            return back()->withErrors(['email' => __('Email o contraseña incorrectos.')])->onlyInput('email');
         }
 
         $request->session()->regenerate();
+        // Su idioma guardado; si no tiene, se guarda el que está usando.
+        $locale = Auth::user()->locale ?? app()->getLocale();
+        $request->session()->put('locale', $locale);
+        if (! Auth::user()->locale) {
+            Auth::user()->forceFill(['locale' => $locale])->save();
+        }
 
         // A la página de inicio de su rol (limpieza no tiene "Hoy", contabilidad tampoco).
         return redirect(\App\Modules\Access\Roles::home(Auth::user()->role));
     }
 
+    /** Cambia el idioma del usuario (se guarda en su cuenta y en la sesión). */
+    public function locale(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['locale' => ['required', 'in:'.implode(',', \App\Support\Locale::SUPPORTED)]]);
+        $request->user()->forceFill(['locale' => $data['locale']])->save();
+        $request->session()->put('locale', $data['locale']);
+
+        return back();
+    }
+
     public function destroy(Request $request): RedirectResponse
     {
+        $locale = $request->session()->get('locale');
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        $request->session()->put('locale', $locale); // la pantalla de acceso sigue en su idioma
 
         return redirect()->route('login');
     }

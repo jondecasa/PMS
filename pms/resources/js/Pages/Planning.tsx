@@ -6,6 +6,7 @@ import {
   CHANNELS, HK_LABEL, dayOfMonth, eur, fmtRange, fromIso, isWeekend, monthShort, nightsOf, toIso, weekday,
   PROPERTY_TYPES, type PropertyRef, type Reservation, type Unit, type UnitType,
 } from '../lib'
+import { t, tn } from '../i18n'
 
 interface Props {
   today: string
@@ -18,7 +19,7 @@ interface Props {
 }
 
 export default function PlanningPage(props: Props) {
-  const title = props.properties.length === 1 ? `Planning · ${props.properties[0].name}` : 'Planning · todos los alojamientos'
+  const title = props.properties.length === 1 ? t('Planning · :name', { name: props.properties[0].name }) : t('Planning · todos los alojamientos')
   return (
     <Layout title={title} actions={<NewButton {...props} />}>
       <Planning {...props} />
@@ -30,7 +31,7 @@ function NewButton({ units, unit_types, today, properties }: Props) {
   const ui = useUi()
   const can = useCan()
   if (!can('reservations.manage')) return null
-  return <button className="btn primary" onClick={() => ui.newReservation({ arrival: today }, units, unit_types, properties)}>Nueva reserva</button>
+  return <button className="btn primary" onClick={() => ui.newReservation({ arrival: today }, units, unit_types, properties)}>{t('Nueva reserva')}</button>
 }
 
 const LW = 176
@@ -91,14 +92,14 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
         out.push({ kind: 'property', id: p.id, label: `${p.name} · ${PROPERTY_TYPES[p.type] ?? p.type}`, y })
         y += PH
       }
-      for (const t of unit_types.filter(t => t.property_id === p.id)) {
+      for (const ty of unit_types.filter(ty => ty.property_id === p.id)) {
         // Las tipologías son comunes a la cuenta: la fila es la de este alojamiento.
-        out.push({ kind: 'type', id: `${p.id}:${t.id}`, label: t.name, y })
+        out.push({ kind: 'type', id: `${p.id}:${ty.id}`, label: ty.name, y })
         y += TH
-        for (const u of units.filter(u => u.unit_type_id === t.id && u.property_id === p.id)) {
+        for (const u of units.filter(u => u.unit_type_id === ty.id && u.property_id === p.id)) {
           out.push({
-            kind: 'unit', id: u.id, label: u.name, sub: `${t.capacity} pax · ${eur(u.base_rate)}`, y, hk: u.housekeeping_status,
-            mnt: u.maintenance ? (u.maintenance_reason || 'Sin motivo indicado') : null,
+            kind: 'unit', id: u.id, label: u.name, sub: t(':capacity pax · :p1', { capacity: ty.capacity, p1: eur(u.base_rate) }), y, hk: u.housekeeping_status,
+            mnt: u.maintenance ? (u.maintenance_reason || t('Sin motivo indicado')) : null,
           })
           y += RH
         }
@@ -179,18 +180,18 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
     <section className="planning">
       <div className="toolbar">
         <div className="row gap">
-          <button className="btn ghost" onClick={() => go({ from: today - 2 })}>Hoy</button>
-          <div className="seg" role="group" aria-label="Mover rango">
-            <button className="btn ghost icon" aria-label="Semana anterior" onClick={() => go({ from: from - 7 })}>‹</button>
-            <button className="btn ghost icon" aria-label="Semana siguiente" onClick={() => go({ from: from + 7 })}>›</button>
+          <button className="btn ghost" onClick={() => go({ from: today - 2 })}>{t('Hoy')}</button>
+          <div className="seg" role="group" aria-label={t('Mover rango')}>
+            <button className="btn ghost icon" aria-label={t('Semana anterior')} onClick={() => go({ from: from - 7 })}>‹</button>
+            <button className="btn ghost icon" aria-label={t('Semana siguiente')} onClick={() => go({ from: from + 7 })}>›</button>
           </div>
           <strong className="range">{fmtRange(from, from + span - 1)}</strong>
         </div>
         <div className="row gap wrap">
-          <input className="search" placeholder="Buscar huésped o localizador" value={query} onChange={e => setQuery(e.target.value)} aria-label="Buscar reserva" />
-          <div className="seg" role="group" aria-label="Días visibles">
+          <input className="search" placeholder={t('Buscar huésped o localizador')} value={query} onChange={e => setQuery(e.target.value)} aria-label={t('Buscar reserva')} />
+          <div className="seg" role="group" aria-label={t('Días visibles')}>
             {[14, 21, 30].map(n => (
-              <button key={n} className={`btn ghost ${span === n ? 'on' : ''}`} onClick={() => go({ days: n })}>{n} días</button>
+              <button key={n} className={`btn ghost ${span === n ? 'on' : ''}`} onClick={() => go({ days: n })}>{n} {t('días')}</button>
             ))}
           </div>
         </div>
@@ -198,13 +199,13 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
 
       <div className="legend">
         {Object.entries(CHANNELS).map(([k, c]) => <span key={k}><i style={{ background: c.color }} />{c.label}</span>)}
-        <span className="muted">Arrastra para mover · tira del borde derecho para cambiar noches · clic en un hueco para reservar</span>
+        <span className="muted">{t('Arrastra para mover · tira del borde derecho para cambiar noches · clic en un hueco para reservar')}</span>
       </div>
 
       <div className="plan-scroll" ref={scrollRef}>
         <div className="plan" style={{ width: LW + span * cw }}>
           <div className="plan-head" style={{ gridTemplateColumns: `${LW}px repeat(${span}, ${cw}px)` }}>
-            <div className="corner">Unidad</div>
+            <div className="corner">{t('Unidad')}</div>
             {dayList.map(d => (
               <div key={d} className={`dh ${isWeekend(d) ? 'we' : ''} ${d === today ? 'today' : ''}`}>
                 <small>{weekday(d)}</small>
@@ -212,9 +213,9 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
                 <small className="mo">{dayOfMonth(d) === 1 || d === from ? monthShort(d) : ' '}</small>
               </div>
             ))}
-            <div className="corner occ-l">Ocupación</div>
+            <div className="corner occ-l">{t('Ocupación')}</div>
             {occupancy.map((o, i) => (
-              <div key={i} className="occ" title={`${o} % ocupado`}>
+              <div key={i} className="occ" title={t(':o % ocupado', { o: o })}>
                 <span style={{ height: `${o}%`, background: o >= 90 ? 'var(--hot)' : 'var(--brand-soft)' }} />
                 <em>{o}</em>
               </div>
@@ -228,10 +229,10 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
               ) : r.kind === 'type' ? (
                 <div key={r.id} className="trow" style={{ top: r.y, height: TH }}><span className="lab">{r.label}</span></div>
               ) : (
-                <div key={r.id} className={`urow ${r.mnt ? 'mnt' : ''}`} style={{ top: r.y, height: RH }} title={r.mnt ? `En mantenimiento: ${r.mnt}` : undefined}>
+                <div key={r.id} className={`urow ${r.mnt ? 'mnt' : ''}`} style={{ top: r.y, height: RH }} title={r.mnt ? t('En mantenimiento: :mnt', { mnt: r.mnt }) : undefined}>
                   <div className="lab">
                     <span className={`dot ${r.hk}`} title={HK_LABEL[r.hk]} />
-                    <span><b>{r.label}</b><small>{r.mnt ? 'En mantenimiento' : r.sub}</small></span>
+                    <span><b>{r.label}</b><small>{r.mnt ? t('En mantenimiento') : r.sub}</small></span>
                   </div>
                   <div className="track" style={{ left: LW, width: span * cw, backgroundSize: `${cw}px 100%` }} onClick={e => clickTrack(e, r.id)}>
                     {dayList.map((d, i) => (isWeekend(d) ? <span key={d} className="we-col" style={{ left: i * cw, width: cw }} /> : null))}
@@ -262,10 +263,10 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
                   tabIndex={0}
                   role="button"
                   aria-label={`${r.holder_name}, ${fmtRange(fromIso(r.arrival), fromIso(r.departure))}, ${ch.label}`}
-                  title={`${r.holder_name} · ${p.nights} noches · ${ch.label}`}
+                  title={`${r.holder_name} · ${tn(p.nights, ':n noche', ':n noches')} · ${ch.label}`}
                 >
                   <span className="bar-name">{r.holder_name}</span>
-                  {w > 120 && <span className="bar-meta">{r.adults + r.children} pax · {r.online_checkin_at && r.status === 'confirmed' ? 'pre-check-in' : r.code}</span>}
+                  {w > 120 && <span className="bar-meta">{t(':n pax', { n: r.adults + r.children })} · {r.online_checkin_at && r.status === 'confirmed' ? 'pre-check-in' : r.code}</span>}
                   {r.status !== 'checked_out' && <span className="grip" onPointerDown={e => startDrag(e, r, 'resize')} aria-hidden />}
                 </div>
               )

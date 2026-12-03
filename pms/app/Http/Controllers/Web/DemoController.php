@@ -17,6 +17,6 @@ class DemoController extends Controller
 
         $n = $demo->regenerate($tenant);
 
-        return redirect('/hoy')->with('success', "Demo regenerada con las fechas de hoy: {$n} reservas nuevas.");
+        return redirect('/hoy')->with('success', __('Demo regenerada con las fechas de hoy: :n reservas nuevas.', ['n' => $n]));
     }
 }

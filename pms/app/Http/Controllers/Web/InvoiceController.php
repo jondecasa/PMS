@@ -107,7 +107,7 @@ class InvoiceController extends Controller
             'country' => isset($data['customer_country']) ? strtoupper($data['customer_country']) : null,
         ], $request->user()->id);
 
-        return back()->with('success', "Factura {$invoice->number} emitida (".number_format((float) $invoice->total, 2, ',', '.').' €).')->with('invoice', $invoice->id);
+        return back()->with('success', __('Factura :number emitida (:total).', ['number' => $invoice->number, 'total' => \App\Support\Money::format($invoice->total)]))->with('invoice', $invoice->id);
     }
 
     public function rectify(Request $request, Invoice $invoice): RedirectResponse
@@ -115,7 +115,7 @@ class InvoiceController extends Controller
         $reason = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:200']])['reason'];
         $r = $this->invoicing->rectify($invoice, $reason, $request->user()->id);
 
-        return redirect("/facturas/{$r->id}")->with('success', "Rectificativa {$r->number} emitida. La reserva puede volver a facturarse.");
+        return redirect("/facturas/{$r->id}")->with('success', __('Rectificativa :number emitida. La reserva puede volver a facturarse.', ['number' => $r->number]));
     }
 
     public function void(Request $request, Invoice $invoice): RedirectResponse
@@ -123,6 +123,6 @@ class InvoiceController extends Controller
         $reason = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:200']])['reason'];
         $this->invoicing->void($invoice, $reason);
 
-        return back()->with('success', "Factura {$invoice->number} anulada. Se ha generado el registro de anulación.");
+        return back()->with('success', __('Factura :number anulada. Se ha generado el registro de anulación.', ['number' => $invoice->number]));
     }
 }

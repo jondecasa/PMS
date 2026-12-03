@@ -41,7 +41,7 @@ class PaymentAccountController extends Controller
     {
         $this->accounts->disable($entity);
 
-        return back()->with('success', "Cobros con tarjeta desactivados para {$entity->name}.");
+        return back()->with('success', __('Cobros con tarjeta desactivados para :name.', ['name' => $entity->name]));
     }
 
     // ---------- cuenta propia de un alojamiento ----------
@@ -65,7 +65,7 @@ class PaymentAccountController extends Controller
     {
         $this->accounts->disable($this->entityOf($property), $property);
 
-        return back()->with('success', "{$property->name} vuelve a cobrar en la cuenta de su sociedad.");
+        return back()->with('success', __(':name vuelve a cobrar en la cuenta de su sociedad.', ['name' => $property->name]));
     }
 
     // ---------- comunes ----------
@@ -112,6 +112,6 @@ class PaymentAccountController extends Controller
 
         $this->accounts->saveRedsys($entity, $property, $data);
 
-        return back()->with('success', 'Redsys configurado para '.($property?->name ?? $entity->name).'.');
+        return back()->with('success', __('Redsys configurado para :name.', ['name' => $property?->name ?? $entity->name]));
     }
 }

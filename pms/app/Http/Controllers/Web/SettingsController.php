@@ -51,10 +51,10 @@ class SettingsController extends Controller
                 ...$u->only('id', 'name', 'email', 'role', 'all_properties'),
                 'property_ids' => $u->properties->pluck('id'),
             ]),
-            'types' => Property::TYPES,
-            'roles' => collect(Roles::ROLES)->map(fn ($r) => ['label' => $r['label'], 'description' => $r['description']]),
+            'types' => array_map(fn ($l) => __($l), Property::TYPES),
+            'roles' => collect(Roles::ROLES)->map(fn ($r) => ['label' => __($r['label']), 'description' => __($r['description'])]),
             'permissions' => collect(Roles::ROLES)->map(fn ($r, $k) => Roles::permissionsOf($k)),
-            'permission_labels' => Roles::PERMISSIONS,
+            'permission_labels' => array_map(fn ($l) => __($l), Roles::PERMISSIONS),
             'subscription' => $this->subscription(),
             // Cobros a huéspedes: cuenta general de cada sociedad y, por alojamiento, su cuenta propia si la tiene.
             'payment_accounts' => LegalEntity::with(['properties' => fn ($q) => $q->orderBy('name')])->orderBy('name')->get()->map(function (LegalEntity $e) {
@@ -115,7 +115,7 @@ class SettingsController extends Controller
                 'charges' => \App\Modules\Billing\SubscriptionCharge::where('tenant_id', $tenant->id)->orderByDesc('period')->limit(12)->get()
                     ->map(fn ($c) => [
                         ...$c->only('id', 'period', 'net', 'vat', 'total', 'status', 'hosted_invoice_url', 'failure_message', 'invoice_number'),
-                        'status_label' => \App\Modules\Billing\SubscriptionCharge::STATUS[$c->status] ?? $c->status,
+                        'status_label' => __(\App\Modules\Billing\SubscriptionCharge::STATUS[$c->status] ?? $c->status),
                     ]),
             ],
         ];
@@ -127,14 +127,14 @@ class SettingsController extends Controller
     {
         LegalEntity::create($this->entityData($request));
 
-        return back()->with('success', 'Sociedad creada.');
+        return back()->with('success', __('Sociedad creada.'));
     }
 
     public function updateEntity(Request $request, LegalEntity $entity): RedirectResponse
     {
         $entity->update($this->entityData($request, $entity));
 
-        return back()->with('success', 'Sociedad actualizada.');
+        return back()->with('success', __('Sociedad actualizada.'));
     }
 
     private function entityData(Request $request, ?LegalEntity $entity = null): array
@@ -155,14 +155,14 @@ class SettingsController extends Controller
     {
         $p = Property::create($this->propertyData($request));
 
-        return back()->with('success', "Alojamiento {$p->name} creado. Añade sus tipologías y unidades.");
+        return back()->with('success', __('Alojamiento :name creado. Añade sus tipologías y unidades.', ['name' => $p->name]));
     }
 
     public function updateProperty(Request $request, Property $property): RedirectResponse
     {
         $property->update($this->propertyData($request, $property));
 
-        return back()->with('success', 'Alojamiento actualizado.');
+        return back()->with('success', __('Alojamiento actualizado.'));
     }
 
     private function propertyData(Request $request, ?Property $property = null): array
@@ -193,24 +193,24 @@ class SettingsController extends Controller
     {
         $type = UnitType::create($this->unitTypeData($request));
 
-        return back()->with('success', "Tipología {$type->name} creada. Ya puedes usarla en cualquier alojamiento.");
+        return back()->with('success', __('Tipología :name creada. Ya puedes usarla en cualquier alojamiento.', ['name' => $type->name]));
     }
 
     public function updateUnitType(Request $request, UnitType $unitType): RedirectResponse
     {
         $unitType->update($this->unitTypeData($request, $unitType));
 
-        return back()->with('success', "Tipología {$unitType->name} actualizada.");
+        return back()->with('success', __('Tipología :name actualizada.', ['name' => $unitType->name]));
     }
 
     public function destroyUnitType(UnitType $unitType): RedirectResponse
     {
         if ($unitType->units()->exists()) {
-            return back()->with('error', "No se puede borrar {$unitType->name}: la usan unidades. Cámbiales antes la tipología.");
+            return back()->with('error', __('No se puede borrar :name: la usan unidades. Cámbiales antes la tipología.', ['name' => $unitType->name]));
         }
         $unitType->delete();
 
-        return back()->with('success', "Tipología {$unitType->name} borrada.");
+        return back()->with('success', __('Tipología :name borrada.', ['name' => $unitType->name]));
     }
 
     private function unitTypeData(Request $request, ?UnitType $type = null): array
@@ -239,11 +239,11 @@ class SettingsController extends Controller
         ]);
         $names = collect(explode(',', $data['names']))->map(fn ($n) => trim($n))->filter()->unique()->values();
         if ($names->isEmpty() || $names->count() > 100 || $names->contains(fn ($n) => mb_strlen($n) > 60)) {
-            return back()->withErrors(['names' => 'Indica entre 1 y 100 nombres (de hasta 60 caracteres) separados por comas.']);
+            return back()->withErrors(['names' => __('Indica entre 1 y 100 nombres (de hasta 60 caracteres) separados por comas.')]);
         }
         $taken = $property->units()->whereIn('name', $names)->pluck('name');
         if ($taken->isNotEmpty()) {
-            return back()->withErrors(['names' => 'Ya existen en este alojamiento: '.$taken->join(', ').'.']);
+            return back()->withErrors(['names' => __('Ya existen en este alojamiento: :names.', ['names' => $taken->join(', ')])]);
         }
 
         DB::transaction(function () use ($property, $data, $names) {
@@ -255,7 +255,7 @@ class SettingsController extends Controller
             }
         });
 
-        return back()->with('success', $names->count() === 1 ? "Unidad {$names[0]} añadida a {$property->name}." : "{$names->count()} unidades añadidas a {$property->name}.");
+        return back()->with('success', $names->count() === 1 ? __('Unidad :name añadida a :property.', ['name' => $names[0], 'property' => $property->name]) : __(':n unidades añadidas a :property.', ['n' => $names->count(), 'property' => $property->name]));
     }
 
     public function updateUnit(Request $request, Unit $unit): RedirectResponse
@@ -271,7 +271,7 @@ class SettingsController extends Controller
         ]);
         $unit->update([...$data, 'name' => trim($data['name']), 'base_rate' => $data['base_rate'] ?? null]);
 
-        return back()->with('success', "Unidad {$unit->name} actualizada.");
+        return back()->with('success', __('Unidad :name actualizada.', ['name' => $unit->name]));
     }
 
     /** Poner o quitar una unidad de mantenimiento. En mantenimiento no admite reservas nuevas. */
@@ -285,14 +285,14 @@ class SettingsController extends Controller
         if (! $data['maintenance']) {
             $unit->update(['maintenance' => false, 'maintenance_reason' => null, 'maintenance_since' => null]);
 
-            return back()->with('success', "{$unit->name} vuelve a estar disponible para reservar.");
+            return back()->with('success', __(':name vuelve a estar disponible para reservar.', ['name' => $unit->name]));
         }
 
         $unit->update(['maintenance' => true, 'maintenance_reason' => $data['reason'] ?? null, 'maintenance_since' => $unit->maintenance_since ?? now()]);
         $upcoming = $unit->reservations()->upcoming()->count();
 
-        return back()->with('success', "{$unit->name} en mantenimiento: no admite reservas nuevas.".($upcoming
-            ? " Ojo: tiene {$upcoming} ".($upcoming === 1 ? 'reserva pendiente' : 'reservas pendientes').'; muévelas desde el planning.'
+        return back()->with('success', __(':name en mantenimiento: no admite reservas nuevas.', ['name' => $unit->name]).($upcoming
+            ? ' '.trans_choice('Ojo: tiene :count reserva pendiente; muévela desde el planning.|Ojo: tiene :count reservas pendientes; muévelas desde el planning.', $upcoming)
             : ''));
     }
 
@@ -321,11 +321,11 @@ class SettingsController extends Controller
     public function destroyUnit(Unit $unit): RedirectResponse
     {
         if ($unit->reservations()->exists()) {
-            return back()->with('error', "{$unit->name} tiene reservas en su historial y no se puede borrar. Ponla en mantenimiento para que no admita reservas.");
+            return back()->with('error', __(':name tiene reservas en su historial y no se puede borrar. Ponla en mantenimiento para que no admita reservas.', ['name' => $unit->name]));
         }
         $unit->delete();
 
-        return back()->with('success', "Unidad {$unit->name} borrada.");
+        return back()->with('success', __('Unidad :name borrada.', ['name' => $unit->name]));
     }
 
     // ---------- equipo ----------
@@ -341,7 +341,7 @@ class SettingsController extends Controller
             $user->syncProperties($data['all_properties'] ? [] : $data['property_ids']);
         });
 
-        return back()->with('success', "Usuario {$data['email']} creado.");
+        return back()->with('success', __('Usuario :email creado.', ['email' => $data['email']]));
     }
 
     public function updateUser(Request $request, User $user): RedirectResponse
@@ -351,7 +351,7 @@ class SettingsController extends Controller
         // Siempre debe quedar al menos un administrador.
         $stillAdmin = $data['role'] === 'propietario' && $data['all_properties'];
         if ($user->isAdmin() && ! $stillAdmin && User::where('role', 'propietario')->where('all_properties', true)->count() <= 1) {
-            return back()->with('error', 'Debe quedar al menos un propietario con acceso a todos los alojamientos.');
+            return back()->with('error', __('Debe quedar al menos un propietario con acceso a todos los alojamientos.'));
         }
 
         DB::transaction(function () use ($user, $data) {
@@ -363,7 +363,7 @@ class SettingsController extends Controller
             $user->syncProperties($data['all_properties'] ? [] : $data['property_ids']);
         });
 
-        return back()->with('success', "Accesos de {$user->name} actualizados.");
+        return back()->with('success', __('Accesos de :name actualizados.', ['name' => $user->name]));
     }
 
     private function userData(Request $request, ?User $user): array
@@ -383,7 +383,7 @@ class SettingsController extends Controller
             $data['all_properties'] = true;
         }
         if (! $data['all_properties'] && $data['property_ids'] === []) {
-            abort(back()->withErrors(['property_ids' => 'Elige al menos un alojamiento o «todos».'])->withInput());
+            abort(back()->withErrors(['property_ids' => __('Elige al menos un alojamiento o «todos».')])->withInput());
         }
 
         return $data;

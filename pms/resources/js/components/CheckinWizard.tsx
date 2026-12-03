@@ -2,8 +2,9 @@ import { router } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
 import { eur, fmtDay, fromIso, getJson, type ReservationDetail } from '../lib'
 import { DocScanner, GuestFields, SignaturePad, emptyGuest, guestOk, sampleGuest, type GuestForm } from './checkinParts'
+import { lazy, t, tn } from '../i18n'
 
-const STEPS = ['Huéspedes', 'Firma', 'Pago', 'Listo']
+const STEPS = lazy(['Huéspedes', 'Firma', 'Pago', 'Listo'])
 type Pay = 'card' | 'cash' | 'later'
 
 export default function CheckinWizard({ id, onClose }: { id: string; onClose: () => void }) {
@@ -53,20 +54,20 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
   }
 
   if (!r) {
-    return <div className="overlay center"><div className="wizard"><div className="wz-body"><p className="muted">Cargando…</p></div></div></div>
+    return <div className="overlay center"><div className="wizard"><div className="wz-body"><p className="muted">{t('Cargando…')}</p></div></div></div>
   }
 
   const canNext = step === 0 ? guests.every(guestOk) : step === 1 ? signed : true
 
   return (
     <div className="overlay center">
-      <div className="wizard" role="dialog" aria-modal="true" aria-label={`Check-in de ${r.holder_name}`}>
+      <div className="wizard" role="dialog" aria-modal="true" aria-label={t('Check-in de :holder_name', { holder_name: r.holder_name })}>
         <header className="wz-head">
           <div>
-            <h2>Check-in · {r.holder_name}</h2>
+            <h2>{t('Check-in · :name', { name: r.holder_name })}</h2>
             <p className="muted">{r.unit.name} · {fmtDay(fromIso(r.arrival))} → {fmtDay(fromIso(r.departure))} · {r.code}</p>
           </div>
-          {step < 3 && <button className="btn ghost icon" aria-label="Cerrar" onClick={onClose}>✕</button>}
+          {step < 3 && <button className="btn ghost icon" aria-label={t('Cerrar')} onClick={onClose}>✕</button>}
         </header>
 
         <ol className="steps">
@@ -76,32 +77,32 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
         <div className="wz-body">
           {step === 0 && (
             <>
-              {r.online_checkin_at && <p className="banner">El huésped completó el check-in online{r.eta ? ` (llega ${r.eta})` : ''}. Revisa sus datos con el documento original y continúa.</p>}
+              {r.online_checkin_at && <p className="banner">{r.eta ? t('El huésped completó el check-in online (llega :eta). Revisa sus datos con el documento original y continúa.', { eta: r.eta }) : t('El huésped completó el check-in online. Revisa sus datos con el documento original y continúa.')}</p>}
               {guests.map((g, i) => (
                 <section key={i} className="guest-card">
-                  <h3>Huésped {i + 1}{i === 0 ? ' · titular' : ''} {guestOk(g) && <span className="ok">Datos completos</span>}</h3>
+                  <h3>{t('Huésped')} {i + 1}{i === 0 ? t(' · titular') : ''} {guestOk(g) && <span className="ok">{t('Datos completos')}</span>}</h3>
                   {!g.document_number && <DocScanner onScan={() => setGuests(gs => gs.map((x, j) => (j === i ? sampleGuest(i, r.holder_name) : x)))} />}
                   <GuestFields g={g} errors={guestErrors(i)} onChange={ng => setGuests(gs => gs.map((x, j) => (j === i ? ng : x)))} />
                 </section>
               ))}
-              <p className="muted small">Datos del parte de viajeros (RD 933/2021). El número de documento y la fecha de nacimiento se guardan cifrados con la clave de este alojamiento.</p>
+              <p className="muted small">{t('Datos del parte de viajeros (RD 933/2021). El número de documento y la fecha de nacimiento se guardan cifrados con la clave de este alojamiento.')}</p>
             </>
           )}
 
           {step === 1 && (
             <>
-              <p>Firma del titular, {guests[0].first_name} {guests[0].last_name}, aceptando las condiciones de la estancia y el tratamiento de datos.</p>
-              {r.online_checkin_at ? <p className="banner">Firmado online por el huésped antes de llegar.</p> : <SignaturePad onChange={setSigned} />}
+              <p>{t('Firma del titular, :name, aceptando las condiciones de la estancia y el tratamiento de datos.', { name: `${guests[0].first_name} ${guests[0].last_name}` })}</p>
+              {r.online_checkin_at ? <p className="banner">{t('Firmado online por el huésped antes de llegar.')}</p> : <SignaturePad onChange={setSigned} />}
               {errors.signed && <p className="err">{errors.signed}</p>}
             </>
           )}
 
           {step === 2 && (
             <>
-              <div className="due"><span>Pendiente de cobro</span><b>{eur(due)}</b></div>
+              <div className="due"><span>{t('Pendiente de cobro')}</span><b>{eur(due)}</b></div>
               {due > 0 ? (
-                <div className="options" role="radiogroup" aria-label="Forma de pago">
-                  {([['card', 'Tarjeta', 'Datáfono o enlace de pago con 3DS'], ['cash', 'Efectivo', 'Se registra en el cierre de caja'], ['later', 'Cobrar a la salida', 'Queda pendiente en el folio']] as const).map(([k, t, d]) => (
+                <div className="options" role="radiogroup" aria-label={t('Forma de pago')}>
+                  {([['card', t('Tarjeta'), t('Datáfono o enlace de pago con 3DS')], ['cash', t('Efectivo'), t('Se registra en el cierre de caja')], ['later', t('Cobrar a la salida'), t('Queda pendiente en el folio')]] as const).map(([k, t, d]) => (
                     <label key={k} className={`opt ${pay === k ? 'on' : ''}`}>
                       <input type="radio" name="pay" checked={pay === k} onChange={() => setPay(k)} />
                       <span><b>{t}</b><small>{d}</small></span>
@@ -109,33 +110,33 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
                   ))}
                 </div>
               ) : (
-                <p className="banner">La estancia ya está pagada.</p>
+                <p className="banner">{t('La estancia ya está pagada.')}</p>
               )}
-              {Object.keys(errors).length > 0 && <p className="err">Revisa los datos marcados.</p>}
+              {Object.keys(errors).length > 0 && <p className="err">{t('Revisa los datos marcados.')}</p>}
             </>
           )}
 
           {step === 3 && (
             <div className="done-box">
               <div className="big-ok" aria-hidden><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24" /><path d="M15 27l7 7 15-16" /></svg></div>
-              <h3>{r.holder_name} está en casa</h3>
+              <h3>{t(':name está en casa', { name: r.holder_name })}</h3>
               <ul className="checks">
-                <li className="ok">{guests.length} {guests.length === 1 ? 'huésped registrado' : 'huéspedes registrados'} con documento cifrado</li>
+                <li className="ok">{tn(guests.length, ':n huésped registrado con documento cifrado', ':n huéspedes registrados con documento cifrado')}</li>
                 <li className={r.ses_status === 'sent' ? 'ok' : ''}>
-                  {r.ses_status === 'sent' ? `Parte enviado a SES.Hospedajes · acuse ${r.ses_reference}` : 'Parte de viajeros en cola de envío'}
+                  {r.ses_status === 'sent' ? t('Parte enviado a SES.Hospedajes · acuse :ses_reference', { ses_reference: r.ses_reference }) : t('Parte de viajeros en cola de envío')}
                 </li>
-                <li className="ok">{pay === 'later' || due === 0 ? 'Sin cobro ahora' : `Cobrados ${eur(due)} (${pay === 'card' ? 'tarjeta' : 'efectivo'})`}</li>
+                <li className="ok">{pay === 'later' || due === 0 ? t('Sin cobro ahora') : (pay === 'card' ? t('Cobrados :amount con tarjeta', { amount: eur(due) }) : t('Cobrados :amount en efectivo', { amount: eur(due) }))}</li>
               </ul>
             </div>
           )}
         </div>
 
         <footer className="wz-foot">
-          {step > 0 && step < 3 && <button className="btn ghost" onClick={() => setStep(s => s - 1)}>Atrás</button>}
+          {step > 0 && step < 3 && <button className="btn ghost" onClick={() => setStep(s => s - 1)}>{t('Atrás')}</button>}
           <span className="grow" />
-          {step < 2 && <button className="btn primary" disabled={!canNext} onClick={() => setStep(s => s + 1)}>Continuar</button>}
-          {step === 2 && <button className="btn primary" disabled={saving} onClick={submit}>{saving ? 'Guardando…' : 'Completar check-in'}</button>}
-          {step === 3 && <button className="btn primary" onClick={onClose}>Cerrar</button>}
+          {step < 2 && <button className="btn primary" disabled={!canNext} onClick={() => setStep(s => s + 1)}>{t('Continuar')}</button>}
+          {step === 2 && <button className="btn primary" disabled={saving} onClick={submit}>{saving ? t('Guardando…') : t('Completar check-in')}</button>}
+          {step === 3 && <button className="btn primary" onClick={onClose}>{t('Cerrar')}</button>}
         </footer>
       </div>
     </div>

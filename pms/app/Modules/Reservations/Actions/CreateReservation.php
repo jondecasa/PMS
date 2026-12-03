@@ -27,7 +27,7 @@ class CreateReservation
 
             $guests = ($data['adults'] ?? 2) + ($data['children'] ?? 0);
             if ($guests > $unit->unitType->capacity) {
-                throw new UnitNotAvailable("{$unit->name} admite como máximo {$unit->unitType->capacity} personas.");
+                throw new UnitNotAvailable(__(':name admite como máximo :capacity personas.', ['name' => $unit->name, 'capacity' => $unit->unitType->capacity]));
             }
 
             $this->assertFree($unit, $data['arrival'], $data['departure']);
@@ -56,7 +56,7 @@ class CreateReservation
     public function assertBookable(Unit $unit): void
     {
         if ($unit->maintenance) {
-            throw new UnitNotAvailable(trim("{$unit->name} está en mantenimiento y no admite reservas. {$unit->maintenance_reason}"));
+            throw new UnitNotAvailable(trim(__(':name está en mantenimiento y no admite reservas.', ['name' => $unit->name]).' '.$unit->maintenance_reason));
         }
     }
 
@@ -67,10 +67,9 @@ class CreateReservation
             ->first();
 
         if ($clash) {
-            throw new UnitNotAvailable(sprintf(
-                '%s está ocupada por %s del %s al %s.',
-                $unit->name, $clash->holder_name, $clash->arrival->format('d/m'), $clash->departure->format('d/m'),
-            ));
+            throw new UnitNotAvailable(__(':unit está ocupada por :holder del :from al :to.', [
+                'unit' => $unit->name, 'holder' => $clash->holder_name, 'from' => $clash->arrival->format('d/m'), 'to' => $clash->departure->format('d/m'),
+            ]));
         }
     }
 
@@ -81,7 +80,7 @@ class CreateReservation
             return $fn();
         } catch (QueryException $e) {
             if ($e->getCode() === '23P01') {
-                throw new UnitNotAvailable('La unidad acaba de ocuparse con otra reserva.');
+                throw new UnitNotAvailable(__('La unidad acaba de ocuparse con otra reserva.'));
             }
             throw $e;
         }
