@@ -13,6 +13,8 @@ use App\Modules\Billing\SubscriptionBilling;
 use App\Modules\Billing\SubscriptionCharge;
 use App\Modules\Billing\UsageMeter;
 use App\Modules\Billing\UsageSnapshot;
+use App\Modules\Properties\Models\LegalEntity;
+use App\Modules\Properties\Models\Property;
 use App\Tenancy\Models\Tenant;
 use App\Tenancy\TenantContext;
 use Illuminate\Support\Collection;
@@ -45,9 +47,17 @@ class Clients
         $clients = $this->query()->orderBy('name')->get();
         $ids = $clients->pluck('id');
 
-        // Última foto de uso y último cobro de cada cliente.
-        $snapshots = UsageSnapshot::whereIn('id', UsageSnapshot::whereIn('tenant_id', $ids)->selectRaw('max(id)')->groupBy('tenant_id'))
-            ->get()->keyBy('tenant_id');
+        // Último mes medido de cada cliente, sumando sus alojamientos, y su último cobro.
+        $lastPeriods = UsageSnapshot::whereIn('tenant_id', $ids)->selectRaw('tenant_id, max(period) as period')->groupBy('tenant_id')->pluck('period', 'tenant_id');
+        $snapshots = UsageSnapshot::whereIn('tenant_id', $ids)->whereIn('period', $lastPeriods->unique()->values())->get()
+            ->filter(fn ($s) => $lastPeriods[$s->tenant_id] === $s->period)
+            ->groupBy('tenant_id')
+            ->map(fn ($g) => (object) [
+                'billable_units' => $g->sum('billable_units'),
+                'monthly_amount' => $g->reduce(fn ($sum, $s) => bcadd($sum, (string) $s->monthly_amount, 2), '0.00'),
+                'period' => $g->first()->period,
+                'properties' => $g->count(),
+            ]);
         $charges = SubscriptionCharge::whereIn('id', SubscriptionCharge::whereIn('tenant_id', $ids)->selectRaw('max(id)')->groupBy('tenant_id'))
             ->get()->keyBy('tenant_id');
         $failed = SubscriptionCharge::whereIn('tenant_id', $ids)->where('status', 'failed')->selectRaw('tenant_id, count(*) as n')->groupBy('tenant_id')->pluck('n', 'tenant_id');
@@ -56,6 +66,7 @@ class Clients
             ...$t->only('id', 'slug', 'name', 'status', 'price_list', 'billing_cycle', 'billing_status', 'payment_method'),
             'created_at' => $t->created_at?->toDateString(),
             'units' => $snapshots[$t->id]->billable_units ?? null,
+            'properties' => $snapshots[$t->id]->properties ?? null,
             'monthly' => isset($snapshots[$t->id]) ? (string) $snapshots[$t->id]->monthly_amount : null,
             'last_period' => $snapshots[$t->id]->period ?? null,
             'last_charge' => isset($charges[$t->id]) ? $charges[$t->id]->only('period', 'status', 'total') : null,
@@ -90,22 +101,32 @@ class Clients
     public function detail(DirectoryTenant $t): array
     {
         $local = Tenant::find($t->id);
-        $usage = $local ? app(UsageMeter::class)->measure($local) : null; // solo si vive en esta celda
-        $list = PriceList::version($t->price_list);
+        $meter = app(UsageMeter::class);
+        $usage = $local ? $meter->measure($local) : null; // solo si vive en esta celda
+        $properties = $local ? $meter->properties($local) : collect();
+        $monthly = $properties->reduce(fn ($sum, $p) => bcadd($sum, $p['quote']->monthly, 2), '0.00');
 
         return [
             ...$t->only('id', 'slug', 'name', 'status', 'cell_id', 'price_list', 'billing_cycle', 'billing_status', 'payment_method', 'billing_email'),
             'created_at' => $t->created_at?->toDateString(),
             'customer' => app(PlatformInvoicer::class)->customerData($t),
             'usage' => $usage,
-            'quote' => $usage ? $list->quote($usage['units'], $t->billing_cycle ?? 'monthly')->toArray() : null,
+            'quote' => $usage ? ['monthly' => $monthly] : null,
+            // Alojamientos con su tarifa (la propia o la por defecto del cliente) y su cuota.
+            'properties' => $properties->map(fn ($p) => [
+                ...array_diff_key($p, ['quote' => 1]),
+                'monthly' => $p['quote']->monthly,
+                'per_unit' => $p['quote']->perUnit,
+            ])->values(),
+            'entities' => $local ? $this->context->run($local, fn () => LegalEntity::orderBy('name')->get(['id', 'name', 'tax_id'])) : [],
+            'in_this_cell' => (bool) $local,
             'charges' => SubscriptionCharge::where('tenant_id', $t->id)->orderByDesc('period')->limit(24)->get()
                 ->map(fn (SubscriptionCharge $c) => [
-                    ...$c->only('id', 'period', 'net', 'vat', 'total', 'status', 'invoice_number', 'platform_invoice_id', 'failure_message', 'invoice_error', 'attempts', 'hosted_invoice_url'),
+                    ...$c->only('id', 'period', 'property_name', 'net', 'vat', 'total', 'status', 'invoice_number', 'platform_invoice_id', 'failure_message', 'invoice_error', 'attempts', 'hosted_invoice_url'),
                     'paid_at' => $c->paid_at?->toDateString(),
                 ]),
-            'snapshots' => UsageSnapshot::where('tenant_id', $t->id)->orderByDesc('period')->limit(12)
-                ->get(['period', 'billable_units', 'properties', 'monthly_amount', 'price_list']),
+            'snapshots' => UsageSnapshot::where('tenant_id', $t->id)->orderByDesc('period')->orderBy('property_name')->limit(36)
+                ->get(['id', 'period', 'property_name', 'billable_units', 'properties', 'monthly_amount', 'price_list']),
             'booking_css' => $t->booking_css,
             // Páginas de reserva activas (solo si el cliente vive en esta celda).
             'booking_urls' => $local ? app(\App\Tenancy\TenantContext::class)->run($local, fn () => \App\Modules\Properties\Models\Property::where('booking_enabled', true)->orderBy('name')->get()
@@ -136,11 +157,66 @@ class Clients
         $this->router->forget($t->slug);
     }
 
-    /** Cambia la tarifa del cliente (se aplica desde la próxima foto mensual). */
+    /**
+     * Cambia la tarifa por defecto del cliente: la de los alojamientos sin
+     * tarifa propia (se aplica desde la próxima foto mensual).
+     */
     public function changePlan(DirectoryTenant $t, string $priceList, string $cycle): void
     {
         PriceList::version($priceList); // existe
         $t->forceFill(['price_list' => $priceList, 'billing_cycle' => $cycle])->save();
+    }
+
+    /**
+     * Da de alta un alojamiento del cliente, con su tarifa. Con una sociedad
+     * existente o una nueva (nombre y NIF).
+     *
+     * @param  array{name: string, type: string, city?: ?string, legal_entity_id?: ?string, entity_name?: ?string, entity_tax_id?: ?string, price_list?: ?string, billing_cycle?: ?string}  $data
+     */
+    public function createProperty(DirectoryTenant $t, array $data): Property
+    {
+        if (! empty($data['price_list'])) {
+            PriceList::version($data['price_list']);
+        }
+
+        return $this->context->run($this->local($t), fn () => \Illuminate\Support\Facades\DB::transaction(function () use ($data) {
+            $entityId = $data['legal_entity_id'] ?? null;
+            if (! $entityId) {
+                $entityId = LegalEntity::create(['name' => $data['entity_name'], 'tax_id' => strtoupper((string) $data['entity_tax_id']) ?: null])->id;
+            } else {
+                LegalEntity::findOrFail($entityId); // de este cliente
+            }
+
+            return Property::create([
+                'name' => $data['name'],
+                'type' => $data['type'],
+                'city' => $data['city'] ?? null,
+                'legal_entity_id' => $entityId,
+                'price_list' => $data['price_list'] ?? null,
+                'billing_cycle' => $data['billing_cycle'] ?? null,
+            ]);
+        }));
+    }
+
+    /** Tarifa propia de un alojamiento (null = la por defecto del cliente). Se aplica desde la próxima foto. */
+    public function setPropertyPlan(DirectoryTenant $t, string $propertyId, ?string $priceList, ?string $cycle): Property
+    {
+        if ($priceList) {
+            PriceList::version($priceList);
+        }
+
+        return $this->context->run($this->local($t), function () use ($propertyId, $priceList, $cycle) {
+            $p = Property::findOrFail($propertyId);
+            $p->forceFill(['price_list' => $priceList, 'billing_cycle' => $cycle])->save();
+
+            return $p;
+        });
+    }
+
+    /** El cliente en esta celda; los de otras celdas se gestionan desde la suya. */
+    private function local(DirectoryTenant $t): Tenant
+    {
+        return Tenant::find($t->id) ?? throw new InvalidArgumentException(__('Este cliente vive en otra celda: gestiona sus alojamientos desde allí.'));
     }
 
     /** Reintenta un cobro pendiente o fallido (factura y cobro, como el proceso mensual). */
@@ -150,7 +226,7 @@ class Clients
             throw new InvalidArgumentException(__('Este cobro no se puede reintentar.'));
         }
 
-        return app(SubscriptionBilling::class)->charge($this->find($charge->tenant_id), $charge->period);
+        return app(SubscriptionBilling::class)->chargeSnapshot($this->find($charge->tenant_id), UsageSnapshot::findOrFail($charge->usage_snapshot_id));
     }
 
     /**

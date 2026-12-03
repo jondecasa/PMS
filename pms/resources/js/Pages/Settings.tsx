@@ -16,11 +16,12 @@ interface QuoteData {
 }
 interface Sub {
   units: number; properties: number; cycle: string
-  price_list: PriceListData; quote: QuoteData; annual: QuoteData; newer_price_list: PriceListData | null
+  price_list: PriceListData; monthly: string; newer_price_list: PriceListData | null
+  by_property: { id: string; name: string; units: number; price_list: string; cycle: string; quote: QuoteData }[]
   history: { period: string; billable_units: number; properties: number; monthly_amount: string; price_list: string }[]
   billing: {
     mode: 'stripe' | 'simulated'; status: 'no_method' | 'active' | 'past_due'; payment_method: string | null; email: string | null
-    charges: { id: number; period: string; net: string; vat: string; total: string; status: string; status_label: string; hosted_invoice_url: string | null; failure_message: string | null; invoice_number: string | null }[]
+    charges: { id: number; period: string; property_name: string | null; net: string; vat: string; total: string; status: string; status_label: string; hosted_invoice_url: string | null; failure_message: string | null; invoice_number: string | null }[]
     details: { name: string | null; tax_id: string | null; address: string | null; country: string; custom: boolean } | null
   }
 }
@@ -218,8 +219,8 @@ function Billing({ b }: { b: Sub['billing'] }) {
           <thead><tr><th>{t('Mes')}</th><th>{t('Factura')}</th><th className="num">{t('Base')}</th><th className="num">{t('IVA')}</th><th className="num">{t('Total')}</th><th>{t('Estado')}</th></tr></thead>
           <tbody>
             {b.charges.map(c => (
-              <tr key={c.period}>
-                <td>{c.period}</td>
+              <tr key={c.id}>
+                <td>{c.period}{c.property_name && <small className="muted"> · {c.property_name}</small>}</td>
                 <td>{c.invoice_number ? <Link href={`/configuracion/suscripcion/facturas/${c.id}`}>{c.invoice_number}</Link> : <span className="muted">—</span>}</td>
                 <td className="num">{eur(c.net)}</td><td className="num">{eur(c.vat)}</td><td className="num">{eur(c.total)}</td>
                 <td>
@@ -237,29 +238,37 @@ function Billing({ b }: { b: Sub['billing'] }) {
 }
 
 function Subscription({ s }: { s: Sub }) {
-  const q = s.quote
+  const perUnit = s.units > 0 ? parseFloat(s.monthly) / s.units : null
   return (
     <section className="settings">
       <p className="muted">
-        {t('Tu suscripción es una cuota fija más un precio por unidad (habitación o apartamento) que baja por tramos cuanto más grande es tu alojamiento, sin bajar nunca de')} {eur(s.price_list.floor_per_unit)} {t('por unidad. Se cuentan las unidades de todos tus alojamientos.')}
+        {t('Cada alojamiento tiene su suscripción y su factura: una cuota fija más un precio por unidad (habitación o apartamento) que baja por tramos cuanto más grande es el alojamiento, sin bajar nunca de')} {eur(s.price_list.floor_per_unit)} {t('por unidad.')}
       </p>
       <div className="sub-head">
-        <div className="kpi"><small>{t('Unidades facturables')}</small><b>{s.units}</b><span>{t('en')} {s.properties} {s.properties === 1 ? 'alojamiento' : 'alojamientos'}</span></div>
-        <div className="kpi"><small>{t('Cuota mensual')}</small><b>{eur(q.monthly)}</b><span>{t('+ IVA (:rate %)', { rate: s.price_list.vat_rate.replace('.00', '') })}</span></div>
-        <div className="kpi"><small>{t('Por unidad')}</small><b>{q.per_unit ? eur(q.per_unit) : '—'}</b><span>{t('de media al mes')}</span></div>
-        <div className="kpi"><small>{t('Con pago anual')}</small><b>{eur(s.annual.net)}</b><span>{t('al año, ahorras :amount', { amount: eur(s.annual.discount) })}</span></div>
+        <div className="kpi"><small>{t('Unidades facturables')}</small><b>{s.units}</b><span>{tn(s.properties, 'en :n alojamiento', 'en :n alojamientos')}</span></div>
+        <div className="kpi"><small>{t('Cuota mensual')}</small><b>{eur(s.monthly)}</b><span>{t('+ IVA (:rate %)', { rate: s.price_list.vat_rate.replace('.00', '') })}</span></div>
+        <div className="kpi"><small>{t('Por unidad')}</small><b>{perUnit !== null ? eur(Math.round(perUnit * 100) / 100) : '—'}</b><span>{t('de media al mes')}</span></div>
       </div>
 
-      <table className="folio calc-lines">
-        <tbody>
-          <tr><td>{t('Cuota fija')}</td><td className="num">{eur(q.base_fee)}</td></tr>
-          {groupLines(q.lines.map(l => ({ ...l, price: parseFloat(l.unit_price), subtotal: parseFloat(l.subtotal) }))).map(l => (
-            <tr key={l.from}><td>{lineLabel(l)}</td><td className="num">{eur(l.subtotal)}</td></tr>
-          ))}
-          <tr className="tot"><td>{t('Total mensual (sin IVA)')}</td><td className="num">{eur(q.monthly)}</td></tr>
-        </tbody>
-      </table>
-      <p className="small muted">{t('Tarifa: :name. Se mantiene aunque cambien los precios para clientes nuevos.', { name: s.price_list.name })}</p>
+      {s.by_property.map(p => (
+        <details key={p.id} className="card sub-property" open={s.by_property.length === 1}>
+          <summary>
+            <b>{p.name}</b>
+            <span className="muted">{tn(p.units, ':n unidad', ':n unidades')} · {p.price_list}</span>
+            <b className="num">{eur(p.quote.monthly)}<small className="muted"> {t('/mes')}</small></b>
+          </summary>
+          <table className="folio calc-lines">
+            <tbody>
+              <tr><td>{t('Cuota fija')}</td><td className="num">{eur(p.quote.base_fee)}</td></tr>
+              {groupLines(p.quote.lines.map(l => ({ ...l, price: parseFloat(l.unit_price), subtotal: parseFloat(l.subtotal) }))).map(l => (
+                <tr key={l.from}><td>{lineLabel(l)}</td><td className="num">{eur(l.subtotal)}</td></tr>
+              ))}
+              <tr className="tot"><td>{t('Total mensual (sin IVA)')}</td><td className="num">{eur(p.quote.monthly)}</td></tr>
+            </tbody>
+          </table>
+        </details>
+      ))}
+      <p className="small muted">{t('Cada alojamiento conserva su tarifa aunque cambien los precios para clientes nuevos. Cada mes recibes una factura por alojamiento.')}</p>
       {s.newer_price_list && <p className="banner warn-banner">{t('Hay una tarifa más reciente (:name). Tu precio no cambia salvo que lo acordemos.', { name: s.newer_price_list.name })}</p>}
 
       <h2>{t('¿Y si creces?')}</h2>

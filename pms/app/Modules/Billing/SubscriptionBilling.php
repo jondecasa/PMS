@@ -14,7 +14,8 @@ use RuntimeException;
  * (UsageSnapshot) con la tarifa del cliente; la pasarela solo cobra.
  *
  * Garantías:
- *  - Un único cobro por cliente y mes (índice único + idempotencia en Stripe).
+ *  - Se cobra por alojamiento: un cobro (y una factura) por alojamiento y mes.
+ *  - Un único cobro por alojamiento y mes (índice único + idempotencia en Stripe).
  *  - Repetir el cobro de un mes ya pagado o pendiente no vuelve a cobrar.
  *  - Un cobro fallido se reintenta sobre la MISMA factura de Stripe.
  *  - Cada evento de webhook se procesa una sola vez.
@@ -53,7 +54,7 @@ class SubscriptionBilling
         // Si había un cobro fallido, se reintenta con el método nuevo.
         $failed = SubscriptionCharge::where('tenant_id', $t->id)->where('status', 'failed')->orderBy('period')->get();
         foreach ($failed as $c) {
-            $this->charge($t, $c->period);
+            $this->chargeSnapshot($t, UsageSnapshot::findOrFail($c->usage_snapshot_id));
         }
     }
 
@@ -66,12 +67,25 @@ class SubscriptionBilling
         return $this->gateway->portalUrl($t->stripe_customer_id, $returnUrl);
     }
 
-    /** Cobra el mes indicado a partir de su foto de uso. */
-    public function charge(DirectoryTenant $t, string $period): SubscriptionCharge
+    /**
+     * Cobra el mes indicado: un cobro por cada alojamiento con foto de uso.
+     *
+     * @return \Illuminate\Support\Collection<int, SubscriptionCharge>
+     */
+    public function charge(DirectoryTenant $t, string $period): \Illuminate\Support\Collection
     {
-        $snapshot = UsageSnapshot::where('tenant_id', $t->id)->where('period', $period)->first()
-            ?? throw new RuntimeException("No hay foto de uso de {$period} para {$t->slug}: ejecuta billing:snapshot.");
+        $snapshots = UsageSnapshot::where('tenant_id', $t->id)->where('period', $period)->orderBy('id')->get();
+        if ($snapshots->isEmpty()) {
+            throw new RuntimeException("No hay foto de uso de {$period} para {$t->slug}: ejecuta billing:snapshot.");
+        }
 
+        return $snapshots->map(fn (UsageSnapshot $s) => $this->chargeSnapshot($t, $s))->values();
+    }
+
+    /** Cobra un alojamiento (una foto de uso) de un mes. */
+    public function chargeSnapshot(DirectoryTenant $t, UsageSnapshot $snapshot): SubscriptionCharge
+    {
+        $period = $snapshot->period;
         $charge = $this->chargeRecord($t, $snapshot);
 
         if (in_array($charge->status, ['paid', 'open', 'void'], true)) {
@@ -95,7 +109,7 @@ class SubscriptionBilling
         }
 
         $charge->increment('attempts');
-        $key = "subscription-{$t->id}-{$period}";
+        $key = "subscription-{$t->id}-{$period}".($snapshot->property_id ? "-{$snapshot->property_id}" : '');
         $result = $charge->stripe_invoice_id
             ? $this->gateway->retryInvoice($charge->stripe_invoice_id, "{$key}-retry-{$charge->attempts}")
             // 2) Stripe cobra EXACTAMENTE la factura: sus bases y su cuota de IVA como
@@ -106,8 +120,8 @@ class SubscriptionBilling
                     ...array_map(fn ($l) => ['description' => $l['description'], 'amount_cents' => self::cents($l['amount'])], $charge->lines),
                     ['description' => 'IVA '.self::VAT_RATE.' %', 'amount_cents' => self::cents((string) $charge->vat)],
                 ],
-                "Factura {$charge->invoice_number} · suscripción ".config('app.name')." {$period} · {$snapshot->billable_units} unidades",
-                ['tenant_id' => $t->id, 'period' => $period, 'invoice_number' => (string) $charge->invoice_number, 'billing_email' => (string) $t->billing_email],
+                "Factura {$charge->invoice_number} · suscripción ".config('app.name')." {$period}".($snapshot->property_name ? " · {$snapshot->property_name}" : '')." · {$snapshot->billable_units} unidades",
+                ['tenant_id' => $t->id, 'period' => $period, 'property_id' => (string) $snapshot->property_id, 'invoice_number' => (string) $charge->invoice_number, 'billing_email' => (string) $t->billing_email],
                 $key,
             );
 
@@ -169,10 +183,12 @@ class SubscriptionBilling
         return $t->stripe_customer_id;
     }
 
-    /** Registro del cobro del mes (uno por cliente y mes), con importes congelados de la foto. */
+    /** Registro del cobro del mes (uno por alojamiento y mes), con importes congelados de la foto. */
     private function chargeRecord(DirectoryTenant $t, UsageSnapshot $s): SubscriptionCharge
     {
-        $existing = SubscriptionCharge::where('tenant_id', $t->id)->where('period', $s->period)->first();
+        $find = fn () => SubscriptionCharge::where('tenant_id', $t->id)->where('period', $s->period)
+            ->when($s->property_id, fn ($q) => $q->where('property_id', $s->property_id), fn ($q) => $q->whereNull('property_id'))->first();
+        $existing = $find();
         if ($existing) {
             return $existing;
         }
@@ -185,6 +201,8 @@ class SubscriptionBilling
             return SubscriptionCharge::create([
                 'tenant_id' => $t->id,
                 'period' => $s->period,
+                'property_id' => $s->property_id,
+                'property_name' => $s->property_name,
                 'usage_snapshot_id' => $s->id,
                 'net' => $net,
                 'vat' => $vat,
@@ -194,7 +212,7 @@ class SubscriptionBilling
             ]);
         } catch (QueryException) {
             // Otro proceso lo creó a la vez: se usa el suyo.
-            return SubscriptionCharge::where('tenant_id', $t->id)->where('period', $s->period)->firstOrFail();
+            return $find() ?? throw new RuntimeException("No se pudo registrar el cobro de {$s->period}.");
         }
     }
 

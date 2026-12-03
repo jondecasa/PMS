@@ -364,13 +364,13 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 
 ## Suscripción (lo que paga cada cliente por el PMS)
 
-La cuota es un fijo por cuenta más un precio por unidad (habitación, apartamento, cama o parcela) en **tramos graduados**. Las tarifas se gestionan en **Plataforma → Tarifas** (ver más abajo) y se guardan en el directorio (tabla `price_lists`); `config/billing.php` solo es la carga inicial. La lógica está en `app/Modules/Billing/PriceList.php`.
+Se factura **por alojamiento**: cada alojamiento de un cliente tiene su tarifa, su foto de uso mensual, su cobro y su factura. La cuota de cada uno es un fijo más un precio por unidad (habitación, apartamento, cama o parcela) en **tramos graduados**. Las tarifas se gestionan en **Plataforma → Tarifas** (ver más abajo) y se guardan en el directorio (tabla `price_lists`); `config/billing.php` solo es la carga inicial. La lógica está en `app/Modules/Billing/PriceList.php`.
 
 **Tarifa vigente: `2026-12-v2`.** Todos los precios son sin IVA.
 
 | Concepto | Precio |
 |---|---|
-| Fijo por cuenta | 99 €/mes |
+| Fijo por alojamiento | 99 €/mes |
 | 1.ª habitación | 7,50 € |
 | De la 2.ª a la 59.ª | ~0,06 € menos cada una (3,50 € en 59 pasos: 7,44 · 7,38 · … · 4,12) |
 | Desde la 60.ª | 4,00 € (suelo) |
@@ -396,7 +396,12 @@ Los administradores de la cuenta `plataforma` tienen en la barra lateral **Plata
 - **Clientes:** lista con tarifa, unidades, cuota, estado de pago y último cobro, con filtros «Requieren atención» y «Suspendidos».
 - **Ficha de cliente:**
   - Datos de facturación, uso actual y cobros con enlace a su factura.
-  - Cambiar su tarifa o ciclo de pago (se aplica desde la próxima foto mensual).
+  - Cambiar su **tarifa por defecto** o ciclo de pago: la de sus alojamientos sin tarifa propia (se aplica desde la próxima foto mensual).
+  - **Alojamientos:** la lista de los del cliente, con sus unidades, su tarifa y su cuota mensual.
+    - Desde aquí se **dan de alta**: nombre, tipo, localidad, la sociedad que factura (una suya o una nueva con nombre y NIF) y la tarifa. Después, el cliente añade sus habitaciones o apartamentos en Configuración.
+    - A cada uno se le **asigna su tarifa** y su forma de pago. Si se deja vacía, usa la por defecto del cliente.
+    - Solo para clientes de esta celda; los de otras se gestionan desde la suya.
+    - El cliente puede seguir creando alojamientos en Configuración, y estos usan su tarifa por defecto hasta que se les asigne otra.
   - Reintentar un cobro pendiente o fallido.
   - Suspender o reactivar la cuenta. Suspendida, nadie entra (página «Cuenta suspendida») y no se factura; sus datos se conservan. La celda se entera en proceso o por `PUT /internal/tenants/{id}/status`.
 - **Alta de clientes:** nombre, subdominio y propietario. Se crea su cuenta con la tarifa vigente y se enseña una vez la contraseña inicial.
@@ -409,8 +414,14 @@ Los administradores de la cuenta `plataforma` tienen en la barra lateral **Plata
 - **Suelo garantizado:** la tarifa no carga si un tramo baja del suelo, si un precio sube con el volumen o si el último tramo tiene límite. Una prueba recorre de 1 a 1.000 unidades.
 - **Tarifas versionadas:** cada cliente guarda en el directorio la versión con la que contrató, y se le respeta. Para cambiar precios se añade una versión nueva y se marca como `current`.
 - **Pago anual:** 15 % de descuento.
-- **Medición:** `php artisan billing:snapshot [--period=AAAA-MM]` cuenta las unidades de todos los alojamientos de cada cliente de la celda y guarda la foto del mes en el directorio (`usage_snapshots`). Es idempotente. Un cliente con problemas no bloquea a los demás.
-- **Pantallas:** el propietario ve su cuota en Configuración → Suscripción, con un simulador. La web pública de precios está en `/precios`, en el dominio central.
+- **Medición:** `php artisan billing:snapshot [--period=AAAA-MM]` guarda en el directorio (`usage_snapshots`) una foto del mes por cada alojamiento de cada cliente de la celda: sus unidades, su tarifa y su cuota.
+  - Es idempotente.
+  - Si un alojamiento se borra antes de cobrarse, su foto desaparece.
+  - Un cliente con problemas no bloquea a los demás.
+- **Una factura por alojamiento:** `billing:charge` emite una factura legal por alojamiento y mes, con su nombre en el concepto, y la cobra con Stripe aparte.
+  - Clave de idempotencia por alojamiento; el índice único es `tenant_id + period + property_id`.
+  - Las fotos y cobros de antes de este cambio (de todo el cliente) se quedan sin alojamiento y aparecen como «Todos».
+- **Pantallas:** el propietario ve en Configuración → Suscripción la cuota de cada alojamiento con su desglose, el total y un simulador. La web pública de precios está en `/precios`, en el dominio central.
 - **Pendiente:** el cobro (Stripe Billing o remesas SEPA a partir de las fotos mensuales) y la factura de la suscripción al cliente.
 
 ### Cobro con Stripe
