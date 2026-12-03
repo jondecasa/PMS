@@ -106,7 +106,7 @@ class SubscriptionBilling
                     ...array_map(fn ($l) => ['description' => $l['description'], 'amount_cents' => self::cents($l['amount'])], $charge->lines),
                     ['description' => 'IVA '.self::VAT_RATE.' %', 'amount_cents' => self::cents((string) $charge->vat)],
                 ],
-                "Factura {$charge->invoice_number} · suscripción PMS {$period} · {$snapshot->billable_units} unidades",
+                "Factura {$charge->invoice_number} · suscripción ".config('app.name')." {$period} · {$snapshot->billable_units} unidades",
                 ['tenant_id' => $t->id, 'period' => $period, 'invoice_number' => (string) $charge->invoice_number, 'billing_email' => (string) $t->billing_email],
                 $key,
             );

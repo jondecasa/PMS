@@ -67,7 +67,7 @@ class PlatformInvoicer
                 Property::orderBy('created_at')->firstOrFail()->id,
                 $type,
                 $data,
-                "Suscripción al PMS, {$charge->period}".($snapshot ? " ({$snapshot->billable_units} unidades)" : ''),
+                'Suscripción a '.config('app.name').", {$charge->period}".($snapshot ? " ({$snapshot->billable_units} unidades)" : ''),
                 $lines,
                 null,
                 config('billing.issuer.simplified_limit'),

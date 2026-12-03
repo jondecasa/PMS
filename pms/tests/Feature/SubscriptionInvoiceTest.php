@@ -60,7 +60,7 @@ class SubscriptionInvoiceTest extends TestCase
             $customerEntity = $this->ctx()->run($this->a['tenant'], fn () => LegalEntity::first());
 
             $this->assertSame('F1', $inv->type);
-            $this->assertSame('PMS Software SL', $inv->legalEntity->name);    // emisor: la empresa del PMS
+            $this->assertSame('Kaku Software SL', $inv->legalEntity->name);    // emisor: la empresa del PMS
             $this->assertSame($customerEntity->tax_id, $inv->customer_tax_id); // receptor: el cliente
             $this->assertSame('118.90', $inv->base_total);                    // 99 + 10 + 9,90 (tarifa sin IVA)
             $this->assertSame('24.97', $inv->vat_total);
@@ -139,7 +139,7 @@ class SubscriptionInvoiceTest extends TestCase
                 ->where('invoice.number', $c->invoice_number)
                 ->where('readonly', true)
                 ->where('invoice.records', [])
-                ->where('invoice.entity.name', 'PMS Software SL'));
+                ->where('invoice.entity.name', 'Kaku Software SL'));
 
         // No aparece entre las facturas que el cliente emite a sus huéspedes.
         $this->get('http://a.pms.test/facturas')->assertInertia(fn (Assert $p) => $p->has('invoices', 0));

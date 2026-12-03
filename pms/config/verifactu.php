@@ -20,7 +20,7 @@ return [
     'software' => [
         'producer_name' => env('VERIFACTU_PRODUCER_NAME', 'PENDIENTE: razón social del fabricante'),
         'producer_tax_id' => env('VERIFACTU_PRODUCER_NIF', 'B00000000'),
-        'name' => 'PMS Recepción',
+        'name' => 'Kaku',
         'id' => env('VERIFACTU_SOFTWARE_ID', 'PM'), // IdSistemaInformatico (2 caracteres)
         'version' => env('VERIFACTU_SOFTWARE_VERSION', '0.1.0'),
         'installation' => env('CELL_ID', 'cell-local-1'),

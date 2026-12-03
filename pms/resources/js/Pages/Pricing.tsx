@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react'
 import PricingCalculator, { type PriceListData } from '../components/PricingCalculator'
 import { eur } from '../lib'
 import { t } from '../i18n'
+import { BRAND, Logo } from '../brand'
 
 /** Página pública de precios: la misma tarifa que se cobra, con calculadora. */
 export default function Pricing({ price_list: pl, examples }: { price_list: PriceListData; examples: { units: number; monthly: string; per_unit: string }[] }) {
@@ -23,6 +24,7 @@ export default function Pricing({ price_list: pl, examples }: { price_list: Pric
     <div className="pricing-page">
       <Head title={t('Precios')} />
       <header className="pricing-hero">
+        <div className="auth-brand on-dark"><Logo className="logo big" /><b>{BRAND}</b></div>
         <h1>{t('Pagas por lo que tienes: cuanto más grande, más barata cada habitación')}</h1>
         <p>
           {eur(pl.base_fee)} {t('al mes de cuota fija más un precio por habitación o apartamento que baja con cada habitación que añades. Nunca menos de')} {eur(pl.floor_per_unit)} {t('por unidad. Todo incluido: planning, check-in online, facturación Verifactu y SES.Hospedajes.')}

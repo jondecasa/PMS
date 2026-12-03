@@ -78,10 +78,10 @@ class DatabaseSeeder extends Seeder
 
         // Empresa del PMS que emite las facturas de suscripción (datos PROVISIONALES:
         // en un entorno real, php artisan platform:setup "Razón social" NIF).
-        \Illuminate\Support\Facades\Artisan::call('platform:setup', ['name' => 'PENDIENTE - Empresa del PMS SL', 'tax_id' => 'B00000000', '--city' => 'Madrid']);
+        \Illuminate\Support\Facades\Artisan::call('platform:setup', ['name' => 'PENDIENTE - Kaku SL', 'tax_id' => 'B00000000', '--city' => 'Madrid']);
         $platform = Tenant::where('slug', config('billing.issuer.tenant'))->first();
         app(TenantContext::class)->run($platform, fn () => User::where('email', 'admin@'.config('billing.issuer.tenant').'.test')->update(['password' => bcrypt('password')]));
-        $this->command?->info('Empresa del PMS: admin@'.config('billing.issuer.tenant').'.test / password');
+        $this->command?->info('Empresa de Kaku: admin@'.config('billing.issuer.tenant').'.test / password');
 
         foreach (self::TENANTS as $slug => $spec) {
             $entry = DirectoryTenant::where('slug', $slug)->first()

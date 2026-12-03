@@ -85,8 +85,8 @@ abstract class TestCase extends BaseTestCase
     {
         $tenant = $this->makeTenant(config('billing.issuer.tenant'));
         $this->ctx()->run($tenant, function () {
-            $e = LegalEntity::create(['name' => 'PMS Software SL', 'tax_id' => 'B99999999', 'city' => 'Madrid']);
-            Property::create(['name' => 'Servicios del PMS', 'legal_entity_id' => $e->id]);
+            $e = LegalEntity::create(['name' => 'Kaku Software SL', 'tax_id' => 'B99999999', 'city' => 'Madrid']);
+            Property::create(['name' => 'Servicios de Kaku', 'legal_entity_id' => $e->id]);
         });
 
         return $tenant;
