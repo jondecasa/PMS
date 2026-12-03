@@ -30,6 +30,7 @@ class SetLocale
 
         // Sin cabecera Accept-Language, Symfony devuelve el primero de la lista (es).
         app()->setLocale($locale);
+        $request->attributes->set('locale', $locale); // para las páginas de error
 
         return $next($request);
     }
