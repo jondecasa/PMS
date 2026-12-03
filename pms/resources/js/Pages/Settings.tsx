@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react'
+import { router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
 import { eur } from '../lib'
@@ -13,9 +13,50 @@ interface Sub {
   units: number; properties: number; cycle: string
   price_list: PriceListData; quote: QuoteData; annual: QuoteData; newer_price_list: PriceListData | null
   history: { period: string; billable_units: number; properties: number; monthly_amount: string; price_list: string }[]
+  billing: {
+    mode: 'stripe' | 'simulated'; status: 'no_method' | 'active' | 'past_due'; payment_method: string | null; email: string | null
+    charges: { period: string; net: string; vat: string; total: string; status: string; status_label: string; hosted_invoice_url: string | null; failure_message: string | null }[]
+  }
 }
 
 // ---------- suscripción ----------
+
+/** Cobro con Stripe: método de pago, portal y recibos mensuales. */
+function Billing({ b }: { b: Sub['billing'] }) {
+  const [busy, setBusy] = useState(false)
+  const go = (url: string) => { setBusy(true); router.post(url, {}, { onFinish: () => setBusy(false) }) }
+  const portalSim = typeof location !== 'undefined' && location.search.includes('portal=simulado')
+  return (
+    <section className="billing-box">
+      <h2>Cobro</h2>
+      {b.mode === 'simulated' && <p className="banner warn-banner">Stripe en modo simulado: no se hacen cobros reales. Configura STRIPE_SECRET para usar Stripe.</p>}
+      {b.status === 'past_due' && <p className="banner danger-banner">No hemos podido cobrar tu última cuota. Actualiza el método de pago y lo reintentaremos.</p>}
+      {portalSim && <p className="banner">Portal de Stripe (simulado): con Stripe real aquí cambiarías la tarjeta y descargarías los recibos.</p>}
+      <div className="row gap wrap">
+        <span><b>Método de pago:</b> {b.payment_method ?? 'ninguno'}{b.email ? ` · recibos a ${b.email}` : ''}</span>
+        <button className="btn sm primary" disabled={busy} onClick={() => go('/configuracion/suscripcion/metodo-pago')}>{b.payment_method ? 'Cambiar método de pago' : 'Añadir tarjeta o domiciliación'}</button>
+        {b.payment_method && <button className="btn sm ghost" disabled={busy} onClick={() => go('/configuracion/suscripcion/portal')}>Recibos y datos de pago</button>}
+      </div>
+      {b.charges.length > 0 && (
+        <table className="data">
+          <thead><tr><th>Mes</th><th className="num">Base</th><th className="num">IVA</th><th className="num">Total</th><th>Estado</th></tr></thead>
+          <tbody>
+            {b.charges.map(c => (
+              <tr key={c.period}>
+                <td>{c.period}</td><td className="num">{eur(c.net)}</td><td className="num">{eur(c.vat)}</td><td className="num">{eur(c.total)}</td>
+                <td>
+                  <span className={`charge-st ${c.status}`}>{c.status_label}</span>
+                  {c.failure_message && <small className="muted"> · {c.failure_message}</small>}
+                  {c.hosted_invoice_url && <> · <a href={c.hosted_invoice_url} target="_blank" rel="noreferrer">recibo</a></>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}
 
 function Subscription({ s }: { s: Sub }) {
   const q = s.quote
@@ -46,6 +87,8 @@ function Subscription({ s }: { s: Sub }) {
 
       <h2>¿Y si creces?</h2>
       <PricingCalculator pl={s.price_list} initial={Math.max(1, s.units)} current={s.units} />
+
+      <Billing b={s.billing} />
 
       {s.history.length > 0 && (
         <>
@@ -87,7 +130,7 @@ type Tab = (typeof TABS)[number][0]
 
 /** Configuración del cliente: solo administradores. */
 export default function Settings(props: Props) {
-  const [tab, setTab] = useState<Tab>('alojamientos')
+  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.search).get('tab') as Tab) || 'alojamientos')
   return (
     <Layout title="Configuración">
       <div className="seg tabs" role="tablist">

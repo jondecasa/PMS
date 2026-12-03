@@ -82,6 +82,7 @@ export interface Shared {
   auth: { user: { id: number; name: string; email: string; role: string } | null; is_admin: boolean; permissions: Permission[] }
   user_properties: PropertyRef[]
   selected_property: string | null
+  billing_alert: boolean
   flash: {
     success: string | null
     error: string | null

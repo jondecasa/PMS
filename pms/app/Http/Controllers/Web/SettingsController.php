@@ -71,6 +71,17 @@ class SettingsController extends Controller
             'newer_price_list' => $list->version !== config('billing.current') ? PriceList::current()->toArray() : null,
             'history' => UsageSnapshot::where('tenant_id', $tenant->id)->orderByDesc('period')->limit(12)
                 ->get(['period', 'billable_units', 'properties', 'monthly_amount', 'price_list']),
+            'billing' => [
+                'mode' => app(\App\Modules\Billing\SubscriptionBilling::class)->mode(),
+                'status' => $entry?->billing_status ?? 'no_method',
+                'payment_method' => $entry?->payment_method,
+                'email' => $entry?->billing_email,
+                'charges' => \App\Modules\Billing\SubscriptionCharge::where('tenant_id', $tenant->id)->orderByDesc('period')->limit(12)->get()
+                    ->map(fn ($c) => [
+                        ...$c->only('period', 'net', 'vat', 'total', 'status', 'hosted_invoice_url', 'failure_message'),
+                        'status_label' => \App\Modules\Billing\SubscriptionCharge::STATUS[$c->status] ?? $c->status,
+                    ]),
+            ],
         ];
     }
 

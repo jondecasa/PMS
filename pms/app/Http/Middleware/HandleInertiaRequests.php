@@ -34,6 +34,9 @@ class HandleInertiaRequests extends Middleware
             'user_properties' => fn () => $request->user() && $tenant
                 ? app(PropertyAccess::class)->allowed($request->user())->map(fn ($p) => $p->only('id', 'name', 'type'))->values()
                 : [],
+            // Aviso de impago de la suscripción, solo para quien puede resolverlo (propietario).
+            'billing_alert' => fn () => $tenant && $request->user()?->isAdmin()
+                && \App\Directory\Models\DirectoryTenant::whereKey($tenant->id)->value('billing_status') === 'past_due',
             'selected_property' => fn () => $request->user() && $tenant ? app(PropertyAccess::class)->selected($request) : null,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

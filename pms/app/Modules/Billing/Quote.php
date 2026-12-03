@@ -25,6 +25,50 @@ final class Quote
         public readonly ?string $variablePerUnit, // variable / unidades (nunca < suelo)
     ) {}
 
+    /**
+     * Líneas para mostrar o facturar: el escalado habitación a habitación
+     * (líneas de 1 unidad seguidas) se agrupa en una sola.
+     *
+     * @return array<int, array{description: string, amount: string}>
+     */
+    public function displayLines(): array
+    {
+        $out = [['description' => 'Cuota fija mensual', 'amount' => $this->baseFee]];
+        $group = null;
+        $flush = function () use (&$group, &$out) {
+            if ($group) {
+                $out[] = [
+                    'description' => $group['from'] === $group['to']
+                        ? "Habitación {$group['from']}"
+                        : "Habitaciones {$group['from']}–{$group['to']} (escalado de ".self::eur($group['first']).' a '.self::eur($group['last']).')',
+                    'amount' => $group['sum'],
+                ];
+                $group = null;
+            }
+        };
+
+        foreach ($this->lines as $l) {
+            if ($l['units'] === 1) {
+                $group ??= ['from' => $l['from'], 'first' => $l['unit_price'], 'sum' => '0'];
+                $group['to'] = $l['to'];
+                $group['last'] = $l['unit_price'];
+                $group['sum'] = bcadd($group['sum'], $l['subtotal'], 2);
+
+                continue;
+            }
+            $flush();
+            $out[] = ['description' => "Habitaciones {$l['from']}–{$l['to']} ({$l['units']} × ".self::eur($l['unit_price']).')', 'amount' => $l['subtotal']];
+        }
+        $flush();
+
+        return $out;
+    }
+
+    private static function eur(string $v): string
+    {
+        return number_format((float) $v, 2, ',', '.').' €';
+    }
+
     /** @return array<string, mixed> claves en snake_case, como el resto de la API y la interfaz */
     public function toArray(): array
     {

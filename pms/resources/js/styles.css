@@ -382,7 +382,7 @@ code { font-size: 13px; background: var(--panel); padding: 1px 5px; border-radiu
 fieldset.access { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px }
 fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted); padding: 0 4px }
 .warn-banner { background: color-mix(in srgb, #d9a400 15%, var(--bg)); color: var(--ink) }
-@media (max-width: 600px) { .data thead { display: none } .data tr { display: grid; padding: 8px 0; border-bottom: 1px solid var(--line) } .data td { border: 0; padding: 2px 0 } .data .num { text-align: left } }
+@media (max-width: 600px) { .data { display: block; overflow-x: auto; white-space: nowrap } } /* en móvil la tabla se desliza y conserva los encabezados */
 .settings > .btn { justify-self: start }
 
 /* ---------- facturas ---------- */
@@ -475,3 +475,11 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .modal { width: min(640px, 100%); max-height: calc(100vh - 32px); background: var(--bg); border-radius: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; animation: pop .18s ease-out }
 .modal > form { display: flex; flex-direction: column; min-height: 0 }
 .modal .dr-body { overflow: auto }
+
+/* ---------- cobro de la suscripción ---------- */
+.billing-box { display: grid; gap: 12px }
+.danger-banner { background: color-mix(in srgb, var(--hot) 14%, var(--bg)); color: var(--ink); border-left: 4px solid var(--hot) }
+.charge-st { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--panel) }
+.charge-st.paid { background: color-mix(in srgb, var(--ok) 18%, var(--bg)); color: var(--ok) }
+.charge-st.failed { background: color-mix(in srgb, var(--hot) 18%, var(--bg)); color: var(--hot) }
+.charge-st.open { background: var(--brand-soft); color: var(--brand) }
