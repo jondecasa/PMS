@@ -39,7 +39,7 @@ class TenantProvisioner
                 'cell_id' => $cell->id,
                 'status' => 'active',
                 // Tarifa vigente al contratar: se le respeta aunque luego cambien los precios.
-                'price_list' => config('billing.current'),
+                'price_list' => \App\Modules\Billing\PriceList::currentVersion(),
             ]);
         });
 

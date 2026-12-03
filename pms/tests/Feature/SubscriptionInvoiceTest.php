@@ -62,18 +62,18 @@ class SubscriptionInvoiceTest extends TestCase
             $this->assertSame('F1', $inv->type);
             $this->assertSame('Kaku Software SL', $inv->legalEntity->name);    // emisor: la empresa del PMS
             $this->assertSame($customerEntity->tax_id, $inv->customer_tax_id); // receptor: el cliente
-            $this->assertSame('118.90', $inv->base_total);                    // 99 + 10 + 9,90 (tarifa sin IVA)
-            $this->assertSame('24.97', $inv->vat_total);
-            $this->assertSame('143.87', $inv->total);
-            $this->assertSame([['rate' => '21.00', 'base' => '118.90', 'vat' => '24.97']], $inv->vatBreakdown());
+            $this->assertSame('113.94', $inv->base_total);                    // 99 + 7,50 + 7,44 (tarifa sin IVA)
+            $this->assertSame('23.93', $inv->vat_total);
+            $this->assertSame('137.87', $inv->total);
+            $this->assertSame([['rate' => '21.00', 'base' => '113.94', 'vat' => '23.93']], $inv->vatBreakdown());
             $this->assertSame(1, VerifactuRecord::where('invoice_id', $inv->id)->value('sequence'));
             $this->assertSame([], app(Chain::class)->verify($inv->legalEntity));
         });
 
         // Lo que se cobra en Stripe coincide al céntimo con la factura.
         [, [, $lines]] = $this->gw->calls[array_key_last($this->gw->calls)];
-        $this->assertSame(14387, array_sum(array_column($lines, 'amount_cents')));
-        $this->assertSame('143.87', $c->total);
+        $this->assertSame(13787, array_sum(array_column($lines, 'amount_cents')));
+        $this->assertSame('137.87', $c->total);
     }
 
     public function test_repetir_el_cobro_no_emite_otra_factura(): void
@@ -102,7 +102,7 @@ class SubscriptionInvoiceTest extends TestCase
     {
         $this->ctx()->run($this->a['tenant'], fn () => LegalEntity::query()->first()->update(['tax_id' => null]));
 
-        $small = app(SubscriptionBilling::class)->charge($this->entry, '2026-12'); // 143,87 €
+        $small = app(SubscriptionBilling::class)->charge($this->entry, '2026-12'); // 137,87 €
         $this->assertSame('S'.now()->year.'-000001', $small->invoice_number);
 
         // Un cliente grande sin NIF: 200 unidades → más de 400 €.
@@ -157,9 +157,9 @@ class SubscriptionInvoiceTest extends TestCase
             $orig = Invoice::findOrFail($c->platform_invoice_id);
             $rect = app(Invoicing::class)->rectify($orig, 'Abono por incidencia del servicio', null);
 
-            $this->assertSame('-118.90', $rect->base_total);
-            $this->assertSame('-24.97', $rect->vat_total);
-            $this->assertSame('-143.87', $rect->total);
+            $this->assertSame('-113.94', $rect->base_total);
+            $this->assertSame('-23.93', $rect->vat_total);
+            $this->assertSame('-137.87', $rect->total);
         });
     }
 

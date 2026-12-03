@@ -562,3 +562,16 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .profile-link:hover { background: rgb(255 255 255 / .08) }
 .profile-link.on { background: rgb(255 255 255 / .12) }
 .settings.narrow { max-width: 760px }
+
+/* ---------- plataforma ---------- */
+.tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; white-space: nowrap }
+.tag.good { background: color-mix(in srgb, var(--ok) 14%, var(--bg)); color: var(--ok) }
+.tag.warn { background: color-mix(in srgb, #c4952f 18%, var(--bg)); color: light-dark(#7a5a12, #e2c071) }
+.tag.bad { background: color-mix(in srgb, var(--hot) 14%, var(--bg)); color: var(--hot) }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: 14px }
+.facts dt { color: var(--muted); font-weight: 600 }
+.facts dd { margin: 0 }
+.secret { font-family: ui-monospace, monospace; font-size: 15px; background: var(--bg); border: 1px dashed var(--line); padding: 2px 8px; border-radius: 6px; user-select: all }
+.examples { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted) }
+.examples b { color: var(--ink) }
+.tier-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end }

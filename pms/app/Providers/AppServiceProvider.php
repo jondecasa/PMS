@@ -38,6 +38,12 @@ class AppServiceProvider extends ServiceProvider
         // Gestiona sociedades, alojamientos y equipo: propietario con acceso a todos.
         \Illuminate\Support\Facades\Gate::define('admin', fn (\App\Models\User $user) => $user->isAdmin());
 
+        // Sección Plataforma: administradores de la cuenta de Kaku que factura la suscripción,
+        // en la celda que sirve el directorio (de ahí salen clientes, cobros y tarifas).
+        \Illuminate\Support\Facades\Gate::define('platform', fn (\App\Models\User $user) => $user->isAdmin()
+            && config('cells.serves_directory')
+            && app(\App\Tenancy\TenantContext::class)->current()?->slug === config('billing.issuer.tenant'));
+
         // Un Gate por permiso de rol: "can:reservations.manage" en rutas y $user->can() en código.
         foreach (array_keys(\App\Modules\Access\Roles::PERMISSIONS) as $permission) {
             \Illuminate\Support\Facades\Gate::define($permission, fn (\App\Models\User $user) => $user->hasPermission($permission));

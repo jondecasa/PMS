@@ -101,6 +101,20 @@ Route::middleware('tenant')->group(function () {
         Route::post('facturas/{invoice}/rectificar', [InvoiceController::class, 'rectify'])->middleware('can:invoices.correct')->name('invoices.rectify');
         Route::post('facturas/{invoice}/anular', [InvoiceController::class, 'void'])->middleware('can:invoices.correct')->name('invoices.void');
 
+        // Plataforma: clientes, cobros y tarifas de Kaku (solo en la cuenta que factura la suscripción).
+        Route::middleware('can:platform')->prefix('plataforma')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Web\PlatformController::class, 'index'])->name('platform');
+            Route::post('clientes', [\App\Http\Controllers\Web\PlatformController::class, 'store'])->middleware('throttle:10,1');
+            Route::get('clientes/{client}', [\App\Http\Controllers\Web\PlatformController::class, 'show'])->whereUuid('client');
+            Route::put('clientes/{client}/estado', [\App\Http\Controllers\Web\PlatformController::class, 'status'])->whereUuid('client');
+            Route::put('clientes/{client}/tarifa', [\App\Http\Controllers\Web\PlatformController::class, 'plan'])->whereUuid('client');
+            Route::post('cobros/{charge}/reintentar', [\App\Http\Controllers\Web\PlatformController::class, 'retry'])->middleware('throttle:10,1');
+            Route::get('tarifas', [\App\Http\Controllers\Web\PlatformController::class, 'priceLists']);
+            Route::post('tarifas', [\App\Http\Controllers\Web\PlatformController::class, 'storePriceList']);
+            Route::put('tarifas/{version}/vigente', [\App\Http\Controllers\Web\PlatformController::class, 'currentPriceList']);
+            Route::delete('tarifas/{version}', [\App\Http\Controllers\Web\PlatformController::class, 'destroyPriceList']);
+        });
+
         // Configuración del cliente: solo administradores (propietario con acceso a todo).
         Route::middleware('can:admin')->prefix('configuracion')->group(function () {
             Route::get('/', [SettingsController::class, 'index'])->name('settings');

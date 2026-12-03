@@ -96,6 +96,12 @@ export default function Layout({ title, actions, children }: { title: string; ac
                 </Link>
               )
             })}
+            {auth.is_platform && (
+              <Link href="/plataforma" className={page.url.startsWith('/plataforma') ? 'on' : ''} aria-current={page.url.startsWith('/plataforma') ? 'page' : undefined}>
+                <span>{t('Plataforma')}</span>
+                <small>{t('Clientes, cobros y tarifas')}</small>
+              </Link>
+            )}
           </nav>
           <div className="side-foot">
             {page.props.demo && (

@@ -237,29 +237,47 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 
 ## Suscripción (lo que paga cada cliente por el PMS)
 
-La cuota es un fijo por cuenta más un precio por unidad (habitación, apartamento, cama o parcela) en **tramos graduados**. Las tarifas están en `config/billing.php` y la lógica en `app/Modules/Billing/PriceList.php`.
+La cuota es un fijo por cuenta más un precio por unidad (habitación, apartamento, cama o parcela) en **tramos graduados**. Las tarifas se gestionan en **Plataforma → Tarifas** (ver más abajo) y se guardan en el directorio (tabla `price_lists`); `config/billing.php` solo es la carga inicial. La lógica está en `app/Modules/Billing/PriceList.php`.
 
 **Tarifa vigente: `2026-12-v2`.** Todos los precios son sin IVA.
 
 | Concepto | Precio |
 |---|---|
 | Fijo por cuenta | 99 €/mes |
-| 1.ª habitación | 10,00 € |
-| De la 2.ª a la 59.ª | ~0,10 € menos cada una (6 € en 59 pasos: 9,90 · 9,80 · … · 4,10) |
+| 1.ª habitación | 7,50 € |
+| De la 2.ª a la 59.ª | ~0,06 € menos cada una (3,50 € en 59 pasos: 7,44 · 7,38 · … · 4,12) |
 | Desde la 60.ª | 4,00 € (suelo) |
 
-- El escalado es lineal y va habitación a habitación. Se define con `linear` en `config/billing.php` (`first`, `last`, `until_unit`), y `PriceList::linearTiers()` genera un precio por habitación.
+- El escalado es lineal y va habitación a habitación. Se define con `linear` (`first`, `last`, `until_unit`), y `PriceList::linearTiers()` genera un precio por habitación.
 - Crecer nunca abarata la factura total, pero sí baja el precio medio por habitación.
 
 | Habitaciones | Al mes | Por habitación |
 |---|---|---|
-| 10 | 194,42 € | 19,44 € |
-| 30 | 354,75 € | 11,83 € |
-| 60 | 519,00 € | 8,65 € |
-| 100 | 679,00 € | 6,79 € |
-| 200 | 1.079,00 € | 5,40 € |
+| 10 | 171,32 € | 17,13 € |
+| 30 | 298,19 € | 9,94 € |
+| 60 | 444,00 € | 7,40 € |
+| 100 | 604,00 € | 6,04 € |
+| 200 | 1.004,00 € | 5,02 € |
 
-- La tarifa anterior (`2026-12`: 19 € fijos y tramos de 6 € a 4 €) sigue en la configuración como histórico.
+- La tarifa anterior (`2026-12`: 19 € fijos y tramos de 6 € a 4 €) se conserva como histórico.
+
+### Sección Plataforma (la cuenta de Kaku)
+
+Los administradores de la cuenta `plataforma` tienen en la barra lateral **Plataforma** (gate `platform`; nadie más la ve, y solo en la celda que sirve el directorio):
+
+- **Resumen:** ingreso mensual recurrente (lo que pagan al mes los clientes activos según su última foto de uso, sin IVA), clientes activos y suspendidos, unidades facturadas y cobros fallidos o pendientes.
+- **Clientes:** lista con tarifa, unidades, cuota, estado de pago y último cobro, con filtros «Requieren atención» y «Suspendidos».
+- **Ficha de cliente:**
+  - Datos de facturación, uso actual y cobros con enlace a su factura.
+  - Cambiar su tarifa o ciclo de pago (se aplica desde la próxima foto mensual).
+  - Reintentar un cobro pendiente o fallido.
+  - Suspender o reactivar la cuenta. Suspendida, nadie entra (página «Cuenta suspendida») y no se factura; sus datos se conservan. La celda se entera en proceso o por `PUT /internal/tenants/{id}/status`.
+- **Alta de clientes:** nombre, subdominio y propietario. Se crea su cuenta con la tarifa vigente y se enseña una vez la contraseña inicial.
+- **Tarifas:**
+  - Se crean con escalado lineal o por tramos y se validan (tramos crecientes, precio que no sube, nunca bajo el suelo).
+  - Se hace vigente una; los clientes actuales conservan la suya.
+  - Solo se puede borrar una tarifa que no sea la vigente y que ningún cliente tenga ni haya tenido.
+  - Una tarifa no se edita: para cambiar precios se crea otra.
 - Los tramos clásicos (`tiers`) siguen siendo válidos en otras tarifas.
 - **Suelo garantizado:** la tarifa no carga si un tramo baja del suelo, si un precio sube con el volumen o si el último tramo tiene límite. Una prueba recorre de 1 a 1.000 unidades.
 - **Tarifas versionadas:** cada cliente guarda en el directorio la versión con la que contrató, y se le respeta. Para cambiar precios se añade una versión nueva y se marca como `current`.

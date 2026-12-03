@@ -85,10 +85,10 @@ class StripeBillingTest extends TestCase
 
         $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12');
 
-        // 99 + 10 + 9,90 = 118,90 + 21 % IVA
-        $this->assertSame('118.90', $c->net);
-        $this->assertSame('24.97', $c->vat);
-        $this->assertSame('143.87', $c->total);
+        // 99 + 7,50 + 7,44 = 113,94 + 21 % IVA
+        $this->assertSame('113.94', $c->net);
+        $this->assertSame('23.93', $c->vat);
+        $this->assertSame('137.87', $c->total);
         $this->assertSame('paid', $c->status);
         $this->assertNotNull($c->paid_at);
 
@@ -96,10 +96,10 @@ class StripeBillingTest extends TestCase
         [$customer, $lines] = $args;
         $this->assertSame('cus_test_a', $customer);
         // Stripe cobra exactamente la factura legal: bases + línea de IVA.
-        $this->assertSame(14387, array_sum(array_column($lines, 'amount_cents')));
-        $this->assertSame(['description' => 'IVA 21 %', 'amount_cents' => 2497], end($lines));
+        $this->assertSame(13787, array_sum(array_column($lines, 'amount_cents')));
+        $this->assertSame(['description' => 'IVA 21 %', 'amount_cents' => 2393], end($lines));
         $this->assertSame('Cuota fija mensual', $lines[0]['description']);
-        $this->assertStringContainsString('Habitaciones 1–2 (escalado de 10,00 € a 9,90 €)', $lines[1]['description']);
+        $this->assertStringContainsString('Habitaciones 1–2 (escalado de 7,50 € a 7,44 €)', $lines[1]['description']);
     }
 
     public function test_nunca_cobra_dos_veces_el_mismo_mes(): void
@@ -190,7 +190,7 @@ class StripeBillingTest extends TestCase
             ->assertInertia(fn (Assert $p) => $p
                 ->where('subscription.billing.payment_method', 'Visa ···4242')
                 ->where('subscription.billing.status', 'active')
-                ->where('subscription.billing.charges.0.total', '143.87')
+                ->where('subscription.billing.charges.0.total', '137.87')
                 ->where('subscription.billing.charges.0.status_label', 'Pagada'));
     }
 }

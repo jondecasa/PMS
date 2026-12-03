@@ -105,7 +105,7 @@ class SettingsController extends Controller
             'price_list' => $list->toArray(),
             'quote' => $list->quote($usage['units'])->toArray(),
             'annual' => $list->quote($usage['units'], 'annual')->toArray(),
-            'newer_price_list' => $list->version !== config('billing.current') ? PriceList::current()->toArray() : null,
+            'newer_price_list' => $list->version !== PriceList::currentVersion() ? PriceList::current()->toArray() : null,
             'history' => UsageSnapshot::where('tenant_id', $tenant->id)->orderByDesc('period')->limit(12)
                 ->get(['period', 'billable_units', 'properties', 'monthly_amount', 'price_list']),
             'billing' => [

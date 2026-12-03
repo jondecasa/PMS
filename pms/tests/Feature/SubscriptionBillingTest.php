@@ -27,7 +27,7 @@ class SubscriptionBillingTest extends TestCase
     {
         $t = app(TenantProvisioner::class)->provision('Hotel Nuevo');
 
-        $this->assertSame(config('billing.current'), $t->price_list);
+        $this->assertSame(\App\Modules\Billing\PriceList::currentVersion(), $t->price_list);
     }
 
     public function test_la_foto_mensual_cuenta_las_unidades_de_todos_sus_alojamientos(): void
@@ -74,13 +74,12 @@ class SubscriptionBillingTest extends TestCase
 
     public function test_un_cliente_conserva_su_tarifa_aunque_suban_los_precios(): void
     {
-        config([
-            'billing.price_lists.2027-06' => [
-                'name' => 'Tarifa junio 2027', 'currency' => 'EUR', 'base_fee' => '25.00', 'floor_per_unit' => '4.50',
-                'tiers' => [[10, '7.00'], [null, '4.50']], 'annual_discount' => '0.10', 'vat_rate' => '21.00',
-            ],
-            'billing.current' => '2027-06',
+        $lists = app(\App\Modules\Billing\PriceLists::class);
+        $lists->create([
+            'version' => '2027-06', 'name' => 'Tarifa junio 2027', 'base_fee' => '25.00', 'floor_per_unit' => '4.50',
+            'tiers' => [[10, '7.00'], [null, '4.50']], 'annual_discount' => '0.10', 'vat_rate' => '21.00',
         ]);
+        $lists->makeCurrent('2027-06');
 
         $this->artisan('billing:snapshot', ['--period' => '2027-07']);
         $this->assertSame('31.00', UsageSnapshot::where('tenant_id', $this->a['tenant']->id)->value('monthly_amount')); // sigue con 19 + 2 × 6
@@ -99,7 +98,7 @@ class SubscriptionBillingTest extends TestCase
                 ->where('subscription.quote.per_unit', '15.50')
                 ->where('subscription.annual.discount', '55.80')
                 ->where('subscription.price_list.floor_per_unit', '4.00')
-                ->where('subscription.newer_price_list.version', config('billing.current'))); // contrató con 2026-12: se le avisa de la nueva sin cambiarle el precio
+                ->where('subscription.newer_price_list.version', \App\Modules\Billing\PriceList::currentVersion())); // contrató con 2026-12: se le avisa de la nueva sin cambiarle el precio
     }
 
     public function test_la_pagina_publica_de_precios_usa_la_tarifa_vigente(): void
@@ -107,8 +106,8 @@ class SubscriptionBillingTest extends TestCase
         $this->get('http://pms.test/precios')
             ->assertOk()
             ->assertInertia(fn (Assert $p) => $p->component('Pricing')
-                ->where('price_list.version', config('billing.current'))
+                ->where('price_list.version', \App\Modules\Billing\PriceList::currentVersion())
                 ->where('examples.0.units', 5)
-                ->where('examples.0.monthly', '147.98')); // 99 + 10 + 9,90 + 9,80 + 9,69 + 9,59 (5 habitaciones)
+                ->where('examples.0.monthly', '135.90')); // 99 + 7,50 + 7,44 + 7,38 + 7,32 + 7,26 (5 habitaciones)
     }
 }
