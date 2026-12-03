@@ -30,7 +30,7 @@ class SubscriptionBillingTest extends TestCase
         $this->assertSame(\App\Modules\Billing\PriceList::currentVersion(), $t->price_list);
     }
 
-    public function test_la_foto_mensual_cuenta_las_unidades_de_todos_sus_alojamientos(): void
+    public function test_la_foto_mensual_es_por_alojamiento_cada_uno_con_su_tarifa(): void
     {
         $this->ctx()->run($this->a['tenant'], function () {
             $p = Property::create(['name' => 'Apartamentos', 'legal_entity_id' => $this->a['property']->legal_entity_id]);
@@ -45,11 +45,27 @@ class SubscriptionBillingTest extends TestCase
         $this->artisan('billing:snapshot', ['--period' => '2026-12'])->assertSuccessful();
         $this->assertSame(2, UsageSnapshot::where('tenant_id', $b['tenant']->id)->value('billable_units'));
 
-        $s = UsageSnapshot::where('tenant_id', $this->a['tenant']->id)->first();
-        $this->assertSame(5, $s->billable_units);
-        $this->assertSame(2, $s->properties);
-        $this->assertSame('49.00', $s->monthly_amount); // 19 + 5 × 6
-        $this->assertSame('2026-12', $s->price_list);
+        // Una foto por alojamiento, cada uno con su cuota fija y sus unidades.
+        $snaps = UsageSnapshot::where('tenant_id', $this->a['tenant']->id)->orderBy('property_name')->get();
+        $this->assertSame([['Alojamiento a', 2, '31.00', '2026-12'], ['Apartamentos', 3, '37.00', '2026-12']], // 19 + 2 × 6 · 19 + 3 × 6
+            $snaps->map(fn ($s) => [$s->property_name, $s->billable_units, (string) $s->monthly_amount, $s->price_list])->all());
+
+        // Un alojamiento con tarifa propia se mide con ella; borrado, su foto sin cobrar desaparece.
+        app(\App\Modules\Billing\PriceLists::class)->create([
+            'version' => '2027-01', 'name' => 'Especial', 'base_fee' => '10.00', 'floor_per_unit' => '4.00',
+            'tiers' => [[null, '5.00']], 'annual_discount' => '0.10', 'vat_rate' => '21.00',
+        ]);
+        $this->ctx()->run($this->a['tenant'], fn () => Property::where('name', 'Apartamentos')->update(['price_list' => '2027-01']));
+        $this->artisan('billing:snapshot', ['--period' => '2026-12'])->assertSuccessful();
+        $this->assertSame('25.00', (string) UsageSnapshot::where('property_name', 'Apartamentos')->value('monthly_amount')); // 10 + 3 × 5
+
+        $this->ctx()->run($this->a['tenant'], function () {
+            $p = Property::where('name', 'Apartamentos')->first();
+            $p->units()->delete();
+            $p->delete();
+        });
+        $this->artisan('billing:snapshot', ['--period' => '2026-12'])->assertSuccessful();
+        $this->assertSame(['Alojamiento a'], UsageSnapshot::where('tenant_id', $this->a['tenant']->id)->pluck('property_name')->all());
     }
 
     public function test_un_cliente_sin_registro_en_el_directorio_no_bloquea_a_los_demas(): void
@@ -93,10 +109,11 @@ class SubscriptionBillingTest extends TestCase
         $this->actingAs($this->a['user'])->get('http://a.pms.test/configuracion')
             ->assertInertia(fn (Assert $p) => $p
                 ->where('subscription.units', 2)
-                ->where('subscription.quote.monthly', '31.00')
-                ->where('subscription.quote.base_fee', '19.00')     // claves que lee la interfaz
-                ->where('subscription.quote.per_unit', '15.50')
-                ->where('subscription.annual.discount', '55.80')
+                ->where('subscription.monthly', '31.00')
+                ->where('subscription.by_property.0.name', 'Alojamiento a')
+                ->where('subscription.by_property.0.quote.monthly', '31.00')
+                ->where('subscription.by_property.0.quote.base_fee', '19.00')     // claves que lee la interfaz
+                ->where('subscription.by_property.0.quote.per_unit', '15.50')
                 ->where('subscription.price_list.floor_per_unit', '4.00')
                 ->where('subscription.newer_price_list.version', \App\Modules\Billing\PriceList::currentVersion())); // contrató con 2026-12: se le avisa de la nueva sin cambiarle el precio
     }

@@ -655,3 +655,14 @@ label.inline { display: flex; align-items: center; gap: 6px; font-weight: 500 }
 .booking-share { border-top: 1px solid var(--line); padding-top: 10px }
 .booking-share h4 { margin: 0 0 8px }
 textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; width: 100% }
+
+/* ---------- suscripción por alojamiento ---------- */
+.sub-property { padding: 0 }
+.sub-property > summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none }
+.sub-property > summary::-webkit-details-marker { display: none }
+.sub-property > summary::before { content: '▸'; color: var(--muted); transition: transform .15s }
+.sub-property[open] > summary::before { transform: rotate(90deg) }
+.sub-property > summary .num { margin-left: auto; white-space: nowrap }
+.sub-property > table { margin: 0 14px 12px; width: calc(100% - 28px) }
+.platform-props td:nth-child(3) select { min-width: 170px }
+.platform-props td:nth-child(4) select { min-width: 120px }

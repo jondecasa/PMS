@@ -6,7 +6,7 @@ import { t } from '../../i18n'
 import { BILLING_STATUS, CHARGE_STATUS, CLIENT_STATUS, CYCLE, fmtPeriod, tone } from './labels'
 
 interface Charge {
-  id: number; period: string; net: string; vat: string; total: string; status: string
+  id: number; period: string; property_name: string | null; net: string; vat: string; total: string; status: string
   invoice_number: string | null; platform_invoice_id: string | null; failure_message: string | null
   invoice_error: string | null; attempts: number; hosted_invoice_url: string | null; paid_at: string | null
 }
@@ -16,17 +16,26 @@ interface Props {
     billing_status: string; payment_method: string | null; billing_email: string | null; created_at: string | null
     customer: { name: string | null; tax_id: string | null; address: string | null; country: string | null }
     usage: { units: number; properties: number } | null
-    quote: { monthly: string; net: string; cycle: string } | null
+    quote: { monthly: string } | null
+    properties: ClientProperty[]
+    entities: { id: string; name: string; tax_id: string | null }[]
+    in_this_cell: boolean
     charges: Charge[]
-    snapshots: { period: string; billable_units: number; properties: number; monthly_amount: string; price_list: string }[]
+    snapshots: { id: number; period: string; property_name: string | null; billable_units: number; properties: number; monthly_amount: string; price_list: string }[]
     booking_css: string | null
     booking_urls: { name: string; url: string }[]
   }
-  price_lists: { version: string; name: string; is_current: boolean }[]
+  price_lists: PriceListOption[]
+  types: Record<string, string>
+}
+interface PriceListOption { version: string; name: string; is_current: boolean }
+interface ClientProperty {
+  id: string; name: string; type: string; city: string | null; units: number
+  own_price_list: string | null; own_billing_cycle: string | null; price_list: string; billing_cycle: string; monthly: string; per_unit: string | null
 }
 
 /** Ficha de un cliente de Kaku: datos, tarifa, cobros y acciones. */
-export default function PlatformClient({ client: c, price_lists }: Props) {
+export default function PlatformClient({ client: c, price_lists, types }: Props) {
   const { flash } = usePage<Shared>().props
   const plan = useForm({ price_list: c.price_list, billing_cycle: c.billing_cycle })
   const [confirmSuspend, setConfirmSuspend] = useState(false)
@@ -100,7 +109,8 @@ export default function PlatformClient({ client: c, price_lists }: Props) {
           </div>
 
           <form className="card" onSubmit={e => { e.preventDefault(); plan.put(`/plataforma/clientes/${c.id}/tarifa`, { preserveScroll: true }) }}>
-            <header><h3>{t('Tarifa')}</h3></header>
+            <header><h3>{t('Tarifa por defecto')}</h3></header>
+            <p className="small muted">{t('La de los alojamientos que no tienen tarifa propia.')}</p>
             <label>{t('Tarifa')}
               <select value={plan.data.price_list} onChange={e => plan.setData('price_list', e.target.value)}>
                 {price_lists.map(p => <option key={p.version} value={p.version}>{p.version} · {p.name}{p.is_current ? ` (${t('vigente')})` : ''}</option>)}
@@ -116,14 +126,17 @@ export default function PlatformClient({ client: c, price_lists }: Props) {
           </form>
         </div>
 
+        <Properties c={c} price_lists={price_lists} types={types} />
+
         <h3>{t('Cobros')}</h3>
         {c.charges.length === 0 ? <p className="muted">{t('Aún no se le ha cobrado ningún mes.')}</p> : (
           <table className="data">
-            <thead><tr><th>{t('Mes')}</th><th>{t('Factura')}</th><th className="num">{t('Base')}</th><th className="num">{t('Total')}</th><th>{t('Estado')}</th><th /></tr></thead>
+            <thead><tr><th>{t('Mes')}</th><th>{t('Alojamiento')}</th><th>{t('Factura')}</th><th className="num">{t('Base')}</th><th className="num">{t('Total')}</th><th>{t('Estado')}</th><th /></tr></thead>
             <tbody>
               {c.charges.map(ch => (
                 <tr key={ch.id} className={ch.status === 'void' ? 'dim-row' : ''}>
                   <td>{fmtPeriod(ch.period)}</td>
+                  <td>{ch.property_name ?? <span className="muted">{t('Todos')}</span>}</td>
                   <td>{ch.platform_invoice_id ? <Link href={`/facturas/${ch.platform_invoice_id}`}>{ch.invoice_number}</Link> : <span className="muted">{t('Sin emitir')}</span>}</td>
                   <td className="num">{eur(ch.net)}</td>
                   <td className="num">{eur(ch.total)}</td>
@@ -145,10 +158,10 @@ export default function PlatformClient({ client: c, price_lists }: Props) {
         <h3>{t('Uso mes a mes')}</h3>
         {c.snapshots.length === 0 ? <p className="muted">{t('Aún no hay fotos de uso: se toman a principio de cada mes.')}</p> : (
           <table className="data">
-            <thead><tr><th>{t('Mes')}</th><th className="num">{t('Unidades')}</th><th className="num">{t('Alojamientos')}</th><th>{t('Tarifa')}</th><th className="num">{t('Al mes')}</th></tr></thead>
+            <thead><tr><th>{t('Mes')}</th><th>{t('Alojamiento')}</th><th className="num">{t('Unidades')}</th><th>{t('Tarifa')}</th><th className="num">{t('Al mes')}</th></tr></thead>
             <tbody>
               {c.snapshots.map(s => (
-                <tr key={s.period}><td>{fmtPeriod(s.period)}</td><td className="num">{s.billable_units}</td><td className="num">{s.properties}</td><td>{s.price_list}</td><td className="num">{eur(s.monthly_amount)}</td></tr>
+                <tr key={s.id}><td>{fmtPeriod(s.period)}</td><td>{s.property_name ?? <span className="muted">{t('Todos (:n)', { n: s.properties })}</span>}</td><td className="num">{s.billable_units}</td><td>{s.price_list}</td><td className="num">{eur(s.monthly_amount)}</td></tr>
               ))}
             </tbody>
           </table>
@@ -157,6 +170,114 @@ export default function PlatformClient({ client: c, price_lists }: Props) {
         <BookingCss c={c} />
       </section>
     </Layout>
+  )
+}
+
+/**
+ * Alojamientos del cliente: cada uno con su tarifa y su factura mensual. Aquí
+ * se dan de alta y se les asigna la tarifa (vacía = la por defecto del cliente).
+ */
+function Properties({ c, price_lists, types }: { c: Props['client']; price_lists: PriceListOption[]; types: Record<string, string> }) {
+  const [adding, setAdding] = useState(false)
+  const f = useForm({ name: '', type: 'hotel', city: '', legal_entity_id: c.entities[0]?.id ?? '', entity_name: '', entity_tax_id: '', price_list: '', billing_cycle: '' })
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    f.post(`/plataforma/clientes/${c.id}/alojamientos`, { preserveScroll: true, onSuccess: () => { f.reset(); setAdding(false) } })
+  }
+  const listName = (v: string) => price_lists.find(p => p.version === v)?.name ?? v
+
+  return (
+    <>
+      <div className="row gap between">
+        <h3>{t('Alojamientos')}</h3>
+        {c.in_this_cell && !adding && <button className="btn primary sm" onClick={() => setAdding(true)}>{t('+ Dar de alta alojamiento')}</button>}
+      </div>
+      {!c.in_this_cell && <p className="muted">{t('Este cliente vive en otra celda: gestiona sus alojamientos desde allí.')}</p>}
+
+      {adding && (
+        <form className="card" onSubmit={submit}>
+          <header><h3>{t('Nuevo alojamiento')}</h3></header>
+          <div className="row gap wrap">
+            <label className="grow">{t('Nombre')}<input autoFocus value={f.data.name} onChange={e => f.setData('name', e.target.value)} />{f.errors.name && <span className="err">{f.errors.name}</span>}</label>
+            <label>{t('Tipo')}<select value={f.data.type} onChange={e => f.setData('type', e.target.value)}>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label>{t('Localidad')}<input value={f.data.city} onChange={e => f.setData('city', e.target.value)} /></label>
+          </div>
+          <div className="row gap wrap">
+            <label className="grow">{t('Sociedad que factura')}
+              <select value={f.data.legal_entity_id} onChange={e => f.setData('legal_entity_id', e.target.value)}>
+                {c.entities.map(en => <option key={en.id} value={en.id}>{en.name}{en.tax_id ? ` · ${en.tax_id}` : ''}</option>)}
+                <option value="">{t('Nueva sociedad…')}</option>
+              </select>
+              {f.errors.legal_entity_id && <span className="err">{f.errors.legal_entity_id}</span>}
+            </label>
+            {!f.data.legal_entity_id && (
+              <>
+                <label className="grow">{t('Nombre de la sociedad')}<input value={f.data.entity_name} onChange={e => f.setData('entity_name', e.target.value)} />{f.errors.entity_name && <span className="err">{f.errors.entity_name}</span>}</label>
+                <label>{t('NIF')}<input value={f.data.entity_tax_id} onChange={e => f.setData('entity_tax_id', e.target.value)} /></label>
+              </>
+            )}
+          </div>
+          <div className="row gap wrap">
+            <label className="grow">{t('Tarifa')}
+              <select value={f.data.price_list} onChange={e => f.setData('price_list', e.target.value)}>
+                <option value="">{t('La por defecto del cliente (:name)', { name: listName(c.price_list) })}</option>
+                {price_lists.map(p => <option key={p.version} value={p.version}>{p.version} · {p.name}{p.is_current ? ` (${t('vigente')})` : ''}</option>)}
+              </select>
+              {f.errors.price_list && <span className="err">{f.errors.price_list}</span>}
+            </label>
+            <label>{t('Pago')}
+              <select value={f.data.billing_cycle} onChange={e => f.setData('billing_cycle', e.target.value)}>
+                <option value="">{t('Como el cliente (:cycle)', { cycle: CYCLE[c.billing_cycle] ?? c.billing_cycle })}</option>
+                {Object.entries(CYCLE).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+              </select>
+            </label>
+          </div>
+          <p className="small muted">{t('Se le factura aparte, con su propia factura mensual. El cliente añade después sus habitaciones o apartamentos en Configuración.')}</p>
+          <div className="row gap">
+            <button className="btn primary" disabled={f.processing || !f.data.name.trim()}>{t('Dar de alta')}</button>
+            <button type="button" className="btn ghost" onClick={() => setAdding(false)}>{t('Cancelar')}</button>
+          </div>
+        </form>
+      )}
+
+      {c.properties.length === 0 ? (c.in_this_cell && <p className="muted">{t('Aún no tiene alojamientos.')}</p>) : (
+        <div className="table-scroll"><table className="data platform-props">
+          <thead><tr><th>{t('Alojamiento')}</th><th className="num">{t('Unidades')}</th><th>{t('Tarifa')}</th><th>{t('Pago')}</th><th className="num">{t('Al mes')}</th></tr></thead>
+          <tbody>
+            {c.properties.map(p => <PropertyRow key={p.id} c={c} p={p} price_lists={price_lists} types={types} />)}
+          </tbody>
+        </table></div>
+      )}
+    </>
+  )
+}
+
+function PropertyRow({ c, p, price_lists, types }: { c: Props['client']; p: ClientProperty; price_lists: PriceListOption[]; types: Record<string, string> }) {
+  const [busy, setBusy] = useState(false)
+  const save = (data: { price_list: string | null; billing_cycle: string | null }) => {
+    setBusy(true)
+    router.put(`/plataforma/clientes/${c.id}/alojamientos/${p.id}/tarifa`, data, { preserveScroll: true, onFinish: () => setBusy(false) })
+  }
+  const own = p.own_price_list ?? ''
+  const ownCycle = p.own_billing_cycle ?? ''
+  return (
+    <tr>
+      <td>{p.name}<br /><small className="muted">{types[p.type] ?? p.type}{p.city ? ` · ${p.city}` : ''}</small></td>
+      <td className="num">{p.units}</td>
+      <td>
+        <select disabled={busy} value={own} aria-label={t('Tarifa de :name', { name: p.name })} onChange={e => save({ price_list: e.target.value || null, billing_cycle: ownCycle || null })}>
+          <option value="">{t('Por defecto (:version)', { version: c.price_list })}</option>
+          {price_lists.map(l => <option key={l.version} value={l.version} title={l.name}>{l.version}</option>)}
+        </select>
+      </td>
+      <td>
+        <select disabled={busy} value={ownCycle} aria-label={t('Pago de :name', { name: p.name })} onChange={e => save({ price_list: own || null, billing_cycle: e.target.value || null })}>
+          <option value="">{t('Como el cliente')}</option>
+          {Object.entries(CYCLE).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+      </td>
+      <td className="num">{eur(p.monthly)}{p.per_unit && <><br /><small className="muted">{t(':price/unidad', { price: eur(p.per_unit) })}</small></>}</td>
+    </tr>
   )
 }
 
