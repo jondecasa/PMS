@@ -1,7 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Permission, PropertyRef, Shared, Unit, UnitType } from '../lib'
-import ReservationDrawer from './ReservationDrawer'
+import ReservationDialog from './ReservationDialog'
 import NewReservation, { type Prefill } from './NewReservation'
 import CheckinWizard from './CheckinWizard'
 
@@ -124,7 +124,7 @@ export default function Layout({ title, actions, children }: { title: string; ac
         </main>
       </div>
 
-      {drawer && <ReservationDrawer id={drawer} onClose={() => setDrawer(null)} />}
+      {drawer && <ReservationDialog id={drawer} onClose={() => setDrawer(null)} />}
       {creating && <NewReservation {...creating} onClose={() => setCreating(null)} />}
       {checkin && <CheckinWizard id={checkin} onClose={() => setCheckin(null)} />}
 

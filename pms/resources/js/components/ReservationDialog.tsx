@@ -7,7 +7,7 @@ import InvoiceBox from './InvoiceBox'
 import CardPayments from './CardPayments'
 import { useCan } from './useCan'
 
-export default function ReservationDrawer({ id, onClose }: { id: string; onClose: () => void }) {
+export default function ReservationDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const ui = useUi()
   const can = useCan()
   const [r, setR] = useState<ReservationDetail | null>(null)
@@ -52,8 +52,8 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
   const ch = r ? CHANNELS[r.channel] : null
 
   return (
-    <div className="overlay" onPointerDown={e => e.target === e.currentTarget && onClose()}>
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label={r ? `Reserva ${r.code}` : 'Reserva'}>
+    <div className="overlay center" onPointerDown={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal res-modal" role="dialog" aria-modal="true" aria-label={r ? `Reserva ${r.code}` : 'Reserva'}>
         {!r ? (
           <div className="dr-body">
             <p className="muted">{failed ? 'No se pudo cargar la reserva.' : 'Cargando…'}</p>
@@ -143,7 +143,7 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
             </footer>
           </>
         )}
-      </aside>
+      </div>
     </div>
   )
 }
