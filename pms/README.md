@@ -32,6 +32,27 @@ Cliente (cuenta, aislamiento fuerte)
 - No se puede mover una reserva a otro alojamiento: puede ser otra sociedad, con otras tarifas y otro registro en SES.
 - En **Configuración** (solo para propietarios con acceso a todo) se gestionan sociedades, alojamientos, tipologías y unidades, y el equipo con sus accesos.
 
+## Roles y permisos
+
+Cada usuario tiene dos ejes independientes: **qué alojamientos ve** (todos o los asignados) y **qué puede hacer** (su rol). Los permisos están en `app/Modules/Access/Roles.php`. Cada uno es un Gate (`can:reservations.manage`) y se aplica en las rutas web y en la API. La interfaz solo oculta lo que el rol no puede hacer: el servidor vuelve a comprobarlo siempre.
+
+| Rol | Puede |
+|---|---|
+| Propietario | Todo, incluida la configuración. Ve siempre todos los alojamientos |
+| Gerente | Recepción y facturación completas, también rectificar y anular. Sin configuración |
+| Recepción | Reservas, check-in/out, cargos, cobros y emitir facturas |
+| Limpieza | Solo el tablero de limpieza, sin nombres ni datos de huéspedes |
+| Contabilidad | Solo facturas: consultar, rectificar y anular |
+
+Usuarios de demo en `olivar`, todos con contraseña `password`:
+
+| Usuario | Rol | Alojamientos |
+|---|---|---|
+| `recepcion@olivar.test` | Propietario | Todos |
+| `apartamentos@olivar.test` | Recepción | Solo los apartamentos |
+| `limpieza@olivar.test` | Limpieza | Solo la casa rural |
+| `contabilidad@olivar.test` | Contabilidad | Todos |
+
 ## Aislamiento entre clientes dentro de una celda
 
 Hay cinco barreras independientes, de modo que un solo error no basta para cruzar datos:

@@ -22,5 +22,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Gestiona sociedades, alojamientos y equipo: propietario con acceso a todos.
         \Illuminate\Support\Facades\Gate::define('admin', fn (\App\Models\User $user) => $user->isAdmin());
+
+        // Un Gate por permiso de rol: "can:reservations.manage" en rutas y $user->can() en código.
+        foreach (array_keys(\App\Modules\Access\Roles::PERMISSIONS) as $permission) {
+            \Illuminate\Support\Facades\Gate::define($permission, fn (\App\Models\User $user) => $user->hasPermission($permission));
+        }
     }
 }

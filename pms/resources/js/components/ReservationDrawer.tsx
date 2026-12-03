@@ -4,9 +4,11 @@ import { CHANNELS, STATUS_LABEL, eur, fmtDay, fromIso, getJson, todayIso, type R
 import { useUi } from './Layout'
 import FolioSection from './FolioSection'
 import InvoiceBox from './InvoiceBox'
+import { useCan } from './useCan'
 
 export default function ReservationDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const ui = useUi()
+  const can = useCan()
   const [r, setR] = useState<ReservationDetail | null>(null)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -96,7 +98,7 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
                 </dd>
               </dl>
 
-              {r.status === 'confirmed' && !r.online_checkin_at && r.departure >= todayIso() && (
+              {can('reservations.manage') && r.status === 'confirmed' && !r.online_checkin_at && r.departure >= todayIso() && (
                 <div className="online-box">
                   <div className="row gap wrap">
                     <button className="btn sm ghost" disabled={busy || !r.holder_email} title={r.holder_email ? '' : 'La reserva no tiene email'} onClick={() => act(`/reservas/${r.id}/enlace-checkin`, { send: '1' })}>Enviar enlace por email</button>
@@ -112,23 +114,23 @@ export default function ReservationDrawer({ id, onClose }: { id: string; onClose
                 </div>
               )}
 
-              <FolioSection r={r} busy={busy} act={act} errors={errors} />
-              <InvoiceBox r={r} busy={busy} act={act} errors={errors} />
+              <FolioSection r={{ ...r, folio_open: r.folio_open && can('folio.manage') }} busy={busy} act={act} errors={errors} />
+              <InvoiceBox r={{ ...r, can_invoice: r.can_invoice && can('invoices.issue') }} busy={busy} act={act} errors={errors} />
             </div>
 
             <footer className="dr-foot">
-              {r.status === 'confirmed' && (
+              {can('reservations.manage') && r.status === 'confirmed' && (
                 <button className="btn primary" disabled={r.arrival > todayIso()} title={r.arrival > todayIso() ? 'La llegada es otro día' : ''} onClick={() => ui.startCheckin(r.id)}>
                   Hacer check-in
                 </button>
               )}
-              {r.status === 'checked_in' && (
+              {can('reservations.manage') && r.status === 'checked_in' && (
                 <button className="btn primary" disabled={busy} onClick={() => act(`/reservas/${r.id}/checkout`, {}, true)}>Hacer check-out</button>
               )}
-              {['confirmed', 'checked_in'].includes(r.status) && balance > 0 && (
+              {can('folio.manage') && ['confirmed', 'checked_in'].includes(r.status) && balance > 0 && (
                 <button className="btn ghost" disabled={busy} onClick={() => act(`/reservas/${r.id}/cobro`, { amount: r.balance })}>Cobrar {eur(balance)}</button>
               )}
-              {r.status === 'confirmed' && (confirmCancel ? (
+              {can('reservations.manage') && r.status === 'confirmed' && (confirmCancel ? (
                 <span className="row gap">
                   <button className="btn danger" disabled={busy} onClick={() => act(`/reservas/${r.id}/cancelar`, {}, true)}>Confirmar cancelación</button>
                   <button className="btn ghost" onClick={() => setConfirmCancel(false)}>No</button>

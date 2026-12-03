@@ -79,7 +79,7 @@ export const PROPERTY_TYPES: Record<string, string> = {
 
 export interface Shared {
   tenant: { name: string; slug: string } | null
-  auth: { user: { id: number; name: string; email: string; role: string } | null; is_admin: boolean }
+  auth: { user: { id: number; name: string; email: string; role: string } | null; is_admin: boolean; permissions: Permission[] }
   user_properties: PropertyRef[]
   selected_property: string | null
   flash: {
@@ -153,3 +153,7 @@ export function todayIso() {
   const n = new Date()
   return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
 }
+
+export type Permission =
+  | 'frontdesk.view' | 'reservations.manage' | 'folio.manage' | 'invoices.view'
+  | 'invoices.issue' | 'invoices.correct' | 'housekeeping' | 'settings'

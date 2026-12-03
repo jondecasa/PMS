@@ -428,3 +428,16 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
   .invoice-sheet { box-shadow: none; padding: 0; width: 100% }
 }
 .data td a b, .data td:nth-child(2) { white-space: nowrap }
+
+/* ---------- tablero de limpieza ---------- */
+.hk-grid.big { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)) }
+.hk-grid.big .hk-tile { min-height: 84px; display: grid; gap: 3px; align-content: start }
+.hk-flags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px }
+.flag { font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px }
+.flag.out { background: color-mix(in srgb, var(--hot) 18%, var(--bg)); color: var(--hot) }
+.flag.in { background: color-mix(in srgb, var(--ok) 18%, var(--bg)); color: var(--ok) }
+.flag.occ { background: var(--brand-soft); color: var(--brand) }
+.role-help { font-size: 13px; color: var(--muted); margin: 0 }
+.perm-list { display: flex; flex-wrap: wrap; gap: 4px }
+.perm-list span { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: var(--brand-soft); color: var(--brand) }
+.role-box { display: grid; gap: 6px; padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line) }

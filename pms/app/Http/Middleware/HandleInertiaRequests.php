@@ -27,6 +27,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user()?->only('id', 'name', 'email', 'role'),
                 'is_admin' => (bool) $request->user()?->isAdmin(),
+                'permissions' => $request->user()?->permissions() ?? [],
             ],
             // Alojamientos que ve el usuario y el seleccionado (null = todos).
             // Nombre propio: las páginas usan "properties" para lo que muestran.

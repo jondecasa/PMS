@@ -271,6 +271,37 @@ class FrontDeskController extends Controller
         return back()->with('success', "Reserva {$r->code} cancelada.");
     }
 
+    /**
+     * Tablero de limpieza: estado de cada unidad y si hoy hay salida o llegada.
+     * Sin nombres ni datos de huéspedes (el personal de limpieza no los necesita).
+     */
+    public function housekeepingBoard(Request $request): Response
+    {
+        $today = now()->toDateString();
+        $ids = $this->access->scopeIds($request);
+        $active = Reservation::whereIn('property_id', $ids)->whereIn('status', [Reservation::CONFIRMED, Reservation::CHECKED_IN, Reservation::CHECKED_OUT])
+            ->where('arrival', '<=', $today)->where('departure', '>=', $today)
+            ->get(['unit_id', 'arrival', 'departure', 'status']);
+
+        $units = Unit::with('property:id,name', 'unitType:id,name')->whereIn('property_id', $ids)->orderBy('property_id')->orderBy('sort')->get()
+            ->map(function (Unit $u) use ($active, $today) {
+                $mine = $active->where('unit_id', $u->id);
+
+                return [
+                    'id' => $u->id,
+                    'name' => $u->name,
+                    'type' => $u->unitType->name,
+                    'property' => $u->property->name,
+                    'housekeeping_status' => $u->housekeeping_status,
+                    'departure_today' => $mine->contains(fn ($r) => $r->departure->toDateString() === $today),
+                    'arrival_today' => $mine->contains(fn ($r) => $r->arrival->toDateString() === $today && $r->status === Reservation::CONFIRMED),
+                    'occupied' => $mine->contains(fn ($r) => $r->status === Reservation::CHECKED_IN && $r->departure->toDateString() > $today),
+                ];
+            });
+
+        return Inertia::render('Housekeeping', ['today' => $today, 'units' => $units]);
+    }
+
     public function housekeeping(Request $request, Unit $unit): RedirectResponse
     {
         $data = $request->validate(['status' => ['required', 'in:clean,dirty,inspect']]);
