@@ -81,21 +81,21 @@ export function DocScanner({ onScan }: { onScan: () => void }) {
 function DocIllustration() {
   return (
     <svg viewBox="0 0 320 200" role="img" aria-label={t('Documento de identidad de ejemplo')}>
-      <rect x="4" y="4" width="312" height="192" rx="14" fill="#e9f1f3" stroke="#b8ccd2" />
-      <rect x="4" y="4" width="312" height="34" rx="14" fill="#0f4c5c" />
-      <rect x="4" y="24" width="312" height="14" fill="#0f4c5c" />
+      <rect x="4" y="4" width="312" height="192" rx="14" fill="#eeece5" stroke="#c9cfc4" />
+      <rect x="4" y="4" width="312" height="34" rx="14" fill="#3d5a48" />
+      <rect x="4" y="24" width="312" height="14" fill="#3d5a48" />
       <text x="18" y="27" fill="#fff" fontSize="13" fontWeight="700" fontFamily="Figtree, sans-serif">{t('DOCUMENTO DE IDENTIDAD')}</text>
-      <rect x="20" y="54" width="78" height="100" rx="8" fill="#c9dade" />
-      <circle cx="59" cy="88" r="18" fill="#9fb9c0" />
-      <path d="M30 150c4-22 18-32 29-32s25 10 29 32z" fill="#9fb9c0" />
+      <rect x="20" y="54" width="78" height="100" rx="8" fill="#d6ddd3" />
+      <circle cx="59" cy="88" r="18" fill="#adbaab" />
+      <path d="M30 150c4-22 18-32 29-32s25 10 29 32z" fill="#adbaab" />
       {[60, 82, 104, 126].map((y, i) => (
         <g key={y}>
-          <rect x="114" y={y - 10} width="50" height="6" rx="3" fill="#9fb9c0" />
-          <rect x="114" y={y} width={[150, 120, 90, 130][i]} height="9" rx="4" fill="#5d7f88" />
+          <rect x="114" y={y - 10} width="50" height="6" rx="3" fill="#adbaab" />
+          <rect x="114" y={y} width={[150, 120, 90, 130][i]} height="9" rx="4" fill="#5f7364" />
         </g>
       ))}
-      <rect x="20" y="166" width="280" height="8" rx="4" fill="#c9dade" />
-      <rect x="20" y="180" width="240" height="8" rx="4" fill="#c9dade" />
+      <rect x="20" y="166" width="280" height="8" rx="4" fill="#d6ddd3" />
+      <rect x="20" y="180" width="240" height="8" rx="4" fill="#d6ddd3" />
     </svg>
   )
 }
@@ -140,7 +140,7 @@ export function SignaturePad({ onChange }: { onChange: (signed: boolean) => void
       c.height = r.height * devicePixelRatio
       const ctx = c.getContext('2d')!
       ctx.scale(devicePixelRatio, devicePixelRatio)
-      ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#13293d'
+      ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#161816'
       setHas(false); onChange(false)
     }
     fit()

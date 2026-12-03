@@ -2,23 +2,23 @@
 VOICE: un producto de recepción ya en uso; calmado, preciso, nada decorativo.
 IDEA: la hoja de ocupación de una casa rural, con barras de colores por canal.
 PICTURE: el propio planning ocupa la pantalla; el móvil del huésped en su vista.
-COLOUR: blanco, tinta azul noche, verde petróleo de marca, coral para lo urgente.
+COLOUR: blanco cálido, tinta negra, verde salvia profundo de marca, terracota apagado para lo urgente.
 TYPE: Figtree en todo, cifras tabulares; LAYOUT: barra lateral + área de trabajo.
 */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #0e1a22);
-  --panel: light-dark(#f5f8f9, #14232d);
-  --line: light-dark(#e2e9ec, #24363f);
-  --ink: light-dark(#13293d, #e6eef2);
-  --muted: light-dark(#5b6f7c, #93a7b2);
-  --brand: light-dark(#0f4c5c, #4fb3c4);
-  --brand-ink: light-dark(#ffffff, #06202a);
-  --brand-soft: light-dark(#cfe3e8, #1f4652);
-  --hot: #e8553d;
-  --ok: #138a5e;
-  --we: light-dark(#f6f3ee, #17252e);
-  --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px rgb(19 41 61 / .10);
+  --bg: light-dark(#ffffff, #111312);
+  --panel: light-dark(#f4f3ee, #191c1a);
+  --line: light-dark(#e4e2da, #2a2f2b);
+  --ink: light-dark(#161816, #ebede7);
+  --muted: light-dark(#646b64, #9aa298);
+  --brand: light-dark(#3d5a48, #93b39d);
+  --brand-ink: light-dark(#ffffff, #121a15);
+  --brand-soft: light-dark(#d8e3da, #2a3a30);
+  --hot: #b2593e;
+  --ok: #4a7f5a;
+  --we: light-dark(#f3efe6, #1c1f1c);
+  --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px rgb(22 24 22 / .10);
   --r: 10px;
 }
 :root[data-theme=light] { color-scheme: light }
@@ -65,18 +65,18 @@ label > input, label > select, label > textarea { color: var(--ink); font-weight
 
 /* ---------- estructura ---------- */
 .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100% }
-.side { background: light-dark(#0f4c5c, #0a3440); color: #e7f2f4; padding: 20px 14px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh }
+.side { background: light-dark(#2f4639, #0c0e0d); color: #eef2ec; padding: 20px 14px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh }
 .brand { display: flex; gap: 10px; align-items: center; padding: 0 6px }
 .brand strong { display: block; font-size: 16px; color: #fff }
 .brand small { font-size: 12px; opacity: .8 }
-.logo { width: 34px; height: 34px; color: #e8553d; flex: none }
+.logo { width: 34px; height: 34px; color: #b2593e; flex: none }
 .logo svg { width: 100%; height: 100% }
 .side nav { display: grid; gap: 4px }
 .side nav a { color: inherit; text-decoration: none; padding: 10px 12px; border-radius: 8px; display: grid }
 .side nav a span { font-weight: 700 }
 .side nav a small { font-size: 12px; opacity: .7 }
 .side nav a:hover { background: rgb(255 255 255 / .08) }
-.side nav a.on { background: #fff; color: #0f4c5c }
+.side nav a.on { background: #fff; color: #3d5a48 }
 .side-foot { margin-top: auto; font-size: 12px; opacity: .9; display: grid; gap: 8px; padding: 0 6px }
 .side-foot .btn.ghost { color: #fff; border-color: rgb(255 255 255 / .3); justify-self: start }
 .side-foot .btn.ghost:hover { background: rgb(255 255 255 / .1) }
@@ -119,7 +119,7 @@ label > input, label > select, label > textarea { color: var(--ink); font-weight
 .urow .lab small { display: block; font-size: 12px; color: var(--muted) }
 .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--ok) }
 .dot.sucia { background: var(--hot) }
-.dot.inspeccion { background: #d9a400 }
+.dot.inspeccion { background: #c4952f }
 .track { position: absolute; top: 0; bottom: 0; cursor: cell; background-image: linear-gradient(to right, var(--line) 1px, transparent 1px) }
 .track:hover { background-color: color-mix(in srgb, var(--brand) 4%, transparent) }
 .we-col { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--we) 80%, transparent); pointer-events: none }
@@ -137,7 +137,7 @@ label > input, label > select, label > textarea { color: var(--ink); font-weight
 .grip::after { content: ''; position: absolute; right: 3px; top: 30%; bottom: 30%; width: 3px; border-radius: 2px; background: currentColor; opacity: .35 }
 
 /* ---------- diálogos ---------- */
-.overlay { position: fixed; inset: 0; background: rgb(10 24 32 / .35); z-index: 50; display: flex; justify-content: flex-end; animation: fade .15s }
+.overlay { position: fixed; inset: 0; background: rgb(14 16 14 / .45); z-index: 50; display: flex; justify-content: flex-end; animation: fade .15s }
 .overlay.center { justify-content: center; align-items: center; padding: 16px }
 .dr-head, .wz-head { display: flex; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line) }
 .dr-head h2, .wz-head h2 { font-size: 22px; margin-top: 8px }
@@ -155,7 +155,7 @@ label > input, label > select, label > textarea { color: var(--ink); font-weight
 .kv { display: grid; grid-template-columns: 9.5em 1fr; gap: 6px 10px; margin: 0; font-size: 14px }
 .kv dt { color: var(--muted) }
 .kv dd { margin: 0; overflow-wrap: anywhere }
-.kv .note { background: color-mix(in srgb, #d9a400 14%, var(--bg)); padding: 2px 6px; border-radius: 4px }
+.kv .note { background: color-mix(in srgb, #c4952f 14%, var(--bg)); padding: 2px 6px; border-radius: 4px }
 .folio { width: 100%; border-collapse: collapse; font-size: 14px }
 .folio td { padding: 7px 0; border-bottom: 1px solid var(--line) }
 .folio .num { text-align: right; white-space: nowrap }
@@ -183,14 +183,14 @@ label > input, label > select, label > textarea { color: var(--ink); font-weight
 .scanner { display: grid; grid-template-columns: minmax(0, 220px) 1fr; gap: 14px; align-items: center }
 .doc-frame { position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 10; background: var(--panel) }
 .doc-frame svg, .doc-frame img { width: 100%; height: 100%; object-fit: cover; display: block }
-.doc-frame.scanning::after { content: ''; position: absolute; inset: 0; background: rgb(15 76 92 / .15) }
-.scanline { position: absolute; left: 0; right: 0; height: 3px; background: var(--hot); box-shadow: 0 0 14px 4px rgb(232 85 61 / .6) }
+.doc-frame.scanning::after { content: ''; position: absolute; inset: 0; background: rgb(61 90 72 / .15) }
+.scanline { position: absolute; left: 0; right: 0; height: 3px; background: var(--hot); box-shadow: 0 0 14px 4px rgb(178 89 62 / .6) }
 .scan-actions { display: grid; gap: 8px; justify-items: start }
 .scan-actions small { font-size: 12px }
-.sign { position: relative; border: 1.5px dashed var(--brand-soft); border-radius: var(--r); background: light-dark(#fbfdfd, #f3f6f7) }
+.sign { position: relative; border: 1.5px dashed var(--brand-soft); border-radius: var(--r); background: light-dark(#fbfaf7, #f3f2ed) }
 .sign canvas { width: 100%; height: 180px; display: block; touch-action: none; cursor: crosshair }
-.sign-hint { position: absolute; left: 50%; top: 50%; translate: -50% -50%; color: #93a7b2; pointer-events: none; font-size: 18px }
-.sign .btn { position: absolute; right: 8px; bottom: 8px; background: #fff; color: #13293d }
+.sign-hint { position: absolute; left: 50%; top: 50%; translate: -50% -50%; color: #9aa298; pointer-events: none; font-size: 18px }
+.sign .btn { position: absolute; right: 8px; bottom: 8px; background: #fff; color: #161816 }
 .due { display: flex; justify-content: space-between; align-items: center; background: var(--panel); border-radius: var(--r); padding: 14px 16px }
 .due b { font-size: 26px }
 .options { display: grid; gap: 8px }
@@ -236,28 +236,28 @@ label > input, label > select, label > textarea { color: var(--ink); font-weight
 .hk-tile b { display: block }
 .hk-tile small { color: var(--muted) }
 .hk-tile.sucia { border-color: var(--hot) }
-.hk-tile.inspeccion { border-color: #d9a400 }
+.hk-tile.inspeccion { border-color: #c4952f }
 
 /* ---------- portal del huésped ---------- */
 .portal { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: clamp(20px, 4vw, 56px); align-items: start; max-width: 1040px }
 .portal-side { display: grid; gap: 14px; max-width: 520px; padding-top: 12px }
 .portal-side h2 { font-size: 24px }
-.phone { border-radius: 44px; padding: 12px; background: #13293d; box-shadow: var(--shadow) }
-.phone-screen { border-radius: 34px; overflow: hidden; background: #fff; color: #13293d; height: 720px; overflow-y: auto; color-scheme: light; --bg: #fff; --panel: #f5f8f9; --line: #e2e9ec; --ink: #13293d; --muted: #5b6f7c; --brand: #0f4c5c; --brand-ink: #fff; --brand-soft: #cfe3e8 }
-.flow-hero { background: #0f4c5c; color: #fff; padding: 36px 22px 22px; display: grid; gap: 2px }
+.phone { border-radius: 44px; padding: 12px; background: #161816; box-shadow: var(--shadow) }
+.phone-screen { border-radius: 34px; overflow: hidden; background: #fff; color: #161816; height: 720px; overflow-y: auto; color-scheme: light; --bg: #fff; --panel: #f4f3ee; --line: #e4e2da; --ink: #161816; --muted: #646b64; --brand: #3d5a48; --brand-ink: #fff; --brand-soft: #d8e3da }
+.flow-hero { background: #3d5a48; color: #fff; padding: 36px 22px 22px; display: grid; gap: 2px }
 .flow-hero small { opacity: .8 }
 .flow-hero b { font-size: 26px; font-weight: 800 }
 .flow-hero span { font-size: 14px; opacity: .9 }
 .dots { display: flex; gap: 6px; padding: 14px 22px 0 }
-.dots i { flex: 1; height: 4px; border-radius: 2px; background: #e2e9ec }
-.dots i.on { background: #e8553d }
+.dots i { flex: 1; height: 4px; border-radius: 2px; background: #e4e2da }
+.dots i.on { background: #b2593e }
 .pad { padding: 18px 22px 26px; display: grid; gap: 12px }
 .flow .scanner { grid-template-columns: 1fr }
 .flow .grid2 { grid-template-columns: 1fr }
 
 /* ---------- avisos ---------- */
 .toasts { position: fixed; bottom: 18px; left: 50%; translate: -50% 0; display: grid; gap: 8px; z-index: 80; width: min(560px, calc(100% - 24px)) }
-.toast { background: #13293d; color: #fff; padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow); display: flex; gap: 14px; align-items: center; justify-content: space-between; animation: pop .18s ease-out; font-size: 14px }
+.toast { background: #161816; color: #fff; padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow); display: flex; gap: 14px; align-items: center; justify-content: space-between; animation: pop .18s ease-out; font-size: 14px }
 .toast.error { background: var(--hot) }
 .toast button { background: none; border: 1px solid rgb(255 255 255 / .4); color: #fff; border-radius: 6px; padding: 4px 10px; font: inherit; font-weight: 700; cursor: pointer }
 
@@ -293,12 +293,12 @@ label > input, label > select, label > textarea { color: var(--ink); font-weight
 /* ---------- estados con los nombres del servidor ---------- */
 .dot.clean { background: var(--ok) }
 .dot.dirty { background: var(--hot) }
-.dot.inspect { background: #d9a400 }
+.dot.inspect { background: #c4952f }
 .hk-tile { font: inherit; color: inherit; text-align: left; border: 0; cursor: pointer; min-height: 56px }
 .hk-tile:hover { filter: brightness(.97) }
 .hk-tile.clean { border-left: 4px solid var(--ok) }
 .hk-tile.dirty { border-left: 4px solid var(--hot) }
-.hk-tile.inspect { border-left: 4px solid #d9a400 }
+.hk-tile.inspect { border-left: 4px solid #c4952f }
 .chip.st-confirmed { background: var(--brand-soft); color: var(--brand) }
 .chip.st-checked_in { background: var(--ok) }
 .chip.st-checked_out, .chip.st-cancelled, .chip.st-no_show { background: var(--panel); color: var(--muted) }
@@ -308,10 +308,10 @@ label .err { font-weight: 600 }
 .top p.muted { margin: 0 }
 
 /* ---------- acceso ---------- */
-.auth { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: linear-gradient(160deg, #0f4c5c 0 42%, var(--bg) 42%) }
+.auth { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: linear-gradient(160deg, #3d5a48 0 42%, var(--bg) 42%) }
 .auth-card { width: min(400px, 100%); background: var(--bg); border-radius: 16px; box-shadow: var(--shadow); padding: 28px; display: grid; gap: 14px }
 .auth-card h1 { font-size: 26px }
-.logo.big { width: 44px; height: 44px; color: #e8553d; display: block }
+.logo.big { width: 44px; height: 44px; color: #b2593e; display: block }
 .slug-input { display: flex; align-items: center; gap: 6px }
 .slug-input input { flex: 1 }
 .slug-input .muted { font-weight: 400; white-space: nowrap }
@@ -320,7 +320,7 @@ label.check input { width: 18px; min-height: 0; accent-color: var(--brand) }
 code { font-size: 13px; background: var(--panel); padding: 1px 5px; border-radius: 4px }
 
 /* ---------- check-in online del huésped (móvil, siempre en claro) ---------- */
-.guest-page { min-height: 100vh; background: #e9f1f3; color-scheme: light; --bg: #fff; --panel: #f5f8f9; --line: #e2e9ec; --ink: #13293d; --muted: #5b6f7c; --brand: #0f4c5c; --brand-ink: #fff; --brand-soft: #cfe3e8; color: var(--ink) }
+.guest-page { min-height: 100vh; background: #eeece5; color-scheme: light; --bg: #fff; --panel: #f4f3ee; --line: #e4e2da; --ink: #161816; --muted: #646b64; --brand: #3d5a48; --brand-ink: #fff; --brand-soft: #d8e3da; color: var(--ink) }
 .guest-shell { max-width: 480px; margin: 0 auto; background: #fff; min-height: 100vh; box-shadow: var(--shadow) }
 .guest-shell h1 { font-size: 24px }
 .guest-shell .grid2 { grid-template-columns: 1fr }
@@ -353,11 +353,11 @@ code { font-size: 13px; background: var(--panel); padding: 1px 5px; border-radiu
 .charge-total b { font-size: 20px; color: var(--ink) }
 
 /* ---------- selector de alojamiento ---------- */
-.prop-select { display: grid; gap: 4px; padding: 0 6px; color: #cfe3e8 }
+.prop-select { display: grid; gap: 4px; padding: 0 6px; color: #d8e3da }
 .prop-select span { font-size: 12px; opacity: .8 }
 .prop-select select { background: rgb(255 255 255 / .1); color: #fff; border-color: rgb(255 255 255 / .25); font-weight: 600 }
-.prop-select option { color: #fff; background: #0f4c5c } /* lista desplegable: legible en claro y en oscuro */
-.prop-single { padding: 0 6px; font-size: 13px; font-weight: 600; color: #cfe3e8 }
+.prop-select option { color: #fff; background: #3d5a48 } /* lista desplegable: legible en claro y en oscuro */
+.prop-single { padding: 0 6px; font-size: 13px; font-weight: 600; color: #d8e3da }
 .prop-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--brand-soft); color: var(--brand); margin-right: 4px }
 .prow { position: absolute; left: 0; right: 0; background: var(--brand); color: var(--brand-ink) }
 .prow .lab { position: sticky; left: 0; display: inline-block; padding: 7px 12px; font-size: 13px; font-weight: 800 }
@@ -382,7 +382,7 @@ code { font-size: 13px; background: var(--panel); padding: 1px 5px; border-radiu
 .data .num { text-align: right }
 fieldset.access { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px }
 fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted); padding: 0 4px }
-.warn-banner { background: color-mix(in srgb, #d9a400 15%, var(--bg)); color: var(--ink) }
+.warn-banner { background: color-mix(in srgb, #c4952f 15%, var(--bg)); color: var(--ink) }
 @media (max-width: 600px) { .data { display: block; overflow-x: auto; white-space: nowrap } } /* en móvil la tabla se desliza y conserva los encabezados */
 .settings > .btn { justify-self: start }
 
@@ -395,7 +395,7 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .invoice-page { min-height: 100vh; background: var(--panel); padding: 20px clamp(12px, 3vw, 40px) 40px; display: grid; gap: 16px; justify-items: center; align-content: start }
 .invoice-tools, .invoice-page > .panel-form, .inv-records { width: min(860px, 100%) }
 .invoice-tools { display: flex; gap: 8px; align-items: center }
-.invoice-sheet { position: relative; width: min(860px, 100%); background: #fff; color: #13293d; border-radius: 8px; box-shadow: var(--shadow); padding: 40px 44px; display: grid; gap: 22px; color-scheme: light; --muted: #5b6f7c; --line: #dfe6e9 }
+.invoice-sheet { position: relative; width: min(860px, 100%); background: #fff; color: #161816; border-radius: 8px; box-shadow: var(--shadow); padding: 40px 44px; display: grid; gap: 22px; color-scheme: light; --muted: #646b64; --line: #e4e2da }
 .inv-head { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap }
 .inv-head h1 { font-size: 22px }
 .inv-head p { font-size: 14px }
@@ -404,13 +404,13 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .inv-customer { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px }
 .inv-customer small { color: var(--muted); font-weight: 700 }
 .inv-lines, .inv-totals { width: 100%; border-collapse: collapse; font-size: 14px }
-.inv-lines th { text-align: left; font-size: 12px; color: var(--muted); border-bottom: 2px solid #13293d; padding: 6px 4px }
+.inv-lines th { text-align: left; font-size: 12px; color: var(--muted); border-bottom: 2px solid #161816; padding: 6px 4px }
 .inv-lines td { padding: 8px 4px; border-bottom: 1px solid var(--line) }
 .inv-lines .num, .inv-totals .num { text-align: right; white-space: nowrap }
 .inv-bottom { display: grid; grid-template-columns: auto 1fr; gap: 32px; align-items: start }
 .inv-totals { max-width: 340px; justify-self: end }
 .inv-totals td { padding: 5px 4px }
-.inv-totals .tot td { font-size: 18px; font-weight: 800; border-top: 2px solid #13293d; padding-top: 8px }
+.inv-totals .tot td { font-size: 18px; font-weight: 800; border-top: 2px solid #161816; padding-top: 8px }
 .inv-qr { display: grid; justify-items: center; gap: 4px; text-align: center; max-width: 170px }
 .inv-qr .qr svg { width: 34mm; height: 34mm; display: block }
 .inv-qr b { letter-spacing: .04em }
@@ -465,7 +465,7 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .calc-chart .dot-current { fill: var(--hot) }
 .sub-head { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px }
 .pricing-page { min-height: 100vh; background: var(--bg) }
-.pricing-hero { background: #0f4c5c; color: #fff; padding: clamp(28px, 5vw, 56px) max(5vw, 16px) }
+.pricing-hero { background: #3d5a48; color: #fff; padding: clamp(28px, 5vw, 56px) max(5vw, 16px) }
 .pricing-hero h1 { font-size: clamp(28px, 4vw, 42px); max-width: 760px; text-wrap: balance }
 .pricing-hero p { max-width: 640px; opacity: .9; margin-top: 10px }
 .pricing-body { padding: clamp(20px, 4vw, 48px) max(5vw, 16px); display: grid; gap: 28px; max-width: 1100px }
@@ -544,8 +544,8 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .lang-switch button { font: inherit; font-weight: 700; background: transparent; color: inherit; border: 0; padding: 3px 10px; cursor: pointer; opacity: .65 }
 .lang-switch button.on { background: var(--brand); color: #fff; opacity: 1 }
 .side-foot .lang-switch { border-color: rgb(255 255 255 / .3); justify-self: start }
-.side-foot .lang-switch button.on { background: rgb(255 255 255 / .9); color: #0f4c5c }
+.side-foot .lang-switch button.on { background: rgb(255 255 255 / .9); color: #3d5a48 }
 .lang-corner { position: absolute; top: 14px; right: 14px }
 .guest-shell, .auth { position: relative }
 .lang-corner { color: #fff; border-color: rgb(255 255 255 / .4); z-index: 2 }
-.lang-corner button.on { background: rgb(255 255 255 / .92); color: #0f4c5c }
+.lang-corner button.on { background: rgb(255 255 255 / .92); color: #3d5a48 }
