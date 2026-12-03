@@ -64,6 +64,15 @@ Se configuran en **Configuración → Tarifas**, por alojamiento. El precio de c
 - Un plan con reservas no se borra: se desactiva.
 - El formulario de reserva pide el presupuesto al servidor (`GET /presupuesto`), con el total de cada plan.
 
+### Calendario de precios
+
+Pantalla **Tarifas** (`/tarifas`, permiso `rates.manage`: propietario y gerente, en sus alojamientos). Es la vista día a día del modelo ARI estándar de los PMS y channel managers:
+
+- **Cuadrícula** de tipologías por días (14, 28 o 42) con el precio efectivo de cada noche para las personas que incluye la tipología, antes del plan de tarifa. Cada celda indica de dónde sale el precio (calendario, temporada o base) y marca las restricciones del día (estancia mínima, cerrado a llegadas o a salidas).
+- **Precio de un día concreto** (`daily_rates`: tipología × alojamiento × fecha). Se fija por rangos de fechas, eligiendo tipologías y días de la semana (por ejemplo, «agosto, solo viernes y sábado, 140 €»). Un clic en una celda prepara el formulario para esa noche. «Volver al precio calculado» quita esas noches del calendario.
+- **En el cálculo** es el paso 0: si la noche tiene precio en el calendario, ese precio sustituye a la base, la temporada y el recargo de fin de semana (también al precio propio de la unidad). Las personas de más y el plan de tarifa se aplican encima igual. Las restricciones siguen viniendo de las temporadas.
+- Cada cambio se apunta para Channex, así que llega a los canales y al motor de reservas como el resto de tarifas.
+
 ## Channel manager (Channex)
 
 Las reservas de Booking.com, Airbnb, Expedia y demás canales entran solas en el planning, y la disponibilidad, los precios y las restricciones se envían solos a todos los canales. Se configura en **Configuración → Canales**, por alojamiento.
@@ -176,7 +185,7 @@ Cada usuario tiene dos ejes independientes: **qué alojamientos ve** (todos o lo
 | Rol | Puede |
 |---|---|
 | Propietario | Todo, incluida la configuración. Ve siempre todos los alojamientos |
-| Gerente | Recepción y facturación completas, también rectificar y anular, e informes. Sin configuración |
+| Gerente | Recepción, tarifas y facturación completas, también rectificar y anular, e informes. Sin configuración |
 | Recepción | Reservas, check-in/out, cargos, cobros y emitir facturas |
 | Limpieza | Solo el tablero de limpieza, sin nombres ni datos de huéspedes |
 | Contabilidad | Solo facturas: consultar, rectificar y anular |

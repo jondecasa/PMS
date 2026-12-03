@@ -19,6 +19,7 @@ export const useUi = () => useContext(UiCtx)!
 const NAV: { href: string; label: string; hint: string; match: string; perm: Permission }[] = lazy([
   { href: '/hoy', label: 'Hoy', hint: 'Llegadas, salidas y limpieza', match: '/hoy', perm: 'frontdesk.view' },
   { href: '/planning', label: 'Planning', hint: 'Calendario de ocupación', match: '/planning', perm: 'frontdesk.view' },
+  { href: '/tarifas', label: 'Precios', hint: 'Calendario de precios por día', match: '/tarifas', perm: 'rates.manage' },
   { href: '/limpieza', label: 'Limpieza', hint: 'Estado de las unidades', match: '/limpieza', perm: 'housekeeping' },
   { href: '/facturas', label: 'Facturas', hint: 'Verifactu y TicketBAI', match: '/facturas', perm: 'invoices.view' },
   { href: '/informes', label: 'Informes', hint: 'Ocupación, ingresos y caja', match: '/informes', perm: 'reports.view' },
