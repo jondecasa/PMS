@@ -49,6 +49,20 @@ class SettingsController extends Controller
             'permissions' => collect(Roles::ROLES)->map(fn ($r, $k) => Roles::permissionsOf($k)),
             'permission_labels' => Roles::PERMISSIONS,
             'subscription' => $this->subscription(),
+            // Cobros a huéspedes: cuenta de cobro por sociedad (sin la clave de Redsys).
+            'payment_accounts' => LegalEntity::orderBy('name')->get()->map(function (LegalEntity $e) {
+                $a = \App\Modules\Payments\Models\PaymentAccount::where('legal_entity_id', $e->id)->first();
+
+                return [
+                    'entity' => $e->only('id', 'name', 'tax_id'),
+                    'account' => $a ? [
+                        ...$a->only('provider', 'status', 'stripe_account_id', 'redsys_merchant_code', 'redsys_terminal', 'environment'),
+                        'summary' => $a->summary(),
+                        'has_secret' => $a->provider === 'redsys' && $a->getRawOriginal('redsys_secret') !== null,
+                    ] : null,
+                ];
+            }),
+            'payments_mode' => config('services.stripe.secret') ? 'stripe' : 'simulated',
         ]);
     }
 

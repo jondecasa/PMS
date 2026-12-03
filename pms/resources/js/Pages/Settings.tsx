@@ -20,6 +20,106 @@ interface Sub {
   }
 }
 
+// ---------- cobros a huéspedes ----------
+
+interface PayItem {
+  entity: { id: string; name: string; tax_id: string | null }
+  account: null | {
+    provider: 'stripe' | 'redsys'; status: 'pending' | 'active' | 'disabled'; stripe_account_id: string | null
+    redsys_merchant_code: string | null; redsys_terminal: string | null; environment: 'test' | 'live'; summary: string; has_secret: boolean
+  }
+}
+
+/**
+ * Dónde cobra cada sociedad los pagos con tarjeta de sus huéspedes. El dinero
+ * va directo a su cuenta; el PMS no cobra comisión.
+ */
+function GuestPaymentAccounts({ items, mode }: { items: PayItem[]; mode: 'stripe' | 'simulated' }) {
+  return (
+    <section className="settings">
+      <p className="muted">
+        Cada sociedad cobra en su propia cuenta: <b>Stripe</b> (conectas tu cuenta de Stripe) o <b>Redsys</b> (el TPV virtual que te da tu banco).
+        El dinero de tus huéspedes va directo a tu banco. El PMS no lo toca ni cobra comisión.
+      </p>
+      {mode === 'simulated' && <p className="banner warn-banner">Stripe en modo simulado (sin STRIPE_SECRET): la conexión y los pagos con Stripe se simulan. Redsys puede usar su entorno de pruebas real.</p>}
+      <div className="cards">
+        {items.map(it => <PayAccountCard key={it.entity.id} it={it} />)}
+      </div>
+    </section>
+  )
+}
+
+function PayAccountCard({ it }: { it: PayItem }) {
+  const a = it.account
+  const [choice, setChoice] = useState<'stripe' | 'redsys' | null>(null)
+  const f = useForm({
+    merchant_code: a?.redsys_merchant_code ?? '', terminal: a?.redsys_terminal ?? '1', secret: '', environment: a?.environment ?? 'test', use_test: false,
+  })
+  const active = a?.status === 'active'
+  const saveRedsys = (useTest: boolean) => {
+    f.transform(d => ({ ...d, use_test: useTest }))
+    f.put(`/configuracion/cobros/${it.entity.id}/redsys`, { preserveScroll: true, onSuccess: () => setChoice(null) })
+  }
+
+  return (
+    <article className="card">
+      <header>
+        <div>
+          <h2>{it.entity.name}</h2>
+          <p className="muted small">NIF {it.entity.tax_id ?? '—'}</p>
+        </div>
+        <span className={`charge-st ${active ? 'paid' : a?.status === 'pending' ? 'open' : ''}`}>
+          {active ? 'Cobrando' : a?.status === 'pending' ? 'Alta pendiente' : 'Sin configurar'}
+        </span>
+      </header>
+      {a && a.status !== 'disabled' && <p className="small">{a.summary}</p>}
+
+      {(!a || a.status === 'disabled' || choice) ? (
+        <>
+          <div className="seg" role="radiogroup" aria-label="Pasarela">
+            <button className={`btn sm ghost ${choice === 'stripe' ? 'on' : ''}`} onClick={() => setChoice('stripe')}>Stripe</button>
+            <button className={`btn sm ghost ${choice === 'redsys' ? 'on' : ''}`} onClick={() => setChoice('redsys')}>Redsys</button>
+          </div>
+          {choice === 'stripe' && (
+            <div className="role-box">
+              <p className="role-help">Te llevamos a Stripe para conectar tu cuenta (o crearla): datos de la empresa e IBAN. Las comisiones de Stripe las cobra Stripe; el PMS no añade ninguna.</p>
+              <button className="btn sm primary" onClick={() => router.post(`/configuracion/cobros/${it.entity.id}/stripe`)}>Conectar con Stripe</button>
+            </div>
+          )}
+          {choice === 'redsys' && (
+            <form className="grid2" onSubmit={e => { e.preventDefault(); saveRedsys(false) }}>
+              <label>Nº de comercio (FUC)<input inputMode="numeric" value={f.data.merchant_code} onChange={e => f.setData('merchant_code', e.target.value)} />{f.errors.merchant_code && <span className="err">{f.errors.merchant_code}</span>}</label>
+              <label>Terminal<input inputMode="numeric" value={f.data.terminal} onChange={e => f.setData('terminal', e.target.value)} />{f.errors.terminal && <span className="err">{f.errors.terminal}</span>}</label>
+              <label className="span2">Clave secreta SHA-256 {a?.has_secret && <small className="muted">(guardada; déjala vacía para no cambiarla)</small>}
+                <input type="password" autoComplete="off" value={f.data.secret} onChange={e => f.setData('secret', e.target.value)} />
+                {f.errors.secret && <span className="err">{f.errors.secret}</span>}
+              </label>
+              <label>Entorno
+                <select value={f.data.environment} onChange={e => f.setData('environment', e.target.value as 'test' | 'live')}>
+                  <option value="test">Pruebas</option><option value="live">Real</option>
+                </select>
+              </label>
+              <p className="small muted span2">Los datos te los da tu banco con el TPV virtual. La clave se guarda cifrada con la clave de tu cuenta.</p>
+              <div className="row gap wrap span2">
+                <button className="btn sm primary" disabled={f.processing}>Guardar Redsys</button>
+                <button type="button" className="btn sm ghost" disabled={f.processing} onClick={() => saveRedsys(true)}>Usar datos de prueba de Redsys</button>
+              </div>
+            </form>
+          )}
+        </>
+      ) : (
+        <div className="row gap wrap">
+          {a?.provider === 'stripe' && a.status === 'pending' && (
+            <button className="btn sm primary" onClick={() => router.post(`/configuracion/cobros/${it.entity.id}/stripe`)}>Completar alta en Stripe</button>
+          )}
+          <button className="btn sm ghost" onClick={() => setChoice(a?.provider ?? 'stripe')}>Cambiar</button>
+          {active && <button className="btn sm ghost" onClick={() => router.delete(`/configuracion/cobros/${it.entity.id}`, { preserveScroll: true })}>Desactivar</button>}
+        </div>
+      )}
+    </article>
+  )
+}
+
 // ---------- suscripción ----------
 
 /** Datos fiscales con los que se emite la factura de la suscripción. */
@@ -155,9 +255,11 @@ interface Props {
   permissions: Record<string, string[]>
   permission_labels: Record<string, string>
   subscription: Sub
+  payment_accounts: PayItem[]
+  payments_mode: 'stripe' | 'simulated'
 }
 
-const TABS = [['alojamientos', 'Alojamientos'], ['sociedades', 'Sociedades fiscales'], ['equipo', 'Equipo'], ['suscripcion', 'Suscripción']] as const
+const TABS = [['alojamientos', 'Alojamientos'], ['sociedades', 'Sociedades fiscales'], ['equipo', 'Equipo'], ['cobros', 'Cobros a huéspedes'], ['suscripcion', 'Suscripción']] as const
 type Tab = (typeof TABS)[number][0]
 
 /** Configuración del cliente: solo administradores. */
@@ -173,6 +275,7 @@ export default function Settings(props: Props) {
       {tab === 'alojamientos' && <Properties {...props} />}
       {tab === 'sociedades' && <Entities {...props} />}
       {tab === 'equipo' && <Team {...props} />}
+      {tab === 'cobros' && <GuestPaymentAccounts items={props.payment_accounts} mode={props.payments_mode} />}
       {tab === 'suscripcion' && <Subscription s={props.subscription} />}
     </Layout>
   )

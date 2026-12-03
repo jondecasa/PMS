@@ -17,3 +17,6 @@ Route::get('resolve/{slug}', function (string $slug, CellRouter $router) {
 
 // Webhook de Stripe (cobro de suscripciones). Sin CSRF (grupo api); lo protege la firma.
 Route::post('webhooks/stripe', \App\Http\Controllers\Directory\StripeWebhookController::class);
+
+// Webhook de Stripe Connect (cobros a huéspedes en las cuentas de los clientes).
+Route::post('webhooks/stripe-connect', \App\Http\Controllers\Directory\StripeConnectWebhookController::class);

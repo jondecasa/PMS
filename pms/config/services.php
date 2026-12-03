@@ -43,7 +43,8 @@ return [
     // Cobro de la suscripción. Sin STRIPE_SECRET funciona en modo simulado.
     'stripe' => [
         'secret' => env('STRIPE_SECRET'),                 // sk_test_… / sk_live_…
-        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'), // whsec_…
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'), // whsec_… (cobro de la suscripción)
+        'connect_webhook_secret' => env('STRIPE_CONNECT_WEBHOOK_SECRET'), // whsec_… (cobros a huéspedes, Connect)
     ],
 
 ];

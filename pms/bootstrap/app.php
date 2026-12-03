@@ -27,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [\App\Http\Middleware\HandleInertiaRequests::class]);
+        // Notificación de Redsys: la envía su servidor (sin sesión ni token CSRF); la protege su firma.
+        $middleware->validateCsrfTokens(except: ['pago/*/notificacion']);
         $middleware->alias([
             'tenant' => IdentifyTenant::class,
             'tenant.user' => EnsureUserBelongsToTenant::class,

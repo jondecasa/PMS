@@ -120,6 +120,16 @@ class FrontDeskController extends Controller
             'balance' => $this->desk->balance($reservation),
             'folio_open' => in_array($reservation->status, Folio::OPEN, true) && ! $reservation->invoice_id,
             'invoice' => $reservation->invoice?->only('id', 'number', 'type', 'total', 'status'),
+            // Cobros con tarjeta: cuenta de la sociedad del alojamiento y pagos de la reserva.
+            'payment_account' => ($acct = app(\App\Modules\Payments\GuestPayments::class)->accountFor($reservation))
+                ? ['provider' => $acct->provider, 'summary' => $acct->summary()] : null,
+            'card_payments' => \App\Modules\Payments\Models\GuestPayment::where('reservation_id', $reservation->id)->orderByDesc('created_at')->get()
+                ->map(fn ($p) => [
+                    ...$p->only('id', 'kind', 'amount', 'captured_amount', 'refunded_amount', 'status', 'provider', 'failure_message'),
+                    'status_label' => \App\Modules\Payments\Models\GuestPayment::STATUS[$p->status] ?? $p->status,
+                    'refundable' => $p->status === 'paid' ? $p->netCollected() : '0.00',
+                    'created_at' => $p->created_at->toIso8601String(),
+                ]),
             'invoices' => \App\Modules\Invoicing\Models\Invoice::where('reservation_id', $reservation->id)
                 ->orderBy('created_at')->get(['id', 'number', 'type', 'total', 'status', 'issue_date']),
             'can_invoice' => ! $reservation->invoice_id

@@ -254,6 +254,33 @@ La empresa del PMS factura a sus clientes con el mismo módulo Verifactu: numera
 - El pago anual.
 - La suspensión por impago prolongado.
 
+## Cobros a huéspedes (tarjeta)
+
+Cada sociedad fiscal cobra en **su propia cuenta**. El dinero de los huéspedes va directo al banco del hotel y el PMS no se queda ninguna comisión. El propietario lo configura en *Configuración → Cobros a huéspedes*, eligiendo una pasarela por sociedad:
+
+- **Stripe Connect (Standard):** el hotel conecta su cuenta de Stripe, o la crea, con el alta guiada de Stripe. Los cobros son *direct charges* en su cuenta, sin `application_fee`, y Stripe le cobra a él sus comisiones.
+- **Redsys:** el TPV virtual que da el banco. El hotel introduce su FUC, su terminal y su clave SHA-256. La clave se guarda cifrada con la clave de su cuenta en el PMS.
+
+Desde la ficha de la reserva, recepción genera un **enlace de pago**, lo envía por email o lo abre en el mismo mostrador («Cobrar aquí»):
+
+- **Cobro:** como mucho, lo que queda pendiente del folio. Al confirmarse, sube lo pagado de la reserva.
+- **Fianza (preautorización):** retiene el importe sin cobrarlo. Después se cobra (total o parcial) o se libera.
+- **Devolución:** total o parcial. Requiere el permiso `payments.refund` (propietario y gerente).
+
+**Seguridad.** El enlace caduca a los 7 días y solo se guarda su hash. El huésped paga en la página de la pasarela, con 3D Secure, y el PMS nunca ve la tarjeta. Un pago solo se da por bueno así:
+
+- En Redsys, por la notificación firmada (HMAC-SHA256) o por la vuelta firmada, comprobando pedido e importe.
+- En Stripe, consultando la sesión a Stripe o por su webhook firmado.
+
+La confirmación es idempotente: un pago nunca suma dos veces al folio.
+
+**Configuración:**
+
+- `STRIPE_SECRET`: la misma clave de plataforma que usa la suscripción. Sin ella, Stripe Connect funciona en modo simulado: el alta es inmediata y hay una página de pago de prueba.
+- `STRIPE_CONNECT_WEBHOOK_SECRET`: el secreto del endpoint **Connect** en Stripe, que debe apuntar a `https://<directorio>/directory/webhooks/stripe-connect` con los eventos `checkout.session.completed`, `checkout.session.async_payment_succeeded` y `account.updated`. El directorio enruta cada evento a la celda del cliente por la cuenta conectada (`connected_accounts`).
+- **Redsys en pruebas:** el botón «Usar datos de prueba de Redsys» rellena las credenciales públicas del entorno `sis-t` (FUC 999008881, terminal 1). La tarjeta de prueba es 4548 8100 0000 0003, con caducidad 12/49 y CVV 123. En local, la notificación servidor a servidor no llega a `localhost`, pero la vuelta del navegador (URLOK) trae los parámetros firmados y confirma el pago igualmente.
+- **Redsys en producción:** las URL de notificación deben ser públicas y con HTTPS. Pon el entorno de la cuenta en «Real».
+
 ## Facturación con Verifactu
 
 Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.000 € en hostelería) o completa (F1, con nombre y NIF del cliente). Entran el alojamiento al 10 % y los extras con su tipo de IVA.
@@ -276,6 +303,6 @@ Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.0
 - OCR real de documentos y envío real a SES.Hospedajes (ahora simulado).
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
-- Enrutador de webhooks de Channex y Stripe hacia la celda del cliente.
+- Enrutador de webhooks de Channex hacia la celda del cliente (Stripe ya se enruta).
 - Verifactu: envío real a la AEAT (SOAP con certificado), validación contra XSD, facturas fuera de reservas (TPV) y rectificativas parciales.
-- Pagos reales (Stripe, Redsys).
+- Cobros a huéspedes: probar Stripe Connect con claves reales; pagos con tarjeta guardada (MOTO / Stripe off-session) para cargos tras la salida.
