@@ -556,3 +556,9 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .panel-form .stack { display: grid; gap: 12px }
 .panel-form .stack + .stack { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line) }
 .link-btn.inline { display: inline; margin: 0 }
+.profile-link { display: grid; gap: 1px; padding: 8px 10px; margin: 0 -4px; border-radius: 8px; color: inherit; text-decoration: none }
+.profile-link b { color: #fff; font-size: 14px }
+.profile-link small { font-size: 12px; opacity: .8 }
+.profile-link:hover { background: rgb(255 255 255 / .08) }
+.profile-link.on { background: rgb(255 255 255 / .12) }
+.settings.narrow { max-width: 760px }

@@ -1,22 +1,18 @@
-import { router } from '@inertiajs/react'
 import { LOCALES, getLocale, t, type Locale } from '../i18n'
 
 /**
- * Selector de idioma. Con sesión iniciada se guarda en la cuenta del usuario;
- * en páginas públicas (huésped, acceso) va en la URL (?lang=) y se recuerda en la sesión.
+ * Selector de idioma de las páginas públicas (acceso, huésped): va en la URL
+ * (?lang=) y se recuerda en la sesión. Con sesión iniciada, el idioma es del
+ * usuario y se cambia en «Mi perfil».
  * Se recarga la página entera: los textos se resuelven al pintar.
  */
-export default function LangSwitch({ saved = false, className = '' }: { saved?: boolean; className?: string }) {
+export default function LangSwitch({ className = '' }: { className?: string }) {
   const current = getLocale()
   const go = (l: Locale) => {
     if (l === current) return
-    if (saved) {
-      router.post('/idioma', { locale: l }, { preserveScroll: true, onSuccess: () => window.location.reload() })
-    } else {
-      const u = new URL(window.location.href)
-      u.searchParams.set('lang', l)
-      window.location.href = u.toString()
-    }
+    const u = new URL(window.location.href)
+    u.searchParams.set('lang', l)
+    window.location.href = u.toString()
   }
   return (
     <div className={`lang-switch ${className}`} role="group" aria-label={t('Idioma')}>

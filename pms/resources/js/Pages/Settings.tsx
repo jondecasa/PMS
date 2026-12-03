@@ -3,7 +3,7 @@ import { useState } from 'react'
 import Layout from '../components/Layout'
 import { eur } from '../lib'
 import PricingCalculator, { groupLines, lineLabel, type PriceListData } from '../components/PricingCalculator'
-import { lazy, t, tn } from '../i18n'
+import { LOCALES, lazy, t, tn } from '../i18n'
 
 interface QuoteData {
   units: number; cycle: string; base_fee: string; variable: string; monthly: string; gross: string; discount: string
@@ -292,7 +292,7 @@ interface PUnit {
   maintenance_since: string | null; housekeeping_status: string; upcoming_count: number
 }
 interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; invoice_prefix: string | null; units: PUnit[] }
-interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[] }
+interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[]; locale: string | null }
 
 interface Role { label: string; description: string }
 
@@ -749,7 +749,7 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
   u: User | null; properties: Prop[]; roles: Record<string, Role>; permissions: Record<string, string[]>; labels: Record<string, string>; onDone: () => void
 }) {
   const f = useForm({
-    name: u?.name ?? '', email: u?.email ?? '', password: '', role: u?.role ?? 'recepcion',
+    name: u?.name ?? '', email: u?.email ?? '', password: '', role: u?.role ?? 'recepcion', locale: u?.locale ?? '',
     all_properties: u?.all_properties ?? false, property_ids: u?.property_ids ?? ([] as string[]),
   })
   const isOwner = f.data.role === 'propietario'
@@ -769,6 +769,12 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
         <label>{t('Rol')}
           <select value={f.data.role} onChange={e => f.setData('role', e.target.value)}>
             {Object.entries(roles).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+          </select>
+        </label>
+        <label>{t('Idioma')}
+          <select value={f.data.locale} onChange={e => f.setData('locale', e.target.value)}>
+            <option value="">{t('El de su navegador')}</option>
+            {Object.entries(LOCALES).map(([k, label]) => <option key={k} value={k} lang={k}>{label}</option>)}
           </select>
         </label>
         <label>{u ? t('Nueva contraseña (opcional)') : t('Contraseña inicial')}

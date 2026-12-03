@@ -54,7 +54,7 @@ class SettingsController extends Controller
                     'properties' => Unit::where('unit_type_id', $t->id)->distinct()->pluck('property_id'),
                 ]),
             'users' => User::with('properties:id')->orderBy('name')->get()->map(fn (User $u) => [
-                ...$u->only('id', 'name', 'email', 'role', 'all_properties'),
+                ...$u->only('id', 'name', 'email', 'role', 'all_properties', 'locale'),
                 'property_ids' => $u->properties->pluck('id'),
             ]),
             'types' => array_map(fn ($l) => __($l), Property::TYPES),
@@ -342,7 +342,7 @@ class SettingsController extends Controller
         DB::transaction(function () use ($data) {
             $user = User::create([
                 'name' => $data['name'], 'email' => $data['email'], 'password' => $data['password'],
-                'role' => $data['role'], 'all_properties' => $data['all_properties'],
+                'role' => $data['role'], 'all_properties' => $data['all_properties'], 'locale' => $data['locale'] ?? null,
             ]);
             $user->syncProperties($data['all_properties'] ? [] : $data['property_ids']);
         });
@@ -361,7 +361,7 @@ class SettingsController extends Controller
         }
 
         DB::transaction(function () use ($user, $data) {
-            $user->fill(['name' => $data['name'], 'email' => $data['email'], 'role' => $data['role'], 'all_properties' => $data['all_properties']]);
+            $user->fill(['name' => $data['name'], 'email' => $data['email'], 'role' => $data['role'], 'all_properties' => $data['all_properties'], 'locale' => array_key_exists('locale', $data) ? $data['locale'] : $user->locale]);
             if (! empty($data['password'])) {
                 $user->password = $data['password'];
             }
@@ -379,6 +379,7 @@ class SettingsController extends Controller
             'email' => ['required', 'email', 'max:160', $this->uniqueInTenant('users', 'email', $user?->id)],
             'password' => [$user ? 'nullable' : 'required', 'string', 'min:10', 'max:100'],
             'role' => ['required', Rule::in(array_keys(Roles::ROLES))],
+            'locale' => ['nullable', Rule::in(\App\Support\Locale::SUPPORTED)],
             'all_properties' => ['required', 'boolean'],
             'property_ids' => ['array'],
             'property_ids.*' => ['uuid', $this->ownedBy(Property::class)],
