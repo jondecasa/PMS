@@ -5,17 +5,18 @@ namespace App\Modules\Reservations\Actions;
 use App\Modules\Properties\Models\Unit;
 use App\Modules\Reservations\Exceptions\UnitNotAvailable;
 use App\Modules\Reservations\Models\Reservation;
-use App\Modules\Reservations\Pricing;
+use App\Modules\Rates\RateEngine;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class CreateReservation
 {
-    public function __construct(private Pricing $pricing) {}
+    public function __construct(private RateEngine $rates) {}
 
     /**
-     * @param  array{unit_id: string, arrival: string, departure: string, holder_name: string, holder_email?: ?string, holder_phone?: ?string, adults?: int, children?: int, channel?: string, channel_ref?: ?string, notes?: ?string, total?: ?string}  $data
+     * @param  array{unit_id: string, arrival: string, departure: string, holder_name: string, holder_email?: ?string, holder_phone?: ?string, adults?: int, children?: int, channel?: string, channel_ref?: ?string, notes?: ?string, total?: ?string, rate_plan_id?: ?string, override_restrictions?: bool}  $data
      */
     public function handle(array $data): Reservation
     {
@@ -32,6 +33,18 @@ class CreateReservation
 
             $this->assertFree($unit, $data['arrival'], $data['departure']);
 
+            // Precio noche a noche con el plan elegido (o el de por defecto). Las reservas
+            // que llegan con su total (canales) lo conservan y no se les aplican restricciones.
+            try {
+                $plan = $this->rates->resolvePlan($unit->property_id, $data['rate_plan_id'] ?? null);
+            } catch (\InvalidArgumentException $e) {
+                throw ValidationException::withMessages(['rate_plan_id' => $e->getMessage()]);
+            }
+            $quote = $this->rates->quote($unit, $data['arrival'], $data['departure'], $data['adults'] ?? 2, $data['children'] ?? 0, $plan);
+            if (! isset($data['total']) && $quote['violations'] && empty($data['override_restrictions'])) {
+                throw ValidationException::withMessages(['restrictions' => implode(' ', $quote['violations'])]);
+            }
+
             return Reservation::create([
                 'property_id' => $unit->property_id,
                 'unit_id' => $unit->id,
@@ -46,7 +59,9 @@ class CreateReservation
                 'holder_phone' => $data['holder_phone'] ?? null,
                 'adults' => $data['adults'] ?? 2,
                 'children' => $data['children'] ?? 0,
-                'total' => $data['total'] ?? $this->pricing->quote($unit, $data['arrival'], $data['departure']),
+                'total' => $data['total'] ?? $quote['total'],
+                'rate_plan_id' => $plan?->id,
+                'nightly' => isset($data['total']) ? null : $quote['nights'],
                 'notes' => $data['notes'] ?? null,
             ]);
         }));

@@ -1,6 +1,7 @@
 import { Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
+import RatesSettings, { type PropertyRates } from '../components/RatesSettings'
 import { eur } from '../lib'
 import PricingCalculator, { groupLines, lineLabel, type PriceListData } from '../components/PricingCalculator'
 import { LOCALES, lazy, t, tn } from '../i18n'
@@ -286,7 +287,7 @@ interface Entity {
   tax_system: 'verifactu' | 'ticketbai'; tbai_territory: string | null; tbai_certificate_info: CertInfo | null
   invoices_count: number; suggested_territory: string | null
 }
-interface PType { id: string; name: string; capacity: number; base_rate: string; description: string | null; units_count: number; properties: string[] }
+interface PType { id: string; name: string; capacity: number; base_rate: string; description: string | null; units_count: number; properties: string[]; included_guests: number | null; extra_adult: string; extra_child: string }
 interface PUnit {
   id: string; name: string; unit_type_id: string; base_rate: string | null; maintenance: boolean; maintenance_reason: string | null
   maintenance_since: string | null; housekeeping_status: string; upcoming_count: number
@@ -309,9 +310,10 @@ interface Props {
   payment_accounts: PayItem[]
   payments_mode: 'stripe' | 'simulated'
   tbai: { mode: 'simulated' | 'pruebas' | 'produccion'; territories: Record<string, string> }
+  rates: PropertyRates[]
 }
 
-const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
+const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', tarifas: 'Tarifas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
 type Tab = keyof typeof TAB_LABEL
 const TABS = Object.keys(TAB_LABEL) as Tab[]
 
@@ -326,6 +328,7 @@ export default function Settings(props: Props) {
         ))}
       </div>
       {tab === 'alojamientos' && <Properties {...props} />}
+      {tab === 'tarifas' && <RatesSettings rates={props.rates} types={props.unit_types} />}
       {tab === 'sociedades' && <Entities {...props} />}
       {tab === 'equipo' && <Team {...props} />}
       {tab === 'cobros' && <GuestPaymentAccounts items={props.payment_accounts} mode={props.payments_mode} />}
@@ -414,7 +417,10 @@ function UnitTypes({ types, properties }: { types: PType[]; properties: Prop[] }
 }
 
 function UnitTypeForm({ t: ty, onDone }: { t: PType | null; onDone: () => void }) {
-  const f = useForm({ name: ty?.name ?? '', capacity: ty?.capacity ?? 2, base_rate: ty?.base_rate ?? '', description: ty?.description ?? '' })
+  const f = useForm({
+    name: ty?.name ?? '', capacity: ty?.capacity ?? 2, base_rate: ty?.base_rate ?? '', description: ty?.description ?? '',
+    included_guests: ty?.included_guests != null ? String(ty.included_guests) : '', extra_adult: ty?.extra_adult ?? '0', extra_child: ty?.extra_child ?? '0',
+  })
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const o = { ...opts, onSuccess: onDone }
@@ -428,6 +434,14 @@ function UnitTypeForm({ t: ty, onDone }: { t: PType | null; onDone: () => void }
         <label>{t('Capacidad (pax)')}<input type="number" min={1} max={50} value={f.data.capacity} onChange={e => f.setData('capacity', +e.target.value)} /><Err m={f.errors.capacity} /></label>
         <label>{t('Precio base / noche (€)')}<input inputMode="decimal" value={f.data.base_rate} onChange={e => f.setData('base_rate', e.target.value.replace(',', '.'))} /><Err m={f.errors.base_rate} /></label>
         <label>{t('Descripción (opcional)')}<input value={f.data.description} onChange={e => f.setData('description', e.target.value)} placeholder={t('Cama de matrimonio, baño privado')} /><Err m={f.errors.description} /></label>
+        <label>{t('Personas incluidas en el precio')}
+          <input type="number" min={1} max={f.data.capacity} value={f.data.included_guests} onChange={e => f.setData('included_guests', e.target.value)} placeholder={t('Todas (hasta :n)', { n: f.data.capacity })} />
+          <Err m={f.errors.included_guests} />
+        </label>
+        <div className="grid2">
+          <label>{t('Adulto extra / noche (€)')}<input inputMode="decimal" value={f.data.extra_adult} disabled={!f.data.included_guests} onChange={e => f.setData('extra_adult', e.target.value.replace(',', '.'))} /><Err m={f.errors.extra_adult} /></label>
+          <label>{t('Niño extra / noche (€)')}<input inputMode="decimal" value={f.data.extra_child} disabled={!f.data.included_guests} onChange={e => f.setData('extra_child', e.target.value.replace(',', '.'))} /><Err m={f.errors.extra_child} /></label>
+        </div>
       </div>
       {ty && ty.units_count > 0 && <small className="muted">{t('Los cambios de precio afectan a las reservas nuevas de las :n unidades que no tienen precio propio. Las reservas hechas no cambian.', { n: ty.units_count })}</small>}
       <div className="row gap">

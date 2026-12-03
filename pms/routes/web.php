@@ -65,6 +65,7 @@ Route::middleware('tenant')->group(function () {
         // Recepción: operar reservas.
         Route::middleware('can:reservations.manage')->group(function () {
             Route::post('reservas', [FrontDeskController::class, 'store'])->name('reservations.store');
+            Route::get('presupuesto', [\App\Http\Controllers\Web\RatesController::class, 'quote'])->middleware('throttle:120,1');
             Route::patch('reservas/{reservation}/mover', [FrontDeskController::class, 'move'])->name('reservations.move');
             Route::post('reservas/{reservation}/checkin', [FrontDeskController::class, 'checkIn'])->name('reservations.checkin');
             Route::post('reservas/{reservation}/checkout', [FrontDeskController::class, 'checkOut'])->name('reservations.checkout');
@@ -136,6 +137,14 @@ Route::middleware('tenant')->group(function () {
             Route::patch('unidades/{unit}/mantenimiento', [SettingsController::class, 'unitMaintenance']);
             Route::patch('unidades/{unit}/orden', [SettingsController::class, 'moveUnit']);
             Route::delete('unidades/{unit}', [SettingsController::class, 'destroyUnit']);
+            // Tarifas: recargo de fin de semana, planes y temporadas de cada alojamiento.
+            Route::put('tarifas/alojamiento/{property}', [\App\Http\Controllers\Web\RatesController::class, 'updateProperty']);
+            Route::post('tarifas/planes', [\App\Http\Controllers\Web\RatesController::class, 'storePlan']);
+            Route::put('tarifas/planes/{plan}', [\App\Http\Controllers\Web\RatesController::class, 'updatePlan']);
+            Route::delete('tarifas/planes/{plan}', [\App\Http\Controllers\Web\RatesController::class, 'destroyPlan']);
+            Route::post('tarifas/temporadas', [\App\Http\Controllers\Web\RatesController::class, 'storeSeason']);
+            Route::put('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'updateSeason']);
+            Route::delete('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'destroySeason']);
             Route::post('equipo', [SettingsController::class, 'storeUser']);
             Route::put('equipo/{user}', [SettingsController::class, 'updateUser']);
             Route::post('suscripcion/metodo-pago', [\App\Http\Controllers\Web\SubscriptionController::class, 'setup']);

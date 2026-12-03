@@ -47,6 +47,23 @@ Cliente (cuenta, aislamiento fuerte)
   - En el planning se ve marcada y no se puede reservar en ella.
 - **Migración desde las tipologías por alojamiento:** las que tenían el mismo nombre se fusionan en una. Si el precio era distinto, cada unidad conserva el suyo como precio propio, así que ningún precio cambia.
 
+## Tarifas
+
+Se configuran en **Configuración → Tarifas**, por alojamiento. El precio de cada noche se calcula en `app/Modules/Rates/RateEngine.php`:
+
+1. **Precio base:** el de la unidad o, si no tiene, el de su tipología.
+2. **Temporada:** si una cubre esa noche, su precio fijo o su % sobre la base. Puede ser para todas las tipologías o para una. Si se solapan, manda la de una tipología concreta y, entre iguales, la más corta (un puente dentro del verano gana al verano).
+3. **Fin de semana:** las noches de viernes y sábado, el % del alojamiento (por defecto +20 %; 0 = sin recargo). Se aplica también en temporada.
+4. **Personas de más:** en la tipología se indica cuántas incluye el precio y el suplemento por adulto o niño extra y noche. Primero cuentan los adultos.
+5. **Plan de tarifa:** su % sobre todo lo anterior (−10 % un no reembolsable) y su suplemento por persona y noche (el desayuno). Uno es el de por defecto; sin planes se cobra el precio tal cual.
+
+**Restricciones** (en las temporadas): estancia mínima y cerrado a llegadas, según el día de llegada; cerrado a salidas, según el de salida. Al reservar se avisa, y recepción puede reservar igualmente marcando «Reservar igualmente».
+
+- La reserva guarda su plan y el precio de cada noche (`nightly`). Cambiar tarifas no toca las reservas hechas; mover una reserva directa la recalcula con su plan.
+- Las reservas que llegan con importe (canales) lo conservan y no se les aplican restricciones.
+- Un plan con reservas no se borra: se desactiva.
+- El formulario de reserva pide el presupuesto al servidor (`GET /presupuesto`), con el total de cada plan.
+
 ## Roles y permisos
 
 Cada usuario tiene dos ejes independientes: **qué alojamientos ve** (todos o los asignados) y **qué puede hacer** (su rol). Los permisos están en `app/Modules/Access/Roles.php`. Cada uno es un Gate (`can:reservations.manage`) y se aplica en las rutas web y en la API. La interfaz solo oculta lo que el rol no puede hacer: el servidor vuelve a comprobarlo siempre.

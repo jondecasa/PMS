@@ -36,6 +36,7 @@ class Reservation extends Model
 
     protected $casts = [
         'arrival' => 'date:Y-m-d',
+        'nightly' => 'array',
         'departure' => 'date:Y-m-d',
         'adults' => 'integer',
         'children' => 'integer',
@@ -103,5 +104,11 @@ class Reservation extends Model
     public function scopeBetween(Builder $q, string $from, string $to): Builder
     {
         return $q->where('arrival', '<', $to)->where('departure', '>', $from);
+    }
+
+    /** Plan de tarifa con el que se calculó el precio (null = sin plan). */
+    public function ratePlan(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Modules\Rates\Models\RatePlan::class);
     }
 }

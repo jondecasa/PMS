@@ -43,7 +43,7 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
       <h3>{t('Folio')}</h3>
       <table className="folio">
         <tbody>
-          <tr><td>{tn(r.nights, 'Alojamiento · :n noche', 'Alojamiento · :n noches')}</td><td className="num">{eur(r.total)}</td></tr>
+          <tr title={r.nightly?.map(n => `${n.date}: ${eur(n.price)}${n.season ? ` (${n.season})` : ''}`).join('\n')}><td>{tn(r.nights, 'Alojamiento · :n noche', 'Alojamiento · :n noches')}{r.rate_plan && <small className="muted"> · {r.rate_plan}</small>}</td><td className="num">{eur(r.total)}</td></tr>
           {r.charges.map(c => (
             <tr key={c.id} className={c.voided_at ? 'voided' : ''}>
               <td>

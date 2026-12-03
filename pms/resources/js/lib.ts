@@ -58,6 +58,8 @@ export interface Charge {
 
 export interface ReservationDetail extends Reservation {
   nights: number
+  rate_plan: string | null
+  nightly: { date: string; price: string; season: string | null }[] | null
   charges: Charge[]
   folio_open: boolean
   invoice: { id: string; number: string; type: string; total: string; status: string } | null
@@ -149,15 +151,6 @@ export const eur = (v: number | string) => {
   return n.toLocaleString(intlLocale(), { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 ? 2 : 0, useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)
 }
 
-/** Misma regla que el servidor (Pricing): +20 % las noches de viernes y sábado. Solo para mostrar el presupuesto. */
-export function quote(baseRate: string, arrival: number, departure: number) {
-  let total = 0
-  for (let n = arrival; n < departure; n++) {
-    const wd = d(n).getUTCDay()
-    total += wd === 5 || wd === 6 ? parseFloat(baseRate) * 1.2 : parseFloat(baseRate)
-  }
-  return Math.round(total * 100) / 100
-}
 
 export async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })

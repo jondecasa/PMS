@@ -119,6 +119,9 @@ class FrontDeskController extends Controller
                 'void_reason' => $c->void_reason,
             ]),
             'nights' => $reservation->nights(),
+            // Plan de tarifa y precio de cada noche tal como se calculó.
+            'rate_plan' => $reservation->ratePlan?->name,
+            'nightly' => $reservation->nightly,
             'balance' => $this->desk->balance($reservation),
             'folio_open' => in_array($reservation->status, Folio::OPEN, true) && ! $reservation->invoice_id,
             'invoice' => $reservation->invoice?->only('id', 'number', 'type', 'total', 'status'),
@@ -179,7 +182,10 @@ class FrontDeskController extends Controller
             'children' => ['nullable', 'integer', 'min:0', 'max:20'],
             'channel' => ['required', 'in:direct,booking,airbnb,expedia'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'rate_plan_id' => ['nullable', 'uuid'],
+            'override_restrictions' => ['sometimes', 'nullable', 'boolean'],
         ]);
+        $data['override_restrictions'] = $request->boolean('override_restrictions');
         // Solo en unidades de sus alojamientos (una unidad ajena responde 404).
         $this->access->assert($request->user(), Unit::whereKey($data['unit_id'])->value('property_id'));
 

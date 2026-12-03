@@ -47,10 +47,26 @@ class SettingsController extends Controller
                         'maintenance_since' => $u->maintenance_since?->toDateString(),
                     ]),
                 ]),
+            // Tarifas de cada alojamiento: recargo de fin de semana, planes y temporadas.
+            'rates' => fn () => Property::orderBy('name')->get()->map(fn (Property $p) => [
+                ...$p->only('id', 'name', 'weekend_percent'),
+                'plans' => \App\Modules\Rates\Models\RatePlan::where('property_id', $p->id)
+                    ->orderByDesc('is_default')->orderBy('sort')->orderBy('name')->get()
+                    ->map(fn ($plan) => [
+                        ...$plan->only('id', 'name', 'board', 'refundable', 'percent', 'per_guest', 'is_default', 'active'),
+                        'reservations' => \App\Modules\Reservations\Models\Reservation::where('rate_plan_id', $plan->id)->count(),
+                    ]),
+                'seasons' => \App\Modules\Rates\Models\RateSeason::where('property_id', $p->id)->orderBy('starts_on')->get()
+                    ->map(fn ($s) => [
+                        ...$s->only('id', 'name', 'unit_type_id', 'price', 'percent', 'min_stay', 'closed_to_arrival', 'closed_to_departure'),
+                        'starts_on' => $s->starts_on->toDateString(),
+                        'ends_on' => $s->ends_on->toDateString(),
+                    ]),
+            ]),
             // Catálogo de tipologías de la cuenta, común a todos los alojamientos.
             'unit_types' => UnitType::withCount('units')->orderBy('name')->get()
                 ->map(fn (UnitType $t) => [
-                    ...$t->only('id', 'name', 'capacity', 'base_rate', 'description', 'units_count'),
+                    ...$t->only('id', 'name', 'capacity', 'base_rate', 'description', 'units_count', 'included_guests', 'extra_adult', 'extra_child'),
                     'properties' => Unit::where('unit_type_id', $t->id)->distinct()->pluck('property_id'),
                 ]),
             'users' => User::with('properties:id')->orderBy('name')->get()->map(fn (User $u) => [
@@ -226,7 +242,7 @@ class SettingsController extends Controller
 
     private function unitTypeData(Request $request, ?UnitType $type = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:100', function (string $a, mixed $v, Closure $fail) use ($type) {
                 if (UnitType::whereRaw('lower(name) = ?', [mb_strtolower(trim((string) $v))])->when($type, fn ($q) => $q->whereKeyNot($type->id))->exists()) {
                     $fail('Ya tienes una tipología con ese nombre.');
@@ -235,7 +251,15 @@ class SettingsController extends Controller
             'capacity' => ['required', 'integer', 'min:1', 'max:50'],
             'base_rate' => ['required', 'numeric', 'min:1', 'max:10000'],
             'description' => ['nullable', 'string', 'max:300'],
+            // Personas incluidas en el precio (vacío = hasta la capacidad) y suplemento por persona de más y noche.
+            'included_guests' => ['nullable', 'integer', 'min:1', 'lte:capacity'],
+            'extra_adult' => ['nullable', 'numeric', 'min:0', 'max:9999'],
+            'extra_child' => ['nullable', 'numeric', 'min:0', 'max:9999'],
         ]);
+        $data['extra_adult'] = $data['extra_adult'] ?? 0;
+        $data['extra_child'] = $data['extra_child'] ?? 0;
+
+        return $data;
     }
 
     // ---------- unidades ----------
