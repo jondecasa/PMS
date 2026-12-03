@@ -41,7 +41,7 @@ class SettingsController extends Controller
             'properties' => Property::with(['units' => fn ($q) => $q->withCount(['reservations as upcoming_count' => fn ($r) => $r->upcoming()])])
                 ->orderBy('name')->get()
                 ->map(fn (Property $p) => [
-                    ...$p->only('id', 'name', 'type', 'legal_entity_id', 'ses_establishment_code', 'address', 'city', 'province', 'invoice_prefix'),
+                    ...$p->only('id', 'name', 'type', 'legal_entity_id', 'ses_establishment_code', 'address', 'city', 'province', 'invoice_prefix', 'auto_inspect_stayovers'),
                     'units' => $p->units->map(fn (Unit $u) => [
                         ...$u->only('id', 'name', 'unit_type_id', 'base_rate', 'maintenance', 'maintenance_reason', 'housekeeping_status', 'upcoming_count'),
                         'maintenance_since' => $u->maintenance_since?->toDateString(),
@@ -152,6 +152,8 @@ class SettingsController extends Controller
             'postal_code' => ['nullable', 'string', 'max:10'],
             'city' => ['nullable', 'string', 'max:100'],
             'province' => ['nullable', 'string', 'max:100'],
+            // Revisión nocturna: a las 4:00 las habitaciones ocupadas pasan a «Por revisar».
+            'auto_inspect_stayovers' => ['sometimes', 'nullable', 'boolean'],
         ], ['tax_id.regex' => 'NIF/CIF no válido.']);
     }
 
@@ -189,6 +191,9 @@ class SettingsController extends Controller
             }],
         ], ['invoice_prefix.regex' => 'De 1 a 6 letras o números, sin espacios ni guiones.']);
         $data['invoice_prefix'] = ! empty($data['invoice_prefix']) ? strtoupper($data['invoice_prefix']) : null;
+        if ($request->has('auto_inspect_stayovers')) {
+            $data['auto_inspect_stayovers'] = $request->boolean('auto_inspect_stayovers');
+        }
 
         return $data;
     }

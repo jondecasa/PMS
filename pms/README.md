@@ -131,6 +131,7 @@ php artisan serve --port=8000
      - Cada cambio queda en un registro: quién, día y hora. Las salidas que dejan la unidad por limpiar también se apuntan.
      - Cada unidad muestra su último cambio, y abajo está el registro del día, con selector de fecha.
      - El nombre se guarda en el registro, así que se conserva aunque se borre el usuario.
+     - **Revisión nocturna** (opcional, por alojamiento, en Configuración → editar alojamiento): cada día a las 4:00 de su zona horaria, las unidades limpias con huésped alojado que no sale ese día pasan a «Por revisar». Las que están por limpiar no se tocan. Lo hace `housekeeping:stayovers`, que el planificador lanza cada hora (necesita `* * * * * php artisan schedule:run` en producción); queda en el registro como «Revisión nocturna (4:00)».
    - **Check-in**: OCR simulado, firma y pago. Guarda los documentos cifrados y envía el parte a SES.
    - **Check-in online del huésped**: desde la ficha de una reserva confirmada se envía por email (o se copia) un enlace `/checkin/{token}` en el subdominio del alojamiento. El huésped registra documentos, firma y hora de llegada desde el móvil, y recepción recibe los datos ya cargados en el check-in.
 
@@ -181,6 +182,7 @@ php artisan tenant:create "Hotel Ejemplo" --slug=hotel-ejemplo
 php artisan tenant:create "Cadena X" --cell=cell-cadena-x
 php artisan demo:reset              # regenera las cuentas demo con las fechas de hoy
 php artisan demo:reset olivar
+php artisan housekeeping:stayovers --now  # revisión nocturna ya, sin esperar a las 4:00
 ```
 
 ### Cuentas de demostración

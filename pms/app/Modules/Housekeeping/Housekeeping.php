@@ -4,7 +4,9 @@ namespace App\Modules\Housekeeping;
 
 use App\Models\User;
 use App\Modules\Housekeeping\Models\HousekeepingLog;
+use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\Unit;
+use App\Modules\Reservations\Models\Reservation;
 use Illuminate\Support\Facades\DB;
 
 /** Cambia el estado de limpieza de una unidad y lo deja apuntado en el registro. */
@@ -28,5 +30,29 @@ class Housekeeping
                 'user_name' => $user?->name,
             ]);
         });
+    }
+
+    /**
+     * Revisión nocturna: las unidades limpias con un huésped alojado que no
+     * sale ese día pasan a «Por revisar» (servicio de habitación ocupada).
+     * Las que están «Por limpiar» o ya «Por revisar» no se tocan.
+     *
+     * @param  string  $date  fecha local del alojamiento (AAAA-MM-DD)
+     * @return int unidades que han cambiado
+     */
+    public function inspectStayovers(Property $property, string $date): int
+    {
+        $units = Unit::where('property_id', $property->id)
+            ->where('housekeeping_status', 'clean')
+            ->whereHas('reservations', fn ($q) => $q->where('status', Reservation::CHECKED_IN)
+                ->where('arrival', '<', $date)       // ya ha dormido aquí al menos una noche
+                ->where('departure', '>', $date))    // y no se va hoy
+            ->get();
+
+        foreach ($units as $unit) {
+            $this->set($unit, 'inspect', null, 'auto');
+        }
+
+        return $units->count();
     }
 }

@@ -4,21 +4,21 @@ import { HK_LABEL, fmtDay, fromIso, type Shared } from '../lib'
 import { t } from '../i18n'
 
 type HK = 'clean' | 'dirty' | 'inspect'
-interface Change { at: string; user: string | null; source: 'manual' | 'checkout' }
+interface Change { at: string; user: string | null; source: 'manual' | 'checkout' | 'auto' }
 interface U {
   id: string; name: string; type: string; property: string
   housekeeping_status: HK
   departure_today: boolean; arrival_today: boolean; occupied: boolean
   last_change: Change | null
 }
-interface LogRow { id: string; at: string; unit: string | null; from: HK; to: HK; source: 'manual' | 'checkout'; user: string | null }
+interface LogRow { id: string; at: string; unit: string | null; from: HK; to: HK; source: 'manual' | 'checkout' | 'auto'; user: string | null }
 
 const NEXT = { dirty: 'inspect', inspect: 'clean', clean: 'dirty' } as const
 const ORDER = { dirty: 0, inspect: 1, clean: 2 }
 
 /** Hora local del alojamiento tal y como la manda el servidor (ISO con su desfase). */
 const hhmm = (iso: string) => iso.slice(11, 16)
-const who = (c: { user: string | null; source: string }) => c.source === 'checkout' ? (c.user ? t('salida (:user)', { user: c.user }) : t('salida')) : (c.user ?? t('usuario borrado'))
+const who = (c: { user: string | null; source: string }) => c.source === 'auto' ? t('revisión nocturna') : c.source === 'checkout' ? (c.user ? t('salida (:user)', { user: c.user }) : t('salida')) : (c.user ?? t('usuario borrado'))
 
 function when(iso: string, today: string) {
   const d = iso.slice(0, 10)
@@ -89,7 +89,7 @@ export default function Housekeeping({ today, day, units, log }: { today: string
                   <td>{hhmm(l.at)}</td>
                   <td><b>{l.unit ?? '—'}</b></td>
                   <td><i className={`dot ${l.from}`} /> {HK_LABEL[l.from]} → <i className={`dot ${l.to}`} /> {HK_LABEL[l.to]}</td>
-                  <td>{l.source === 'checkout' ? <>{t('Salida del huésped')}{l.user && <span className="muted"> · {l.user}</span>}</> : (l.user ?? <span className="muted">{t('usuario borrado')}</span>)}</td>
+                  <td>{l.source === 'auto' ? t('Revisión nocturna (4:00)') : l.source === 'checkout' ? <>{t('Salida del huésped')}{l.user && <span className="muted"> · {l.user}</span>}</> : (l.user ?? <span className="muted">{t('usuario borrado')}</span>)}</td>
                 </tr>
               ))}
             </tbody>

@@ -22,3 +22,10 @@ Schedule::command('billing:charge', ['--period' => now()->subMonthNoOverflow()->
 // Reintento de cobros fallidos y pendientes, una semana después.
 Schedule::command('billing:charge', ['--period' => now()->subMonthNoOverflow()->format('Y-m')])
     ->monthlyOn(8, '03:00')->timezone('Europe/Madrid')->onOneServer()->withoutOverlapping();
+
+/*
+| Limpieza: cada hora se mira qué alojamientos con la revisión nocturna
+| activada tienen ya las 4:00 en su zona horaria, y se pasan a «Por revisar»
+| sus habitaciones ocupadas. Una vez al día por alojamiento.
+*/
+Schedule::command('housekeeping:stayovers')->hourlyAt(1)->onOneServer()->withoutOverlapping();

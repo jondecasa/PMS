@@ -28,6 +28,7 @@ class Property extends Model
     ];
 
     protected $guarded = ['id', 'tenant_id'];
+    protected $casts = ['auto_inspect_stayovers' => 'boolean', 'auto_inspect_last_run' => 'date'];
 
     public function legalEntity(): BelongsTo
     {

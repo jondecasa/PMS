@@ -575,3 +575,4 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .examples { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted) }
 .examples b { color: var(--ink) }
 .tier-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end }
+label.check > span small { display: block; font-weight: 400; margin-top: 2px }
