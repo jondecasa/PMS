@@ -576,3 +576,14 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .examples b { color: var(--ink) }
 .tier-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end }
 label.check > span small { display: block; font-weight: 400; margin-top: 2px }
+
+/* ---------- tarifas ---------- */
+fieldset.plans { border: 0; padding: 0; margin: 0; display: grid; gap: 6px }
+fieldset.plans legend { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px }
+.plan-opt { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer }
+.plan-opt input { width: 18px; min-height: 0; accent-color: var(--brand) }
+.plan-opt span { display: grid }
+.plan-opt span small { font-size: 12px }
+.plan-opt.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 6%, var(--bg)) }
+.quote.restrictions { flex-wrap: wrap; font-size: 14px }
+.quote.restrictions label.check { color: var(--ink) }

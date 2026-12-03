@@ -153,7 +153,8 @@ class Invoicing
     {
         $nights = $r->nights();
         $lines = [[
-            'description' => sprintf('Alojamiento %s · %d %s (%s–%s)', $r->unit->name, $nights, $nights === 1 ? 'noche' : 'noches', $r->arrival->format('d/m'), $r->departure->format('d/m')),
+            'description' => sprintf('Alojamiento %s · %d %s (%s–%s)', $r->unit->name, $nights, $nights === 1 ? 'noche' : 'noches', $r->arrival->format('d/m'), $r->departure->format('d/m'))
+                .($r->ratePlan ? ' · '.$r->ratePlan->name : ''),
             'quantity' => '1.00',
             'unit_price' => (string) $r->total,
             'amount' => (string) $r->total,

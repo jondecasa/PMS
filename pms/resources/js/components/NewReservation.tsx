@@ -1,9 +1,15 @@
 import { useForm } from '@inertiajs/react'
-import { useEffect } from 'react'
-import { CHANNELS, eur, fmtDay, fromIso, quote, toIso, todayIso, type Channel, type PropertyRef, type Unit, type UnitType } from '../lib'
+import { useEffect, useState } from 'react'
+import { CHANNELS, eur, fmtDay, fromIso, getJson, toIso, todayIso, type Channel, type PropertyRef, type Unit, type UnitType } from '../lib'
+import { BOARDS } from './RatesSettings'
 import { t } from '../i18n'
 
 export interface Prefill { unit_id?: string; arrival?: string }
+
+interface PlanQuote {
+  id: string | null; name: string; board: string; refundable: boolean; is_default: boolean
+  total: string; nights: { date: string; price: string; season: string | null }[]; violations: string[]
+}
 
 export default function NewReservation({ prefill, units, types, properties, onClose }: {
   prefill: Prefill; units: Unit[]; types: UnitType[]; properties: PropertyRef[]; onClose: () => void
@@ -19,10 +25,14 @@ export default function NewReservation({ prefill, units, types, properties, onCl
     holder_email: '',
     holder_phone: '',
     adults: 2,
+    children: 0,
     channel: 'direct' as Channel,
     notes: '',
+    rate_plan_id: '' as string,
+    override_restrictions: false,
   })
-  const { data, setData, errors, processing } = form
+  const { data, setData, processing } = form
+  const errors = form.errors as Record<string, string | undefined>
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -34,7 +44,24 @@ export default function NewReservation({ prefill, units, types, properties, onCl
   const type = types.find(t => t.id === unit?.unit_type_id)
   const a = fromIso(data.arrival)
   const nights = Math.max(1, fromIso(data.departure) - a)
-  const total = unit && type ? quote(unit.base_rate, a, a + nights) : 0
+  // Presupuesto del servidor (temporadas, fin de semana, personas extra y planes).
+  const [plans, setPlans] = useState<PlanQuote[] | null>(null)
+  useEffect(() => {
+    if (!data.unit_id) return
+    const q = new URLSearchParams({ unit_id: data.unit_id, arrival: data.arrival, departure: data.departure, adults: String(data.adults), children: String(data.children) })
+    let live = true
+    const timer = setTimeout(() => {
+      getJson<{ plans: PlanQuote[] }>(`/presupuesto?${q}`).then(r => {
+        if (!live) return
+        setPlans(r.plans)
+        if (!r.plans.some(p => p.id === data.rate_plan_id)) setData('rate_plan_id', r.plans.find(p => p.is_default)?.id ?? r.plans[0]?.id ?? '')
+      }).catch(() => live && setPlans(null))
+    }, 250)
+    return () => { live = false; clearTimeout(timer) }
+  }, [data.unit_id, data.arrival, data.departure, data.adults, data.children]) // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = plans?.find(p => p.id === (data.rate_plan_id || null)) ?? plans?.[0]
+  const total = chosen ? +chosen.total : 0
+  const violations = chosen?.violations ?? []
 
   const setNights = (n: number) => setData('departure', toIso(a + Math.max(1, n)))
   const setArrival = (v: string) => setData(d => ({ ...d, arrival: v, departure: toIso(fromIso(v) + nights) }))
@@ -83,17 +110,37 @@ export default function NewReservation({ prefill, units, types, properties, onCl
               </label>
               <label>{t('Teléfono')}<input type="tel" value={data.holder_phone} onChange={e => setData('holder_phone', e.target.value)} /></label>
               <label>{t('Adultos')}<input type="number" min={1} max={8} value={data.adults} onChange={e => setData('adults', Math.max(1, +e.target.value || 1))} /></label>
+              <label>{t('Niños')}<input type="number" min={0} max={8} value={data.children} onChange={e => setData('children', Math.max(0, +e.target.value || 0))} /></label>
               <label>{t('Canal')}
                 <select value={data.channel} onChange={e => setData('channel', e.target.value as Channel)}>
                   {Object.entries(CHANNELS).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
                 </select>
               </label>
+              {plans && plans.length > 1 && (
+                <fieldset className="span2 plans">
+                  <legend>{t('Plan de tarifa')}</legend>
+                  {plans.map(p => (
+                    <label key={p.id ?? 'base'} className={`plan-opt ${(data.rate_plan_id || null) === p.id ? 'on' : ''}`}>
+                      <input type="radio" name="rate_plan" checked={(data.rate_plan_id || null) === p.id} onChange={() => setData('rate_plan_id', p.id ?? '')} />
+                      <span><b>{p.name}</b><small className="muted">{[BOARDS[p.board], p.refundable ? null : t('No reembolsable')].filter(Boolean).join(' · ')}</small></span>
+                      <b>{eur(p.total)}</b>
+                    </label>
+                  ))}
+                  {errors.rate_plan_id && <span className="err">{errors.rate_plan_id}</span>}
+                </fieldset>
+              )}
               <label className="span2">{t('Notas')}<textarea rows={2} value={data.notes} onChange={e => setData('notes', e.target.value)} /></label>
             </div>
             <div className="quote">
               <span>{fmtDay(a)} → {fmtDay(a + nights)}{type && data.adults > type.capacity ? t(' · máximo :capacity personas', { capacity: type.capacity }) : ''}</span>
-              <b>{eur(total)}</b>
+              <b title={chosen?.nights.map(n => `${fmtDay(fromIso(n.date))}: ${eur(n.price)}${n.season ? ` (${n.season})` : ''}`).join('\n')}>{eur(total)}</b>
             </div>
+            {(violations.length > 0 || errors.restrictions) && (
+              <div className="quote bad restrictions">
+                <span>{violations.join(' ') || errors.restrictions}</span>
+                <label className="check"><input type="checkbox" checked={data.override_restrictions} onChange={e => setData('override_restrictions', e.target.checked)} /><span>{t('Reservar igualmente')}</span></label>
+              </div>
+            )}
           </div>
           <footer className="dr-foot">
             <button className="btn primary" disabled={processing}>{processing ? t('Guardando…') : t('Guardar reserva')}</button>
