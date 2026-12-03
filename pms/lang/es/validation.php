@@ -55,6 +55,8 @@ return [
         'name' => 'el nombre',
         'email' => 'el email',
         'password' => 'la contraseña',
+        'current_password' => 'la contraseña actual',
+        'locale' => 'el idioma',
         'role' => 'el rol',
         'slug' => 'el identificador',
         'tax_id' => 'el NIF',

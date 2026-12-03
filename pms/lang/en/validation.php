@@ -6,6 +6,8 @@ return [
   'name' => 'name',
   'email' => 'email',
   'password' => 'password',
+  'current_password' => 'current password',
+  'locale' => 'language',
   'role' => 'role',
   'slug' => 'identifier',
   'tax_id' => 'tax ID',

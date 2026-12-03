@@ -4,8 +4,7 @@ import type { Permission, PropertyRef, Shared, Unit, UnitType } from '../lib'
 import ReservationDialog from './ReservationDialog'
 import NewReservation, { type Prefill } from './NewReservation'
 import CheckinWizard from './CheckinWizard'
-import { lazy, t } from '../i18n'
-import LangSwitch from './LangSwitch'
+import { LOCALES, getLocale, lazy, t } from '../i18n'
 import { BRAND, Logo } from '../brand'
 
 interface Ui {
@@ -108,8 +107,10 @@ export default function Layout({ title, actions, children }: { title: string; ac
                 }}>{regenerating ? t('Regenerando…') : t('↻ Regenerar con fechas de hoy')}</button>
               </div>
             )}
-            <LangSwitch saved />
-            <p>{auth.user?.name} · {auth.user?.email}</p>
+            <Link href="/perfil" className={`profile-link ${page.url.startsWith('/perfil') ? 'on' : ''}`}>
+              <b>{auth.user?.name}</b>
+              <small>{t('Mi perfil')} · {LOCALES[getLocale()]}</small>
+            </Link>
             <button className="btn sm ghost" onClick={() => router.post('/logout')}>{t('Cerrar sesión')}</button>
           </div>
         </aside>

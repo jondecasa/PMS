@@ -776,5 +776,17 @@
     "La sociedad no tiene NIF: no se pueden generar ficheros TicketBAI.": "The company has no tax ID: TicketBAI files cannot be generated.",
     "Elige el territorio TicketBAI de :name (Araba, Bizkaia o Gipuzkoa).": "Choose the TicketBAI territory of :name (Araba, Bizkaia or Gipuzkoa).",
     "por unidad. Todo incluido: planning, check-in online, facturación Verifactu o TicketBAI y SES.Hospedajes.": "per unit. Everything included: planning, online check-in, Verifactu or TicketBAI invoicing and SES.Hospedajes.",
-    "Verifactu y TicketBAI": "Verifactu and TicketBAI"
+    "Verifactu y TicketBAI": "Verifactu and TicketBAI",
+    "Mi perfil": "My profile",
+    "Datos": "Details",
+    "El idioma se aplica en toda la aplicación y se recuerda en cualquier dispositivo. El email y el rol los cambia el administrador de la cuenta.": "The language applies to the whole application and is remembered on any device. The email and role are changed by the account administrator.",
+    "Cambiar contraseña": "Change password",
+    "Contraseña actual": "Current password",
+    "Nueva contraseña": "New password",
+    "Repite la nueva contraseña": "Repeat the new password",
+    "El de su navegador": "Their browser's",
+    "Perfil guardado.": "Profile saved.",
+    "La contraseña actual no es correcta.": "The current password is not correct.",
+    "La nueva contraseña tiene que ser distinta de la actual.": "The new password must be different from the current one.",
+    "Contraseña cambiada.": "Password changed."
 }

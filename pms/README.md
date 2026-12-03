@@ -200,7 +200,7 @@ Los textos se escriben en español en el código, y esa frase es la clave de tra
 - Los mapas de etiquetas que se definen al cargar un módulo (estados, canales, menú) van envueltos en `lazy({...})`, que traduce cada etiqueta al leerla.
 
 Qué idioma se usa:
-- Con sesión iniciada, el que el usuario elige en la barra lateral (ES/EN). Se guarda en su cuenta (`users.locale`) y se aplica al entrar.
+- Con sesión iniciada, el que el usuario elige en «Mi perfil» (`/perfil`, enlace con su nombre al pie de la barra lateral). Se guarda en su cuenta (`users.locale`) y se aplica al entrar, en cualquier dispositivo. El administrador también puede fijarlo al dar de alta o editar a alguien en «Equipo»; si lo deja en «El de su navegador», se usa el del navegador. En el perfil cada uno cambia además su nombre y su contraseña (pidiendo la actual).
 - En las páginas públicas (acceso, check-in online, pago), el del navegador. El huésped puede cambiarlo con el selector, que añade `?lang=` a la URL y lo recuerda en la sesión.
 - Si no hay nada de lo anterior, español.
 
