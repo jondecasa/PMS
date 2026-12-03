@@ -65,6 +65,31 @@ class PriceListTest extends TestCase
         $this->assertSame('826.91', $q->total);
     }
 
+    public function test_escalado_lineal_habitacion_a_habitacion_de_10_a_4_euros(): void
+    {
+        $tiers = PriceList::linearTiers('10.00', '4.00', 60);
+        $p = new PriceList('lineal', 'Lineal', '99.00', '4.00', $tiers, '0.15', '21.00');
+
+        $this->assertSame([1, '10.00'], $tiers[0]);
+        $this->assertSame([2, '9.90'], $tiers[1]);
+        $this->assertSame([59, '4.10'], $tiers[58]);
+        $this->assertSame([null, '4.00'], $tiers[59]); // la 60.ª y siguientes
+        $this->assertCount(60, $tiers);
+
+        $this->assertSame('109.00', $p->quote(1)->monthly);   // 99 + 10
+        $this->assertSame('194.42', $p->quote(10)->monthly);
+        $this->assertSame('519.00', $p->quote(60)->monthly);  // 99 + (10 + 4) / 2 × 60
+        $this->assertSame('523.00', $p->quote(61)->monthly);  // la 61.ª, a 4 €
+        $this->assertSame('679.00', $p->quote(100)->monthly);
+
+        // Cada habitación nunca cuesta más que la anterior ni menos de 4 €.
+        for ($n = 2; $n <= 300; $n++) {
+            $marginal = bcsub($p->quote($n)->variable, $p->quote($n - 1)->variable, 2);
+            $this->assertGreaterThanOrEqual(0, bccomp($marginal, '4.00', 2), "Habitación {$n}");
+            $this->assertLessThanOrEqual(0, bccomp($marginal, '10.00', 2), "Habitación {$n}");
+        }
+    }
+
     public function test_rechaza_tramos_por_debajo_del_suelo(): void
     {
         $this->expectException(InvalidArgumentException::class);

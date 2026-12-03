@@ -44,8 +44,8 @@ export default function NewReservation({ prefill, units, types, properties, onCl
   }
 
   return (
-    <div className="overlay" onPointerDown={e => e.target === e.currentTarget && onClose()}>
-      <aside className="drawer" role="dialog" aria-modal="true" aria-label="Nueva reserva">
+    <div className="overlay center" onPointerDown={e => e.target === e.currentTarget && onClose()}>
+      <aside className="modal" role="dialog" aria-modal="true" aria-label="Nueva reserva">
         <form className="newform" onSubmit={save} noValidate>
           <header className="dr-head">
             <div>

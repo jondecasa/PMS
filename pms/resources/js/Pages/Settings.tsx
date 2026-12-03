@@ -2,7 +2,7 @@ import { useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
 import { eur } from '../lib'
-import PricingCalculator, { type PriceListData } from '../components/PricingCalculator'
+import PricingCalculator, { groupLines, lineLabel, type PriceListData } from '../components/PricingCalculator'
 
 interface QuoteData {
   units: number; cycle: string; base_fee: string; variable: string; monthly: string; gross: string; discount: string
@@ -35,7 +35,9 @@ function Subscription({ s }: { s: Sub }) {
       <table className="folio calc-lines">
         <tbody>
           <tr><td>Cuota fija</td><td className="num">{eur(q.base_fee)}</td></tr>
-          {q.lines.map(l => <tr key={l.from}><td>Unidades {l.from}–{l.to} · {l.units} × {eur(l.unit_price)}</td><td className="num">{eur(l.subtotal)}</td></tr>)}
+          {groupLines(q.lines.map(l => ({ ...l, price: parseFloat(l.unit_price), subtotal: parseFloat(l.subtotal) }))).map(l => (
+            <tr key={l.from}><td>{lineLabel(l)}</td><td className="num">{eur(l.subtotal)}</td></tr>
+          ))}
           <tr className="tot"><td>Total mensual (sin IVA)</td><td className="num">{eur(q.monthly)}</td></tr>
         </tbody>
       </table>

@@ -185,15 +185,28 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 
 La cuota es un fijo por cuenta más un precio por unidad (habitación, apartamento, cama o parcela) en **tramos graduados**. Las tarifas están en `config/billing.php` y la lógica en `app/Modules/Billing/PriceList.php`.
 
-| Tarifa 2026-12 | Precio sin IVA |
-|---|---|
-| Fijo por cuenta | 19 €/mes |
-| Unidades 1–10 | 6,00 €/unidad |
-| Unidades 11–30 | 5,00 €/unidad |
-| Unidades 31–60 | 4,50 €/unidad |
-| Desde la 61 | 4,00 €/unidad (suelo) |
+**Tarifa vigente: `2026-12-v2`.** Todos los precios son sin IVA.
 
-- Cada unidad paga el precio de su tramo. Crecer nunca abarata la factura total, pero sí baja el precio medio por unidad, que se acerca a 4 € sin cruzarlo. Ejemplos: 8 unidades, 67 €/mes; 40, 224 €; 100, 474 €.
+| Concepto | Precio |
+|---|---|
+| Fijo por cuenta | 99 €/mes |
+| 1.ª habitación | 10,00 € |
+| De la 2.ª a la 59.ª | ~0,10 € menos cada una (6 € en 59 pasos: 9,90 · 9,80 · … · 4,10) |
+| Desde la 60.ª | 4,00 € (suelo) |
+
+- El escalado es lineal y va habitación a habitación. Se define con `linear` en `config/billing.php` (`first`, `last`, `until_unit`), y `PriceList::linearTiers()` genera un precio por habitación.
+- Crecer nunca abarata la factura total, pero sí baja el precio medio por habitación.
+
+| Habitaciones | Al mes | Por habitación |
+|---|---|---|
+| 10 | 194,42 € | 19,44 € |
+| 30 | 354,75 € | 11,83 € |
+| 60 | 519,00 € | 8,65 € |
+| 100 | 679,00 € | 6,79 € |
+| 200 | 1.079,00 € | 5,40 € |
+
+- La tarifa anterior (`2026-12`: 19 € fijos y tramos de 6 € a 4 €) sigue en la configuración como histórico.
+- Los tramos clásicos (`tiers`) siguen siendo válidos en otras tarifas.
 - **Suelo garantizado:** la tarifa no carga si un tramo baja del suelo, si un precio sube con el volumen o si el último tramo tiene límite. Una prueba recorre de 1 a 1.000 unidades.
 - **Tarifas versionadas:** cada cliente guarda en el directorio la versión con la que contrató, y se le respeta. Para cambiar precios se añade una versión nueva y se marca como `current`.
 - **Pago anual:** 15 % de descuento.

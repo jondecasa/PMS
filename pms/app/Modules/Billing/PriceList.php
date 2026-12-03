@@ -35,8 +35,33 @@ final class PriceList
     {
         $version ??= config('billing.current');
         $c = config("billing.price_lists.{$version}") ?? throw new InvalidArgumentException("Tarifa {$version} desconocida.");
+        $tiers = isset($c['linear']) ? self::linearTiers($c['linear']['first'], $c['linear']['last'], $c['linear']['until_unit']) : $c['tiers'];
 
-        return new self($version, $c['name'], $c['base_fee'], $c['floor_per_unit'], $c['tiers'], $c['annual_discount'], $c['vat_rate']);
+        return new self($version, $c['name'], $c['base_fee'], $c['floor_per_unit'], $tiers, $c['annual_discount'], $c['vat_rate']);
+    }
+
+    /**
+     * Escalado unidad a unidad: la 1.ª paga $first, cada siguiente un poco
+     * menos en línea recta, hasta $last en la unidad $untilUnit; desde ahí,
+     * todas $last. Cada precio se redondea a céntimos.
+     *
+     * Ej.: 10 € → 4 € hasta la 60: 10,00 · 9,90 · 9,80 · … · 4,10 · 4,00 · 4,00…
+     *
+     * @return array<int, array{0: int|null, 1: string}>
+     */
+    public static function linearTiers(string $first, string $last, int $untilUnit): array
+    {
+        if ($untilUnit < 2) {
+            throw new InvalidArgumentException('El escalado necesita al menos 2 unidades.');
+        }
+        $step = ((float) $first - (float) $last) / ($untilUnit - 1);
+        $tiers = [];
+        for ($k = 1; $k < $untilUnit; $k++) {
+            $tiers[] = [$k, number_format(round((float) $first - ($k - 1) * $step, 2), 2, '.', '')];
+        }
+        $tiers[] = [null, number_format((float) $last, 2, '.', '')]; // de la unidad $untilUnit en adelante
+
+        return $tiers;
     }
 
     /**
