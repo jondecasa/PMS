@@ -44,7 +44,6 @@ return [
     'stripe' => [
         'secret' => env('STRIPE_SECRET'),                 // sk_test_… / sk_live_…
         'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'), // whsec_…
-        'tax_rate_id' => env('STRIPE_TAX_RATE_ID'),       // opcional: TaxRate del IVA ya creado
     ],
 
 ];

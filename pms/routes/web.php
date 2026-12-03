@@ -91,6 +91,8 @@ Route::middleware('tenant')->group(function () {
             Route::post('suscripcion/metodo-pago', [\App\Http\Controllers\Web\SubscriptionController::class, 'setup']);
             Route::get('suscripcion/metodo-pago/ok', [\App\Http\Controllers\Web\SubscriptionController::class, 'setupDone']);
             Route::post('suscripcion/portal', [\App\Http\Controllers\Web\SubscriptionController::class, 'portal']);
+            Route::put('suscripcion/datos', [\App\Http\Controllers\Web\SubscriptionController::class, 'details']);
+            Route::get('suscripcion/facturas/{charge}', [\App\Http\Controllers\Web\SubscriptionController::class, 'invoice'])->whereNumber('charge');
         });
     });
 });

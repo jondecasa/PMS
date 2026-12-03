@@ -40,7 +40,7 @@ class SimulatedGateway implements PaymentGateway
         return $returnUrl.(str_contains($returnUrl, '?') ? '&' : '?').'portal=simulado';
     }
 
-    public function chargeInvoice(string $customerId, array $lines, int $vatRate, string $description, array $metadata, string $idempotencyKey): array
+    public function chargeInvoice(string $customerId, array $lines, string $description, array $metadata, string $idempotencyKey): array
     {
         $fails = str_contains($metadata['billing_email'] ?? '', 'fallo');
 

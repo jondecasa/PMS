@@ -97,6 +97,9 @@ class Invoicing
                 'unit_price' => bcmul((string) $l->unit_price, '-1', 2),
                 'amount' => bcmul((string) $l->amount, '-1', 2),
                 'vat_rate' => (string) $l->vat_rate,
+                // Base y cuota exactas de la original, en negativo (sin recalcular: ni un céntimo de diferencia).
+                'base' => bcmul((string) $l->base, '-1', 2),
+                'vat' => bcmul((string) $l->vat, '-1', 2),
             ])->all();
 
             $type = $orig->type === 'F2' ? 'R5' : 'R4';
@@ -166,7 +169,35 @@ class Invoicing
         return $lines;
     }
 
-    private function create(LegalEntity $entity, ?Reservation $r, string $type, array $customer, string $description, array $lines, ?int $userId, ?Invoice $rectified = null, ?string $reason = null): Invoice
+    /**
+     * Factura de conceptos libres, sin reserva (p. ej. la suscripción del PMS).
+     * Las líneas pueden traer su base y cuota ya calculadas (precios sin IVA).
+     *
+     * @param  'F1'|'F2'  $type
+     * @param  array<int, array{description: string, quantity: string, unit_price: string, amount: string, vat_rate: string, base?: string, vat?: string}>  $lines
+     */
+    public function issueLines(LegalEntity $entity, string $propertyId, string $type, array $customer, string $description, array $lines, ?int $userId, string $simplifiedLimit): Invoice
+    {
+        $total = array_reduce($lines, fn ($s, $l) => bcadd($s, $l['amount'], 2), '0');
+        if ($type === 'F2' && bccomp($total, $simplifiedLimit, 2) > 0) {
+            throw new InvoicingError("La factura simplificada no puede superar {$simplifiedLimit} €: faltan los datos fiscales del cliente.");
+        }
+        if ($type === 'F1' && (empty($customer['name']) || empty($customer['tax_id']))) {
+            throw new InvoicingError('La factura completa necesita el nombre y el NIF del cliente.');
+        }
+
+        $invoice = DB::transaction(function () use ($entity, $propertyId, $type, $customer, $description, $lines, $userId) {
+            $locked = LegalEntity::lockForUpdate()->findOrFail($entity->id);
+
+            return $this->create($locked, null, $type, $customer, $description, $lines, $userId, propertyId: $propertyId);
+        });
+
+        $this->dispatchSend($invoice);
+
+        return $invoice;
+    }
+
+    private function create(LegalEntity $entity, ?Reservation $r, string $type, array $customer, string $description, array $lines, ?int $userId, ?Invoice $rectified = null, ?string $reason = null, ?string $propertyId = null): Invoice
     {
         $year = (int) now()->format('Y');
         $series = InvoiceSeries::firstOrCreate(
@@ -177,8 +208,12 @@ class Invoicing
         $number = $series->format($series->next_number);
         $series->increment('next_number');
 
-        // Base y cuota por línea a partir del importe con IVA (redondeo a céntimos).
+        // Base y cuota por línea a partir del importe con IVA (redondeo a céntimos),
+        // salvo que la línea ya las traiga (precios sin IVA, como la suscripción).
         $computed = array_map(function ($l) {
+            if (isset($l['base'], $l['vat'])) {
+                return $l;
+            }
             $base = number_format(round((float) $l['amount'] / (1 + (float) $l['vat_rate'] / 100), 2), 2, '.', '');
 
             return $l + ['base' => $base, 'vat' => bcsub($l['amount'], $base, 2)];
@@ -188,7 +223,7 @@ class Invoicing
 
         $invoice = Invoice::create([
             'legal_entity_id' => $entity->id,
-            'property_id' => $r?->property_id ?? $rectified?->property_id,
+            'property_id' => $propertyId ?? $r?->property_id ?? $rectified?->property_id,
             'reservation_id' => $r?->id,
             'series_id' => $series->id,
             'number' => $number,

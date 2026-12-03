@@ -26,13 +26,15 @@ interface PaymentGateway
     public function portalUrl(string $customerId, string $returnUrl): string;
 
     /**
-     * Crea la factura con sus líneas (IVA aparte) y la cobra al método por defecto.
+     * Crea una factura de cobro con estas líneas (ya incluyen la línea de IVA de
+     * la factura legal) y la cobra al método por defecto. Es el recibo de cobro;
+     * la factura legal es la de Verifactu.
      *
      * @param  array<int, array{description: string, amount_cents: int}>  $lines
      * @param  array<string, string>  $metadata
      * @return array{id: string, status: 'paid'|'open'|'failed', hosted_url: ?string, failure: ?string}
      */
-    public function chargeInvoice(string $customerId, array $lines, int $vatRate, string $description, array $metadata, string $idempotencyKey): array;
+    public function chargeInvoice(string $customerId, array $lines, string $description, array $metadata, string $idempotencyKey): array;
 
     /**
      * Reintenta cobrar una factura ya emitida (tras un fallo).

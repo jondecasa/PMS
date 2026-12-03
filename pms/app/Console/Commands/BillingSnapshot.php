@@ -27,7 +27,8 @@ class BillingSnapshot extends Command
 
         $rows = [];
         $failed = [];
-        foreach (Tenant::where('status', Tenant::ACTIVE)->orderBy('slug')->get() as $tenant) {
+        // La empresa del PMS (emisora de las facturas) no se cobra a sí misma.
+        foreach (Tenant::where('status', Tenant::ACTIVE)->where('slug', '!=', config('billing.issuer.tenant'))->orderBy('slug')->get() as $tenant) {
             // Un cliente con problemas no debe impedir medir a los demás.
             try {
                 $s = $meter->snapshot($tenant, $period);

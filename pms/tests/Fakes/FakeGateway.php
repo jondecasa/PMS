@@ -43,7 +43,7 @@ class FakeGateway implements PaymentGateway
         return 'https://billing.stripe.test/p/session/test';
     }
 
-    public function chargeInvoice(string $customerId, array $lines, int $vatRate, string $description, array $metadata, string $idempotencyKey): array
+    public function chargeInvoice(string $customerId, array $lines, string $description, array $metadata, string $idempotencyKey): array
     {
         $this->calls[] = ['chargeInvoice', func_get_args()];
 
