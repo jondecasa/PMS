@@ -1,10 +1,10 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "kaku/pms",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
-    "license": "MIT",
+    "description": "Kaku: PMS para alojamientos en España (recepción, planning, check-in online, Verifactu).",
+    "keywords": ["pms", "hotel", "verifactu"],
+    "license": "proprietary",
     "require": {
         "php": "^8.2",
         "bacon/bacon-qr-code": "^3.1",

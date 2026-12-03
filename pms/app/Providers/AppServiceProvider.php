@@ -25,6 +25,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Páginas de error: una ruta que no existe no pasa por SetLocale, así que
+        // el idioma sale del navegador. Se fija antes de pintar los textos.
+        \Illuminate\Support\Facades\View::composer(['errors::*', 'errors.*'], function () {
+            $request = request();
+            app()->setLocale($request->attributes->get('locale')
+                ?? \App\Support\Locale::valid($request->hasSession() ? $request->session()->get('locale') : null)
+                ?? $request->getPreferredLanguage(\App\Support\Locale::SUPPORTED)
+                ?? config('app.locale'));
+        });
+
         // Gestiona sociedades, alojamientos y equipo: propietario con acceso a todos.
         \Illuminate\Support\Facades\Gate::define('admin', fn (\App\Models\User $user) => $user->isAdmin());
 

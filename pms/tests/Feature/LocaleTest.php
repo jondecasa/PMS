@@ -68,6 +68,15 @@ class LocaleTest extends TestCase
             ->assertSessionHasErrors(['name' => 'Falta el nombre.']);
     }
 
+    public function test_las_paginas_de_error_son_de_la_marca_y_en_el_idioma_del_navegador(): void
+    {
+        $this->get($this->url('/no-existe'))->assertNotFound()
+            ->assertSee('No encontramos esta página')->assertSee(config('app.name'))
+            ->assertDontSee('Laravel')->assertHeaderMissing('X-Powered-By');
+        $this->withHeader('Accept-Language', 'en-GB,en;q=0.9')->get($this->url('/no-existe'))
+            ->assertNotFound()->assertSee('We couldn&#039;t find this page', false);
+    }
+
     public function test_el_diccionario_ingles_es_json_valido_y_mantiene_los_marcadores(): void
     {
         $en = json_decode(file_get_contents(base_path('lang/en.json')), true, flags: JSON_THROW_ON_ERROR);
