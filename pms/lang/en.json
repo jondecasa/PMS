@@ -904,5 +904,9 @@
     "No se puede borrar: hay clientes que la tienen o la han tenido.": "It can't be deleted: some clients have or have had it.",
     "Este cobro no se puede reintentar.": "This charge can't be retried.",
     "Cuenta suspendida": "Account suspended",
-    "Esta cuenta está suspendida y no se puede usar ahora mismo. Si eres el propietario, escríbenos para reactivarla: tus datos se conservan.": "This account is suspended and can't be used right now. If you are the owner, write to us to reactivate it: your data is kept."
+    "Esta cuenta está suspendida y no se puede usar ahora mismo. Si eres el propietario, escríbenos para reactivarla: tus datos se conservan.": "This account is suspended and can't be used right now. If you are the owner, write to us to reactivate it: your data is kept.",
+    "revisión nocturna": "night check",
+    "Revisión nocturna (4:00)": "Night check (4:00)",
+    "Revisión nocturna de habitaciones ocupadas": "Night check of occupied rooms",
+    "Cada día a las 4:00, las unidades limpias con huésped que no sale ese día pasan a «Por revisar». Las que están por limpiar no se tocan.": "Every day at 4:00, clean units with a guest who is not leaving that day are set to \"To inspect\". Units waiting to be cleaned are left as they are."
 }

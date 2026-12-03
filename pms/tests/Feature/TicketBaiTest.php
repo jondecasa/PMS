@@ -144,7 +144,7 @@ class TicketBaiTest extends TestCase
 
             // Identificador y QR.
             $this->assertSame(Identifier::tbai('B20000001', $inv->issue_date, $rec->signature_value), $rec->tbai_id);
-            $this->assertStringContainsString('id='.$rec->tbai_id, $rec->qr_url);
+            $this->assertStringContainsString('id='.rawurlencode($rec->tbai_id), $rec->qr_url);
         });
     }
 

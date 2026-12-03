@@ -291,7 +291,7 @@ interface PUnit {
   id: string; name: string; unit_type_id: string; base_rate: string | null; maintenance: boolean; maintenance_reason: string | null
   maintenance_since: string | null; housekeeping_status: string; upcoming_count: number
 }
-interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; invoice_prefix: string | null; units: PUnit[] }
+interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; invoice_prefix: string | null; auto_inspect_stayovers: boolean; units: PUnit[] }
 interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[]; locale: string | null }
 
 interface Role { label: string; description: string }
@@ -522,7 +522,7 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
   const f = useForm({
     name: p?.name ?? '', type: p?.type ?? 'hotel', legal_entity_id: p?.legal_entity_id ?? entities[0]?.id ?? '',
     ses_establishment_code: p?.ses_establishment_code ?? '', address: p?.address ?? '', city: p?.city ?? '', province: p?.province ?? '',
-    invoice_prefix: p?.invoice_prefix ?? '',
+    invoice_prefix: p?.invoice_prefix ?? '', auto_inspect_stayovers: p?.auto_inspect_stayovers ?? false,
   })
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -553,6 +553,13 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
           <input value={f.data.invoice_prefix} maxLength={6} onChange={e => f.setData('invoice_prefix', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="PAJ" />
           <small className="muted">{f.data.invoice_prefix ? t('Sus facturas: :invoice_prefix-S:p1-000001', { invoice_prefix: f.data.invoice_prefix, p1: new Date().getFullYear() }) : t('Vacío: usa la serie general de su sociedad')}</small>
           <Err m={f.errors.invoice_prefix} />
+        </label>
+        <label className="check span2">
+          <input type="checkbox" checked={f.data.auto_inspect_stayovers} onChange={e => f.setData('auto_inspect_stayovers', e.target.checked)} />
+          <span>
+            {t('Revisión nocturna de habitaciones ocupadas')}
+            <small className="muted">{t('Cada día a las 4:00, las unidades limpias con huésped que no sale ese día pasan a «Por revisar». Las que están por limpiar no se tocan.')}</small>
+          </span>
         </label>
       </div>
       <div className="row gap">
