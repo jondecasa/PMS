@@ -36,3 +36,10 @@ Schedule::command('housekeeping:stayovers')->hourlyAt(1)->onOneServer()->without
 | pierde alguno).
 */
 Schedule::command('channex:sync')->everyMinute()->onOneServer()->withoutOverlapping();
+
+/*
+| Emails al huésped: cada hora se envían los recordatorios, instrucciones de
+| llegada y peticiones de reseña que tocan (cada alojamiento a partir de su
+| hora, en su zona horaria). La confirmación sale al crear la reserva.
+*/
+Schedule::command('guest-emails:send')->hourlyAt(5)->onOneServer()->withoutOverlapping();

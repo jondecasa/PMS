@@ -3,6 +3,7 @@ import { useState } from 'react'
 import Layout from '../components/Layout'
 import RatesSettings, { type PropertyRates } from '../components/RatesSettings'
 import ChannelsSettings, { type ChannelsData } from '../components/ChannelsSettings'
+import GuestEmailsSettings, { type GuestEmailsData } from '../components/GuestEmailsSettings'
 import { eur } from '../lib'
 import PricingCalculator, { groupLines, lineLabel, type PriceListData } from '../components/PricingCalculator'
 import { LOCALES, lazy, t, tn } from '../i18n'
@@ -313,9 +314,10 @@ interface Props {
   tbai: { mode: 'simulated' | 'pruebas' | 'produccion'; territories: Record<string, string> }
   rates: PropertyRates[]
   channels: ChannelsData
+  guest_emails: GuestEmailsData
 }
 
-const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', tarifas: 'Tarifas', canales: 'Canales', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
+const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', tarifas: 'Tarifas', canales: 'Canales', emails: 'Emails', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
 type Tab = keyof typeof TAB_LABEL
 const TABS = Object.keys(TAB_LABEL) as Tab[]
 
@@ -332,6 +334,7 @@ export default function Settings(props: Props) {
       {tab === 'alojamientos' && <Properties {...props} />}
       {tab === 'tarifas' && <RatesSettings rates={props.rates} types={props.unit_types} />}
       {tab === 'canales' && <ChannelsSettings data={props.channels} />}
+      {tab === 'emails' && <GuestEmailsSettings data={props.guest_emails} />}
       {tab === 'sociedades' && <Entities {...props} />}
       {tab === 'equipo' && <Team {...props} />}
       {tab === 'cobros' && <GuestPaymentAccounts items={props.payment_accounts} mode={props.payments_mode} />}

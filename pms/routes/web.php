@@ -72,6 +72,8 @@ Route::middleware('tenant')->group(function () {
             Route::post('reservas/{reservation}/cancelar', [FrontDeskController::class, 'cancel'])->name('reservations.cancel');
             Route::get('reservas/{reservation}/huespedes', [FrontDeskController::class, 'guests'])->name('reservations.guests');
             Route::post('reservas/{reservation}/enlace-checkin', [FrontDeskController::class, 'checkinLink'])->name('reservations.checkin-link');
+            Route::post('reservas/{reservation}/emails', [\App\Http\Controllers\Web\GuestEmailsController::class, 'send'])->middleware('throttle:20,1');
+            Route::patch('reservas/{reservation}/idioma', [\App\Http\Controllers\Web\GuestEmailsController::class, 'locale']);
         });
 
         // Cobros con tarjeta (enlace de pago, fianzas).
@@ -145,6 +147,10 @@ Route::middleware('tenant')->group(function () {
             Route::post('tarifas/temporadas', [\App\Http\Controllers\Web\RatesController::class, 'storeSeason']);
             Route::put('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'updateSeason']);
             Route::delete('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'destroySeason']);
+            // Emails al huésped: cuándo se envía cada uno y con qué texto.
+            Route::put('emails/{property}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateProperty']);
+            Route::put('emails/{property}/{kind}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateKind'])->whereIn('kind', \App\Modules\GuestEmails\GuestEmails::KINDS);
+            Route::post('emails/{property}/{kind}/vista-previa', [\App\Http\Controllers\Web\GuestEmailsController::class, 'preview'])->whereIn('kind', \App\Modules\GuestEmails\GuestEmails::KINDS)->middleware('throttle:60,1');
             // Canales: conexión con Channex de cada alojamiento.
             Route::prefix('canales/{property}')->controller(\App\Http\Controllers\Web\ChannelsController::class)->group(function () {
                 Route::post('/', 'connect')->middleware('throttle:10,1');

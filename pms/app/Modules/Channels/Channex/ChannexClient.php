@@ -105,6 +105,8 @@ class ChannexClient implements ChannexApi
             'currency' => $a['currency'] ?? 'EUR',
             'notes' => $a['notes'] ?? null,
             'payment_collect' => $a['payment_collect'] ?? null,
+            // Idioma de los emails: el del huésped si lo trae; si no, por su país (fuera de España, inglés).
+            'locale' => $this->locale($c['language'] ?? null, $c['country'] ?? null),
             'customer' => [
                 'name' => trim(($c['name'] ?? '').' '.($c['surname'] ?? '')),
                 'email' => $c['mail'] ?? null,
@@ -120,6 +122,15 @@ class ChannexClient implements ChannexApi
                 'amount' => (string) ($r['amount'] ?? '0'),
             ], $a['rooms'] ?? []),
         ];
+    }
+
+    private function locale(?string $language, ?string $country): ?string
+    {
+        if ($language) {
+            return str_starts_with(strtolower($language), 'es') ? 'es' : 'en';
+        }
+
+        return $country ? (strtoupper($country) === 'ES' ? 'es' : 'en') : null;
     }
 
     private function http(): PendingRequest

@@ -63,6 +63,7 @@ class CreateReservation
                 'rate_plan_id' => $plan?->id,
                 'nightly' => isset($data['total']) ? null : $quote['nights'],
                 'notes' => $data['notes'] ?? null,
+                'locale' => $data['locale'] ?? null,
             ]);
         }));
     }

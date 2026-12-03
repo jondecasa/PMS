@@ -2,7 +2,7 @@ import { useForm } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
 import { CHANNELS, eur, fmtDay, fromIso, getJson, toIso, todayIso, type Channel, type PropertyRef, type Unit, type UnitType } from '../lib'
 import { BOARDS } from './RatesSettings'
-import { t } from '../i18n'
+import { getLocale, t } from '../i18n'
 
 export interface Prefill { unit_id?: string; arrival?: string }
 
@@ -27,6 +27,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
     adults: 2,
     children: 0,
     channel: 'direct' as Channel,
+    locale: (getLocale() === 'en' ? 'en' : 'es') as 'es' | 'en',
     notes: '',
     rate_plan_id: '' as string,
     override_restrictions: false,
@@ -109,6 +110,12 @@ export default function NewReservation({ prefill, units, types, properties, onCl
                 {errors.holder_email && <span className="err">{errors.holder_email}</span>}
               </label>
               <label>{t('Teléfono')}<input type="tel" value={data.holder_phone} onChange={e => setData('holder_phone', e.target.value)} /></label>
+              <label>{t('Idioma de los emails')}
+                <select value={data.locale} onChange={e => setData('locale', e.target.value as 'es' | 'en')}>
+                  <option value="es">Español</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
               <label>{t('Adultos')}<input type="number" min={1} max={8} value={data.adults} onChange={e => setData('adults', Math.max(1, +e.target.value || 1))} /></label>
               <label>{t('Niños')}<input type="number" min={0} max={8} value={data.children} onChange={e => setData('children', Math.max(0, +e.target.value || 0))} /></label>
               <label>{t('Canal')}

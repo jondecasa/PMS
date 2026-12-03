@@ -9,7 +9,7 @@ namespace App\Modules\Channels\Channex;
  *
  * Revisión de reserva normalizada:
  *   ['id', 'booking_id', 'status' => new|modified|cancelled, 'ota', 'ota_code',
- *    'arrival', 'departure', 'amount', 'currency', 'notes', 'payment_collect',
+ *    'arrival', 'departure', 'amount', 'currency', 'notes', 'payment_collect', 'locale' => es|en|null,
  *    'customer' => ['name', 'email', 'phone'],
  *    'rooms' => [['room_type_id', 'rate_plan_id', 'arrival', 'departure', 'adults', 'children', 'amount']]]
  */

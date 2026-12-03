@@ -92,6 +92,33 @@ Las reservas de Booking.com, Airbnb, Expedia y demás canales entran solas en el
   2. `CHANNEX_BASE_URL`: staging o `https://app.channex.io/api/v1`.
   3. En Channex, un webhook de reservas hacia `https://<directorio>/directory/webhooks/channex` con la cabecera `X-Channex-Secret`.
 
+## Emails al huésped
+
+En **Configuración → Emails**, por alojamiento, se activan y se redactan los emails que recibe el huésped sin que nadie tenga que acordarse:
+
+| Email | Cuándo | Por defecto |
+|---|---|---|
+| Confirmación | Al crear la reserva | Solo reservas directas (las OTAs ya envían la suya) |
+| Recordatorio y check-in online | N días antes de la llegada | 3 días; no sale si ya hizo el check-in online |
+| Instrucciones de llegada | N días antes de la llegada | 1 día |
+| Petición de reseña | N días después de la salida | 1 día; necesita el enlace de reseña |
+
+- **Todos salen desactivados** hasta que el alojamiento los activa.
+- **Textos:** cada uno tiene asunto y texto propios por idioma (español e inglés) con marcadores como `{nombre}`, `{llegada}`, `{enlace_checkin}` o `{enlace_resena}`.
+  - Si el texto es igual al de por defecto no se guarda, y así le llegan las mejoras futuras.
+  - Un marcador que no existe da error al guardar.
+  - La vista previa usa la próxima reserva del alojamiento y no genera enlaces de check-in de verdad.
+- **Idioma:** se elige al crear la reserva y se puede cambiar en su ficha. En las reservas de Channex sale del idioma o el país del huésped.
+- **Remitente y respuestas:** el remitente lleva el nombre del alojamiento. Las respuestas van al email de «Las respuestas llegan a».
+- **Envío programado:** `guest-emails:send` se lanza cada hora. Cada alojamiento envía a partir de su hora, en su zona horaria.
+  - Cada email automático sale una sola vez por reserva.
+  - Si falla, se reintenta en la siguiente pasada, hasta 3 veces.
+  - Una reserva hecha tarde (p. ej. 2 días antes de llegar) también recibe el recordatorio.
+- **Envío manual:** desde la ficha de la reserva se envía cualquiera de los cuatro a mano.
+- **Registro:** cada envío y cada fallo queda en `guest_email_logs`, y se ve en la ficha de la reserva.
+- **Demo:** al regenerar las cuentas de demostración no se envía nada.
+- **Correo de verdad:** hay que configurar `MAIL_MAILER` (SMTP, SES, Postmark…) y `MAIL_FROM_ADDRESS`. Con `MAIL_MAILER=log` los emails solo se escriben en el registro, y la pantalla lo avisa.
+
 ## Roles y permisos
 
 Cada usuario tiene dos ejes independientes: **qué alojamientos ve** (todos o los asignados) y **qué puede hacer** (su rol). Los permisos están en `app/Modules/Access/Roles.php`. Cada uno es un Gate (`can:reservations.manage`) y se aplica en las rutas web y en la API. La interfaz solo oculta lo que el rol no puede hacer: el servidor vuelve a comprobarlo siempre.
@@ -229,6 +256,7 @@ php artisan demo:reset              # regenera las cuentas demo con las fechas d
 php artisan demo:reset olivar
 php artisan housekeeping:stayovers --now  # revisión nocturna ya, sin esperar a las 4:00
 php artisan channex:sync            # envía a Channex lo cambiado y recoge reservas (--all: todo el horizonte)
+php artisan guest-emails:send       # emails automáticos al huésped que tocan ahora
 ```
 
 ### Cuentas de demostración

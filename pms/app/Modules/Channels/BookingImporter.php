@@ -129,6 +129,7 @@ class BookingImporter
             'children' => (int) $room['children'],
             'total' => number_format((float) $amount, 2, '.', ''),
             'notes' => $this->notes($rev),
+            'locale' => $rev['locale'] ?? null,
         ];
 
         if ($current && in_array($current->status, Reservation::BLOCKING, true)) {

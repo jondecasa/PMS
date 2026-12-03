@@ -73,9 +73,25 @@ export interface ReservationDetail extends Reservation {
   signed_at: string | null
   checkin_link_sent_at: string | null
   balance: string
+  locale: 'es' | 'en' | null
+  emails: GuestEmailLog[]
   unit: { id: string; name: string; unit_type: { name: string; capacity: number } }
   guests: { id: string; first_name: string; last_name: string; document_type: string; nationality: string; is_holder: boolean }[]
 }
+
+export type GuestEmailKind = 'confirmation' | 'reminder' | 'arrival' | 'review'
+export interface GuestEmailLog {
+  id: string; kind: GuestEmailKind; manual: boolean; to: string | null; subject: string | null
+  status: 'sent' | 'failed' | 'skipped'; error: string | null; user: string | null; at: string
+}
+
+/** Emails al huésped: nombre de cada tipo. */
+export const GUEST_EMAIL_KINDS: Record<GuestEmailKind, string> = lazy({
+  confirmation: 'Confirmación',
+  reminder: 'Recordatorio y check-in online',
+  arrival: 'Instrucciones de llegada',
+  review: 'Petición de reseña',
+})
 
 export interface PropertyRef { id: string; name: string; type: string }
 export interface UnitType { id: string; property_id: string; name: string; capacity: number; base_rate: string }
@@ -157,6 +173,18 @@ export async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
   if (!res.ok) throw new Error(`Error ${res.status}`)
   return res.json() as Promise<T>
+}
+
+/** POST con respuesta JSON (CSRF por la cookie XSRF-TOKEN de Laravel). Lanza los errores de validación. */
+export async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const xsrf = decodeURIComponent(document.cookie.split('; ').find(c => c.startsWith('XSRF-TOKEN='))?.slice(11) ?? '')
+  const res = await fetch(url, {
+    method: 'POST', credentials: 'same-origin', body: JSON.stringify(body),
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf },
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw Object.assign(new Error(data.message ?? `Error ${res.status}`), { errors: data.errors ?? {} })
+  return data as T
 }
 
 /** Fecha local de hoy en YYYY-MM-DD (no toISOString, que usa UTC). */

@@ -33,6 +33,11 @@ class AppServiceProvider extends ServiceProvider
         // Cambios de reservas, unidades y tarifas que hay que enviar a Channex.
         \App\Modules\Channels\ChannelHooks::register();
 
+        // Confirmación automática al huésped, una vez guardada la reserva.
+        \App\Modules\Reservations\Models\Reservation::created(fn (\App\Modules\Reservations\Models\Reservation $r) => \Illuminate\Support\Facades\DB::afterCommit(
+            fn () => app(\App\Modules\GuestEmails\GuestEmails::class)->onCreated($r)
+        ));
+
         // Páginas de error: una ruta que no existe no pasa por SetLocale, así que
         // el idioma sale del navegador. Se fija antes de pintar los textos.
         \Illuminate\Support\Facades\View::composer(['errors::*', 'errors.*'], function () {
