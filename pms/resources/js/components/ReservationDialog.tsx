@@ -16,6 +16,7 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [paying, setPaying] = useState(false)
   const [link, setLink] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -134,7 +135,14 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
                 <button className="btn primary" disabled={busy} onClick={() => act(`/reservas/${r.id}/checkout`, {}, true)}>{t('Hacer check-out')}</button>
               )}
               {can('folio.manage') && ['confirmed', 'checked_in'].includes(r.status) && balance > 0 && (
-                <button className="btn ghost" disabled={busy} onClick={() => act(`/reservas/${r.id}/cobro`, { amount: r.balance })}>{t('Cobrar')} {eur(balance)}</button>
+                paying ? (
+                  <span className="row gap" role="group" aria-label={t('Forma de pago')}>
+                    {([['cash', t('Efectivo')], ['card', t('Datáfono')], ['transfer', t('Transferencia')]] as const).map(([m, l]) => (
+                      <button key={m} className="btn primary" disabled={busy} onClick={() => act(`/reservas/${r.id}/cobro`, { amount: r.balance, method: m }, false, () => setPaying(false))}>{l}</button>
+                    ))}
+                    <button className="btn ghost" onClick={() => setPaying(false)}>{t('No')}</button>
+                  </span>
+                ) : <button className="btn ghost" disabled={busy} onClick={() => setPaying(true)}>{t('Cobrar')} {eur(balance)}</button>
               )}
               {can('reservations.manage') && r.status === 'confirmed' && (confirmCancel ? (
                 <span className="row gap">

@@ -142,7 +142,7 @@ class GuestPayments
             ])->save();
 
             if ($r['status'] === 'paid') {
-                $this->desk->pay(Reservation::lockForUpdate()->findOrFail($p->reservation_id), (string) $p->amount);
+                $this->desk->pay(Reservation::lockForUpdate()->findOrFail($p->reservation_id), (string) $p->amount, 'online', $p->id);
             }
 
             return true;
@@ -164,7 +164,7 @@ class GuestPayments
 
             $this->provider($p->account)->capture($p, $p->account, $amount);
             $p->forceFill(['status' => 'paid', 'captured_amount' => $amount, 'paid_at' => now()])->save();
-            $this->desk->pay(Reservation::lockForUpdate()->findOrFail($p->reservation_id), $amount);
+            $this->desk->pay(Reservation::lockForUpdate()->findOrFail($p->reservation_id), $amount, 'online', $p->id);
 
             return $p;
         });
@@ -195,8 +195,7 @@ class GuestPayments
 
             $this->provider($p->account)->refund($p, $p->account, $amount);
             $p->forceFill(['refunded_amount' => bcadd((string) $p->refunded_amount, $amount, 2)])->save();
-            $r = Reservation::lockForUpdate()->findOrFail($p->reservation_id);
-            $r->forceFill(['paid' => bcsub((string) $r->paid, $amount, 2)])->save();
+            $this->desk->pay(Reservation::lockForUpdate()->findOrFail($p->reservation_id), '-'.$amount, 'online', $p->id, __('Devolución'));
 
             return $p;
         });

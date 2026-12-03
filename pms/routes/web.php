@@ -97,6 +97,12 @@ Route::middleware('tenant')->group(function () {
             Route::patch('unidades/{unit}/limpieza', [FrontDeskController::class, 'housekeeping'])->name('units.housekeeping');
         });
 
+        // Informes (y su exportación a CSV para Excel).
+        Route::middleware('can:reports.view')->group(function () {
+            Route::get('informes', [\App\Http\Controllers\Web\ReportsController::class, 'index'])->name('reports');
+            Route::get('informes/{report}.csv', [\App\Http\Controllers\Web\ReportsController::class, 'export'])->middleware('throttle:30,1');
+        });
+
         // Facturación (Verifactu).
         Route::get('facturas', [InvoiceController::class, 'index'])->middleware('can:invoices.view')->name('invoices');
         Route::get('facturas/{invoice}', [InvoiceController::class, 'show'])->middleware('can:invoices.view')->name('invoices.show');

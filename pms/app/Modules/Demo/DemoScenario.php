@@ -23,7 +23,7 @@ class DemoScenario
     public const GUESTS = ['Marta Gil', 'Andrés Vidal', 'Lucía Martín', 'Pierre Lefèvre', 'Emma Schneider', 'Carmen Ruiz', 'John Miller', 'Sofía Puig', 'Giulia Romano', 'Diego Fernández'];
 
     /** Tablas de operativa, en orden de borrado (hijas antes que padres). */
-    private const WIPE = ['guest_email_logs', 'guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'housekeeping_logs'];
+    private const WIPE = ['guest_email_logs', 'payments', 'guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'housekeeping_logs'];
 
     public function __construct(private CreateReservation $create, private TenantContext $context) {}
 
@@ -76,11 +76,21 @@ class DemoScenario
 
         // Estado coherente con las fechas: lo pasado ya salió, lo que empezó está en casa.
         $today = today()->toDateString();
-        Reservation::where('departure', '<', $today)->update(['status' => Reservation::CHECKED_OUT, 'paid' => DB::raw('total'), 'ses_status' => 'sent']);
+        Reservation::where('departure', '<', $today)->update(['status' => Reservation::CHECKED_OUT, 'ses_status' => 'sent']);
         Reservation::where('arrival', '<', $today)->where('departure', '>=', $today)
             ->update(['status' => Reservation::CHECKED_IN, 'ses_status' => 'sent', 'ses_reference' => 'SES-DEMO', 'checked_in_at' => now()->subDay()]);
-        // Las de OTA que cobra el canal (Airbnb, Expedia) llegan pagadas.
-        Reservation::whereIn('channel', ['airbnb', 'expedia'])->update(['paid' => DB::raw('total')]);
+        // Pagadas: las ya terminadas (con tarjeta o en efectivo al salir) y las de OTA
+        // que cobra el canal (Airbnb, Expedia). Cada una con su cobro en la caja.
+        $paid = Reservation::where(fn ($q) => $q->where('departure', '<', $today)->orWhereIn('channel', ['airbnb', 'expedia']))->get();
+        foreach ($paid as $n => $r) {
+            $ota = in_array($r->channel, ['airbnb', 'expedia'], true);
+            $r->forceFill(['paid' => $r->total])->save();
+            \App\Modules\Reservations\Models\Payment::create([
+                'property_id' => $r->property_id, 'reservation_id' => $r->id, 'amount' => $r->total,
+                'method' => $ota ? 'channel' : ($n % 3 === 0 ? 'cash' : 'card'),
+                'paid_at' => $ota ? $r->created_at : $r->departure->copy()->setTime(10, 30 + $n % 20),
+            ]);
+        }
 
         return $i;
     }

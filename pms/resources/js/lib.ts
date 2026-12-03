@@ -75,6 +75,7 @@ export interface ReservationDetail extends Reservation {
   balance: string
   locale: 'es' | 'en' | null
   emails: GuestEmailLog[]
+  payments: { id: string; amount: string; method: string; method_label: string; note: string | null; user: string | null; paid_at: string }[]
   unit: { id: string; name: string; unit_type: { name: string; capacity: number } }
   guests: { id: string; first_name: string; last_name: string; document_type: string; nationality: string; is_holder: boolean }[]
 }
@@ -195,4 +196,4 @@ export function todayIso() {
 
 export type Permission =
   | 'frontdesk.view' | 'reservations.manage' | 'folio.manage' | 'invoices.view'
-  | 'invoices.issue' | 'invoices.correct' | 'housekeeping' | 'settings' | 'payments.refund'
+  | 'invoices.issue' | 'invoices.correct' | 'housekeeping' | 'settings' | 'payments.refund' | 'reports.view'

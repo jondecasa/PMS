@@ -57,6 +57,7 @@ $out = [];
 foreach (App\\Modules\\Access\\Roles::PERMISSIONS as $v) $out[] = $v;
 foreach (App\\Modules\\Access\\Roles::ROLES as $r) { $out[] = $r['label']; $out[] = $r['description']; }
 foreach (App\\Modules\\Properties\\Models\\Property::TYPES as $v) $out[] = $v;
+foreach (App\\Modules\\Reservations\\Models\\Payment::METHODS as $v) $out[] = $v;
 foreach (App\\Modules\\Payments\\Models\\GuestPayment::STATUS as $v) $out[] = $v;
 foreach (App\\Modules\\Billing\\SubscriptionCharge::STATUS as $v) $out[] = $v;
 foreach (App\\Modules\\GuestEmails\\GuestEmails::KINDS as $k) foreach (App\\Modules\\GuestEmails\\GuestEmails::defaultText($k) as $v) $out[] = $v;

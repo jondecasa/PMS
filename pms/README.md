@@ -119,6 +119,27 @@ En **Configuración → Emails**, por alojamiento, se activan y se redactan los 
 - **Demo:** al regenerar las cuentas de demostración no se envía nada.
 - **Correo de verdad:** hay que configurar `MAIL_MAILER` (SMTP, SES, Postmark…) y `MAIL_FROM_ADDRESS`. Con `MAIL_MAILER=log` los emails solo se escriben en el registro, y la pantalla lo avisa.
 
+## Informes
+
+En **Informes** (permiso `reports.view`: propietario y gerente) aparecen, para el alojamiento elegido en la barra lateral o para todos, y para cualquier rango de fechas (con atajos de mes, trimestre y año):
+
+| Informe | Qué muestra |
+|---|---|
+| Ocupación, ADR y RevPAR | Noches disponibles y vendidas, ocupación, ingresos de alojamiento, ADR y RevPAR. Va por días hasta 62 días y por meses a partir de ahí |
+| Producción por canal | Reservas, noches, ingresos, ADR, % de ingresos y cancelaciones de cada canal |
+| Caja | Lo cobrado por forma de pago y por día, con cada movimiento: hora, reserva, importe y quién lo cobró. Las devoluciones restan |
+| Facturación para la gestoría | Las facturas emitidas con cliente, NIF, base e IVA por tipo y total. Las anuladas aparecen, pero no suman |
+
+- **Cálculo de ingresos:** salen de los precios por noche de cada reserva. Si la reserva no los tiene, se reparte su total entre sus noches.
+  - Cada noche cuenta en el periodo en que cae.
+  - Las cancelaciones no cuentan.
+  - Los importes van con IVA y sin extras. En las OTAs son los que manda el canal, antes de su comisión.
+- **Exportación:** cada informe se descarga en CSV para Excel (`/informes/{informe}.csv`), con `;` y coma decimal.
+- **Registro de cobros:** cada cobro o devolución queda en la tabla `payments` con su forma de pago, el usuario y la hora. Formas de pago: efectivo, datáfono, transferencia, online, cobrado por el canal y otro.
+  - Al cobrar en recepción se elige la forma de pago.
+  - Los pagos con enlace de Stripe entran como «online».
+  - Lo pagado antes de este registro se pasó como «Saldo anterior».
+
 ## Roles y permisos
 
 Cada usuario tiene dos ejes independientes: **qué alojamientos ve** (todos o los asignados) y **qué puede hacer** (su rol). Los permisos están en `app/Modules/Access/Roles.php`. Cada uno es un Gate (`can:reservations.manage`) y se aplica en las rutas web y en la API. La interfaz solo oculta lo que el rol no puede hacer: el servidor vuelve a comprobarlo siempre.
@@ -126,7 +147,7 @@ Cada usuario tiene dos ejes independientes: **qué alojamientos ve** (todos o lo
 | Rol | Puede |
 |---|---|
 | Propietario | Todo, incluida la configuración. Ve siempre todos los alojamientos |
-| Gerente | Recepción y facturación completas, también rectificar y anular. Sin configuración |
+| Gerente | Recepción y facturación completas, también rectificar y anular, e informes. Sin configuración |
 | Recepción | Reservas, check-in/out, cargos, cobros y emitir facturas |
 | Limpieza | Solo el tablero de limpieza, sin nombres ni datos de huéspedes |
 | Contabilidad | Solo facturas: consultar, rectificar y anular |
