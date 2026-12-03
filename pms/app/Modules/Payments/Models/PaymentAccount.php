@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Cuenta de cobro de una sociedad fiscal: Stripe Connect (Standard) o el
+ * Cuenta de cobro de una sociedad fiscal (property_id null) o propia de un
+ * alojamiento (property_id): Stripe Connect (Standard) o el
  * TPV virtual Redsys de su banco. La clave de Redsys va cifrada con la
  * clave propia del cliente y nunca sale del servidor.
  *
@@ -30,6 +31,11 @@ class PaymentAccount extends Model
     public function legalEntity(): BelongsTo
     {
         return $this->belongsTo(LegalEntity::class);
+    }
+
+    public function property(): BelongsTo
+    {
+        return $this->belongsTo(\App\Modules\Properties\Models\Property::class);
     }
 
     public function isActive(): bool

@@ -35,7 +35,7 @@ class SettingsController extends Controller
             'properties' => Property::with(['units' => fn ($q) => $q->withCount(['reservations as upcoming_count' => fn ($r) => $r->upcoming()])])
                 ->orderBy('name')->get()
                 ->map(fn (Property $p) => [
-                    ...$p->only('id', 'name', 'type', 'legal_entity_id', 'ses_establishment_code', 'address', 'city', 'province'),
+                    ...$p->only('id', 'name', 'type', 'legal_entity_id', 'ses_establishment_code', 'address', 'city', 'province', 'invoice_prefix'),
                     'units' => $p->units->map(fn (Unit $u) => [
                         ...$u->only('id', 'name', 'unit_type_id', 'base_rate', 'maintenance', 'maintenance_reason', 'housekeeping_status', 'upcoming_count'),
                         'maintenance_since' => $u->maintenance_since?->toDateString(),
@@ -56,21 +56,31 @@ class SettingsController extends Controller
             'permissions' => collect(Roles::ROLES)->map(fn ($r, $k) => Roles::permissionsOf($k)),
             'permission_labels' => Roles::PERMISSIONS,
             'subscription' => $this->subscription(),
-            // Cobros a huéspedes: cuenta de cobro por sociedad (sin la clave de Redsys).
-            'payment_accounts' => LegalEntity::orderBy('name')->get()->map(function (LegalEntity $e) {
-                $a = \App\Modules\Payments\Models\PaymentAccount::where('legal_entity_id', $e->id)->first();
+            // Cobros a huéspedes: cuenta general de cada sociedad y, por alojamiento, su cuenta propia si la tiene.
+            'payment_accounts' => LegalEntity::with(['properties' => fn ($q) => $q->orderBy('name')])->orderBy('name')->get()->map(function (LegalEntity $e) {
+                $accounts = \App\Modules\Payments\Models\PaymentAccount::where('legal_entity_id', $e->id)->get();
 
                 return [
                     'entity' => $e->only('id', 'name', 'tax_id'),
-                    'account' => $a ? [
-                        ...$a->only('provider', 'status', 'stripe_account_id', 'redsys_merchant_code', 'redsys_terminal', 'environment'),
-                        'summary' => $a->summary(),
-                        'has_secret' => $a->provider === 'redsys' && $a->getRawOriginal('redsys_secret') !== null,
-                    ] : null,
+                    'account' => $this->accountData($accounts->firstWhere('property_id', null)),
+                    'properties' => $e->properties->map(fn (Property $p) => [
+                        'property' => $p->only('id', 'name'),
+                        'account' => $this->accountData($accounts->firstWhere('property_id', $p->id)),
+                    ])->values(),
                 ];
             }),
             'payments_mode' => config('services.stripe.secret') ? 'stripe' : 'simulated',
         ]);
+    }
+
+    /** Datos de una cuenta de cobro para la interfaz (sin la clave de Redsys). */
+    private function accountData(?\App\Modules\Payments\Models\PaymentAccount $a): ?array
+    {
+        return $a ? [
+            ...$a->only('provider', 'status', 'stripe_account_id', 'redsys_merchant_code', 'redsys_terminal', 'environment'),
+            'summary' => $a->summary(),
+            'has_secret' => $a->provider === 'redsys' && $a->getRawOriginal('redsys_secret') !== null,
+        ] : null;
     }
 
     /** Suscripción del cliente: su tarifa (la que contrató), uso actual e histórico mensual. */
@@ -150,14 +160,14 @@ class SettingsController extends Controller
 
     public function updateProperty(Request $request, Property $property): RedirectResponse
     {
-        $property->update($this->propertyData($request));
+        $property->update($this->propertyData($request, $property));
 
         return back()->with('success', 'Alojamiento actualizado.');
     }
 
-    private function propertyData(Request $request): array
+    private function propertyData(Request $request, ?Property $property = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => ['required', 'string', 'max:160'],
             'type' => ['required', Rule::in(array_keys(Property::TYPES))],
             'legal_entity_id' => ['required', 'uuid', $this->ownedBy(LegalEntity::class)],
@@ -165,7 +175,16 @@ class SettingsController extends Controller
             'address' => ['nullable', 'string', 'max:200'],
             'city' => ['nullable', 'string', 'max:100'],
             'province' => ['nullable', 'string', 'max:100'],
-        ]);
+            // Serie de facturas propia (PAJ-S2026-000001). Vacío = serie general de la sociedad.
+            'invoice_prefix' => ['nullable', 'string', 'regex:/^[A-Za-z0-9]{1,6}$/', function (string $a, mixed $v, Closure $fail) use ($property) {
+                if ($v && Property::whereRaw('upper(invoice_prefix) = ?', [strtoupper((string) $v)])->when($property, fn ($q) => $q->whereKeyNot($property->id))->exists()) {
+                    $fail('Otro alojamiento ya usa ese prefijo.');
+                }
+            }],
+        ], ['invoice_prefix.regex' => 'De 1 a 6 letras o números, sin espacios ni guiones.']);
+        $data['invoice_prefix'] = ! empty($data['invoice_prefix']) ? strtoupper($data['invoice_prefix']) : null;
+
+        return $data;
     }
 
     // ---------- tipologías (catálogo de la cuenta) ----------

@@ -22,68 +22,111 @@ interface Sub {
 
 // ---------- cobros a huéspedes ----------
 
+interface PayAccount {
+  provider: 'stripe' | 'redsys'; status: 'pending' | 'active' | 'disabled'; stripe_account_id: string | null
+  redsys_merchant_code: string | null; redsys_terminal: string | null; environment: 'test' | 'live'; summary: string; has_secret: boolean
+}
 interface PayItem {
   entity: { id: string; name: string; tax_id: string | null }
-  account: null | {
-    provider: 'stripe' | 'redsys'; status: 'pending' | 'active' | 'disabled'; stripe_account_id: string | null
-    redsys_merchant_code: string | null; redsys_terminal: string | null; environment: 'test' | 'live'; summary: string; has_secret: boolean
-  }
+  account: PayAccount | null
+  properties: { property: { id: string; name: string }; account: PayAccount | null }[]
 }
 
 /**
- * Dónde cobra cada sociedad los pagos con tarjeta de sus huéspedes. El dinero
- * va directo a su cuenta; el PMS no cobra comisión.
+ * Dónde cobra cada sociedad (y, si se quiere, cada alojamiento) los pagos con
+ * tarjeta de sus huéspedes. El dinero va directo a su cuenta; el PMS no cobra comisión.
  */
 function GuestPaymentAccounts({ items, mode }: { items: PayItem[]; mode: 'stripe' | 'simulated' }) {
   return (
     <section className="settings">
       <p className="muted">
         Cada sociedad cobra en su propia cuenta: <b>Stripe</b> (conectas tu cuenta de Stripe) o <b>Redsys</b> (el TPV virtual que te da tu banco).
+        Un alojamiento puede tener además <b>su propia cuenta</b> (por ejemplo, su TPV): entonces cobra en ella y no en la de su sociedad.
         El dinero de tus huéspedes va directo a tu banco. El PMS no lo toca ni cobra comisión.
       </p>
       {mode === 'simulated' && <p className="banner warn-banner">Stripe en modo simulado (sin STRIPE_SECRET): la conexión y los pagos con Stripe se simulan. Redsys puede usar su entorno de pruebas real.</p>}
-      <div className="cards">
-        {items.map(it => <PayAccountCard key={it.entity.id} it={it} />)}
-      </div>
+      {items.map(it => (
+        <article key={it.entity.id} className="card">
+          <header>
+            <div>
+              <h2>{it.entity.name}</h2>
+              <p className="muted small">NIF {it.entity.tax_id ?? '—'} · cuenta general de la sociedad</p>
+            </div>
+            <PayStatus a={it.account} />
+          </header>
+          <PayAccountEditor a={it.account} base={`/configuracion/cobros/${it.entity.id}`} />
+          {it.properties.length > 0 && (
+            <div className="pay-props">
+              <h3 className="small muted">Alojamientos de esta sociedad</h3>
+              {it.properties.map(p => <PropertyPayRow key={p.property.id} p={p} entityAccount={it.account} />)}
+            </div>
+          )}
+        </article>
+      ))}
     </section>
   )
 }
 
-function PayAccountCard({ it }: { it: PayItem }) {
-  const a = it.account
+function PayStatus({ a }: { a: PayAccount | null }) {
+  const active = a?.status === 'active'
+  return (
+    <span className={`charge-st ${active ? 'paid' : a?.status === 'pending' ? 'open' : ''}`}>
+      {active ? 'Cobrando' : a?.status === 'pending' ? 'Alta pendiente' : 'Sin configurar'}
+    </span>
+  )
+}
+
+/** Un alojamiento: usa la cuenta de su sociedad o tiene una propia. */
+function PropertyPayRow({ p, entityAccount }: { p: PayItem['properties'][number]; entityAccount: PayAccount | null }) {
+  const own = p.account && p.account.status !== 'disabled' ? p.account : null
+  const [open, setOpen] = useState(false)
+  const base = `/configuracion/cobros/alojamiento/${p.property.id}`
+  return (
+    <div className="pay-prop">
+      <div className="row gap wrap pay-prop-head">
+        <b>{p.property.name}</b>
+        {own
+          ? <><PayStatus a={own} /><span className="small">Cuenta propia · {own.summary}</span></>
+          : <span className="small muted">Cobra en la cuenta de la sociedad{entityAccount?.status === 'active' ? ` (${entityAccount.summary})` : ' (sin configurar)'}</span>}
+        <span className="spacer" />
+        {own
+          ? <button className="btn sm ghost" onClick={() => confirm(`¿Quitar la cuenta propia de ${p.property.name}? Volverá a cobrar en la de su sociedad.`) && router.delete(base, { preserveScroll: true })}>Usar la de la sociedad</button>
+          : !open && <button className="btn sm ghost" onClick={() => setOpen(true)}>Cuenta propia…</button>}
+      </div>
+      {(own || open) && <PayAccountEditor a={own} base={base} onCancel={own ? undefined : () => setOpen(false)} compact />}
+    </div>
+  )
+}
+
+/** Alta o cambio de una cuenta de cobro (Stripe o Redsys) en la ruta base indicada. */
+function PayAccountEditor({ a, base, onCancel, compact }: { a: PayAccount | null; base: string; onCancel?: () => void; compact?: boolean }) {
   const [choice, setChoice] = useState<'stripe' | 'redsys' | null>(null)
   const f = useForm({
     merchant_code: a?.redsys_merchant_code ?? '', terminal: a?.redsys_terminal ?? '1', secret: '', environment: a?.environment ?? 'test', use_test: false,
   })
   const active = a?.status === 'active'
+  const configured = a && a.status !== 'disabled'
   const saveRedsys = (useTest: boolean) => {
     f.transform(d => ({ ...d, use_test: useTest }))
-    f.put(`/configuracion/cobros/${it.entity.id}/redsys`, { preserveScroll: true, onSuccess: () => setChoice(null) })
+    f.put(`${base}/redsys`, { preserveScroll: true, onSuccess: () => setChoice(null) })
   }
 
   return (
-    <article className="card">
-      <header>
-        <div>
-          <h2>{it.entity.name}</h2>
-          <p className="muted small">NIF {it.entity.tax_id ?? '—'}</p>
-        </div>
-        <span className={`charge-st ${active ? 'paid' : a?.status === 'pending' ? 'open' : ''}`}>
-          {active ? 'Cobrando' : a?.status === 'pending' ? 'Alta pendiente' : 'Sin configurar'}
-        </span>
-      </header>
-      {a && a.status !== 'disabled' && <p className="small">{a.summary}</p>}
-
-      {(!a || a.status === 'disabled' || choice) ? (
+    <div className={compact ? 'pay-editor compact' : 'pay-editor'}>
+      {configured && !compact && <p className="small">{a.summary}</p>}
+      {(!configured || choice) ? (
         <>
-          <div className="seg" role="radiogroup" aria-label="Pasarela">
-            <button className={`btn sm ghost ${choice === 'stripe' ? 'on' : ''}`} onClick={() => setChoice('stripe')}>Stripe</button>
-            <button className={`btn sm ghost ${choice === 'redsys' ? 'on' : ''}`} onClick={() => setChoice('redsys')}>Redsys</button>
+          <div className="row gap wrap">
+            <div className="seg" role="radiogroup" aria-label="Pasarela">
+              <button className={`btn sm ghost ${choice === 'stripe' ? 'on' : ''}`} onClick={() => setChoice('stripe')}>Stripe</button>
+              <button className={`btn sm ghost ${choice === 'redsys' ? 'on' : ''}`} onClick={() => setChoice('redsys')}>Redsys</button>
+            </div>
+            {(choice || onCancel) && <button className="btn sm ghost" onClick={() => { setChoice(null); if (!configured) onCancel?.() }}>Cancelar</button>}
           </div>
           {choice === 'stripe' && (
             <div className="role-box">
               <p className="role-help">Te llevamos a Stripe para conectar tu cuenta (o crearla): datos de la empresa e IBAN. Las comisiones de Stripe las cobra Stripe; el PMS no añade ninguna.</p>
-              <button className="btn sm primary" onClick={() => router.post(`/configuracion/cobros/${it.entity.id}/stripe`)}>Conectar con Stripe</button>
+              <button className="btn sm primary" onClick={() => router.post(`${base}/stripe`)}>Conectar con Stripe</button>
             </div>
           )}
           {choice === 'redsys' && (
@@ -110,13 +153,13 @@ function PayAccountCard({ it }: { it: PayItem }) {
       ) : (
         <div className="row gap wrap">
           {a?.provider === 'stripe' && a.status === 'pending' && (
-            <button className="btn sm primary" onClick={() => router.post(`/configuracion/cobros/${it.entity.id}/stripe`)}>Completar alta en Stripe</button>
+            <button className="btn sm primary" onClick={() => router.post(`${base}/stripe`)}>Completar alta en Stripe</button>
           )}
           <button className="btn sm ghost" onClick={() => setChoice(a?.provider ?? 'stripe')}>Cambiar</button>
-          {active && <button className="btn sm ghost" onClick={() => router.delete(`/configuracion/cobros/${it.entity.id}`, { preserveScroll: true })}>Desactivar</button>}
+          {active && !compact && <button className="btn sm ghost" onClick={() => router.delete(base, { preserveScroll: true })}>Desactivar</button>}
         </div>
       )}
-    </article>
+    </div>
   )
 }
 
@@ -245,7 +288,7 @@ interface PUnit {
   id: string; name: string; unit_type_id: string; base_rate: string | null; maintenance: boolean; maintenance_reason: string | null
   maintenance_since: string | null; housekeeping_status: string; upcoming_count: number
 }
-interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; units: PUnit[] }
+interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; invoice_prefix: string | null; units: PUnit[] }
 interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[] }
 
 interface Role { label: string; description: string }
@@ -306,6 +349,7 @@ function Properties({ properties, entities, types, unit_types }: Props) {
               <h2>{p.name}</h2>
               <p className="muted small">
                 {types[p.type]} · {entities.find(e => e.id === p.legal_entity_id)?.name ?? 'sin sociedad'}{p.city ? ` · ${p.city}` : ''} · SES {p.ses_establishment_code || 'sin código'}
+                {p.invoice_prefix && ` · serie de facturas ${p.invoice_prefix}`}
                 {' · '}{p.units.length} {p.units.length === 1 ? 'unidad' : 'unidades'}
                 {p.units.some(u => u.maintenance) && <> · <span className="mnt-tag">{p.units.filter(u => u.maintenance).length} en mantenimiento</span></>}
               </p>
@@ -473,6 +517,7 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
   const f = useForm({
     name: p?.name ?? '', type: p?.type ?? 'hotel', legal_entity_id: p?.legal_entity_id ?? entities[0]?.id ?? '',
     ses_establishment_code: p?.ses_establishment_code ?? '', address: p?.address ?? '', city: p?.city ?? '', province: p?.province ?? '',
+    invoice_prefix: p?.invoice_prefix ?? '',
   })
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -499,6 +544,11 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
         <label className="span2">Dirección<input value={f.data.address} onChange={e => f.setData('address', e.target.value)} /></label>
         <label>Localidad<input value={f.data.city} onChange={e => f.setData('city', e.target.value)} /></label>
         <label>Provincia<input value={f.data.province} onChange={e => f.setData('province', e.target.value)} /></label>
+        <label>Prefijo de facturas (opcional)
+          <input value={f.data.invoice_prefix} maxLength={6} onChange={e => f.setData('invoice_prefix', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="PAJ" />
+          <small className="muted">{f.data.invoice_prefix ? `Sus facturas: ${f.data.invoice_prefix}-S${new Date().getFullYear()}-000001` : 'Vacío: usa la serie general de su sociedad'}</small>
+          <Err m={f.errors.invoice_prefix} />
+        </label>
       </div>
       <div className="row gap">
         <button className="btn primary" disabled={f.processing}>Guardar</button>
