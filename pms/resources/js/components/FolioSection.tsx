@@ -70,6 +70,12 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
             </tr>
           ))}
           <tr className="sub"><td>{t('Pagado')}</td><td className="num">−{eur(r.paid)}</td></tr>
+          {r.payments?.map(p => (
+            <tr key={p.id} className="pay-line">
+              <td><small className="muted">{new Date(p.paid_at).toLocaleString(intlLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · {p.method_label}{p.note ? ` · ${p.note}` : ''}{p.user ? ` · ${p.user}` : ''}</small></td>
+              <td className="num"><small className="muted">{eur(p.amount)}</small></td>
+            </tr>
+          ))}
           <tr className="tot"><td>{t('Pendiente')}</td><td className="num">{eur(Math.max(0, balance))}</td></tr>
         </tbody>
       </table>
