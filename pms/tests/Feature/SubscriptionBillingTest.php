@@ -99,7 +99,7 @@ class SubscriptionBillingTest extends TestCase
                 ->where('subscription.quote.per_unit', '15.50')
                 ->where('subscription.annual.discount', '55.80')
                 ->where('subscription.price_list.floor_per_unit', '4.00')
-                ->where('subscription.newer_price_list', null));
+                ->where('subscription.newer_price_list.version', config('billing.current'))); // contrató con 2026-12: se le avisa de la nueva sin cambiarle el precio
     }
 
     public function test_la_pagina_publica_de_precios_usa_la_tarifa_vigente(): void
@@ -109,6 +109,6 @@ class SubscriptionBillingTest extends TestCase
             ->assertInertia(fn (Assert $p) => $p->component('Pricing')
                 ->where('price_list.version', config('billing.current'))
                 ->where('examples.0.units', 5)
-                ->where('examples.0.monthly', '49.00'));
+                ->where('examples.0.monthly', '147.98')); // 99 + 10 + 9,90 + 9,80 + 9,69 + 9,59 (5 habitaciones)
     }
 }

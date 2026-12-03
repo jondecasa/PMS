@@ -355,7 +355,7 @@ code { font-size: 13px; background: var(--panel); padding: 1px 5px; border-radiu
 .prop-select { display: grid; gap: 4px; padding: 0 6px; color: #cfe3e8 }
 .prop-select span { font-size: 12px; opacity: .8 }
 .prop-select select { background: rgb(255 255 255 / .1); color: #fff; border-color: rgb(255 255 255 / .25); font-weight: 600 }
-.prop-select option { color: #13293d }
+.prop-select option { color: #fff; background: #0f4c5c } /* lista desplegable: legible en claro y en oscuro */
 .prop-single { padding: 0 6px; font-size: 13px; font-weight: 600; color: #cfe3e8 }
 .prop-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: var(--brand-soft); color: var(--brand); margin-right: 4px }
 .prow { position: absolute; left: 0; right: 0; background: var(--brand); color: var(--brand-ink) }
@@ -470,3 +470,8 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .pricing-body { padding: clamp(20px, 4vw, 48px) max(5vw, 16px); display: grid; gap: 28px; max-width: 1100px }
 .tiers-table { max-width: 520px }
 @media (max-width: 600px) { .calc-input, .calc-result { grid-template-columns: 1fr } }
+
+/* ---------- ventana centrada (nueva reserva) ---------- */
+.modal { width: min(640px, 100%); max-height: calc(100vh - 32px); background: var(--bg); border-radius: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; animation: pop .18s ease-out }
+.modal > form { display: flex; flex-direction: column; min-height: 0 }
+.modal .dr-body { overflow: auto }

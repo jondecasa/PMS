@@ -34,6 +34,30 @@ export function quote(pl: PriceListData, units: number) {
 
 const MAX = 200
 
+/**
+ * Agrupa para mostrar: las líneas de una sola unidad seguidas (escalado
+ * habitación a habitación) se ven como un tramo "1–30, de 10 € a 7,05 €".
+ */
+export function groupLines(lines: { from: number; to: number; units: number; price: number; subtotal: number }[]) {
+  const out: { from: number; to: number; units: number; priceFrom: number; priceTo: number; subtotal: number }[] = []
+  for (const l of lines) {
+    const prev = out[out.length - 1]
+    if (prev && l.units === 1 && prev.to === l.from - 1 && prev.units === prev.to - prev.from + 1 && lines.find(x => x.from === prev.from)?.units === 1) {
+      Object.assign(prev, { to: l.to, units: prev.units + 1, priceTo: l.price, subtotal: Math.round((prev.subtotal + l.subtotal) * 100) / 100 })
+    } else {
+      out.push({ from: l.from, to: l.to, units: l.units, priceFrom: l.price, priceTo: l.price, subtotal: l.subtotal })
+    }
+  }
+  return out
+}
+
+export function lineLabel(g: ReturnType<typeof groupLines>[number]) {
+  const range = g.from === g.to ? `Unidad ${g.from}` : `Unidades ${g.from}–${g.to}`
+  return g.priceFrom === g.priceTo
+    ? `${range} · ${g.units} × ${eur(g.priceFrom)}`
+    : `${range} · escalado de ${eur(g.priceFrom)} a ${eur(g.priceTo)}`
+}
+
 export default function PricingCalculator({ pl, initial = 20, current }: { pl: PriceListData; initial?: number; current?: number }) {
   const [units, setUnits] = useState(initial)
   const q = quote(pl, units)
@@ -58,9 +82,9 @@ export default function PricingCalculator({ pl, initial = 20, current }: { pl: P
       <table className="folio calc-lines">
         <tbody>
           <tr><td>Cuota fija</td><td className="num">{eur(pl.base_fee)}</td></tr>
-          {q.lines.map(l => (
+          {groupLines(q.lines).map(l => (
             <tr key={l.from}>
-              <td>Unidades {l.from}–{l.to} · {l.units} × {eur(l.price)}</td>
+              <td>{lineLabel(l)}</td>
               <td className="num">{eur(l.subtotal)}</td>
             </tr>
           ))}

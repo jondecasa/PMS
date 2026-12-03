@@ -21,9 +21,24 @@
 
 return [
 
-    'current' => '2026-12',
+    'current' => '2026-12-v2',
 
     'price_lists' => [
+        // Fijo de 99 € + escalado habitación a habitación: la 1.ª a 10 €, cada
+        // una ~0,10 € menos (6 € repartidos en 59 pasos) hasta la 60.ª a 4 €,
+        // y desde ahí todas a 4 € (suelo). En lugar de 60 tramos a mano, se
+        // generan con 'linear'.
+        '2026-12-v2' => [
+            'name' => 'Tarifa diciembre 2026 (escalado 10 € → 4 €)',
+            'currency' => 'EUR',
+            'base_fee' => '99.00',
+            'floor_per_unit' => '4.00',
+            'linear' => ['first' => '10.00', 'last' => '4.00', 'until_unit' => 60],
+            'annual_discount' => '0.15',
+            'vat_rate' => '21.00',
+        ],
+
+        // Primera tarifa (sustituida antes de tener clientes reales; se conserva como histórico).
         '2026-12' => [
             'name' => 'Tarifa diciembre 2026',
             'currency' => 'EUR',
