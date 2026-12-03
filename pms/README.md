@@ -181,6 +181,26 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 - `TENANT_MASTER_KEY` propia, o un KMS (pendiente: driver `kms`).
 - Cada celda tiene su propio Redis, su cola y su almacenamiento de ficheros.
 
+## Suscripción (lo que paga cada cliente por el PMS)
+
+La cuota es un fijo por cuenta más un precio por unidad (habitación, apartamento, cama o parcela) en **tramos graduados**. Las tarifas están en `config/billing.php` y la lógica en `app/Modules/Billing/PriceList.php`.
+
+| Tarifa 2026-12 | Precio sin IVA |
+|---|---|
+| Fijo por cuenta | 19 €/mes |
+| Unidades 1–10 | 6,00 €/unidad |
+| Unidades 11–30 | 5,00 €/unidad |
+| Unidades 31–60 | 4,50 €/unidad |
+| Desde la 61 | 4,00 €/unidad (suelo) |
+
+- Cada unidad paga el precio de su tramo. Crecer nunca abarata la factura total, pero sí baja el precio medio por unidad, que se acerca a 4 € sin cruzarlo. Ejemplos: 8 unidades, 67 €/mes; 40, 224 €; 100, 474 €.
+- **Suelo garantizado:** la tarifa no carga si un tramo baja del suelo, si un precio sube con el volumen o si el último tramo tiene límite. Una prueba recorre de 1 a 1.000 unidades.
+- **Tarifas versionadas:** cada cliente guarda en el directorio la versión con la que contrató, y se le respeta. Para cambiar precios se añade una versión nueva y se marca como `current`.
+- **Pago anual:** 15 % de descuento.
+- **Medición:** `php artisan billing:snapshot [--period=AAAA-MM]` cuenta las unidades de todos los alojamientos de cada cliente de la celda y guarda la foto del mes en el directorio (`usage_snapshots`). Es idempotente. Un cliente con problemas no bloquea a los demás.
+- **Pantallas:** el propietario ve su cuota en Configuración → Suscripción, con un simulador. La web pública de precios está en `/precios`, en el dominio central.
+- **Pendiente:** el cobro (Stripe Billing o remesas SEPA a partir de las fotos mensuales) y la factura de la suscripción al cliente.
+
 ## Facturación con Verifactu
 
 Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.000 € en hostelería) o completa (F1, con nombre y NIF del cliente). Entran el alojamiento al 10 % y los extras con su tipo de IVA.

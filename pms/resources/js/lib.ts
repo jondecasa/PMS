@@ -129,7 +129,8 @@ export const nightsOf = (r: Pick<Reservation, 'arrival' | 'departure'>) => fromI
 
 export const eur = (v: number | string) => {
   const n = typeof v === 'string' ? parseFloat(v) : v
-  return n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 ? 2 : 0 })
+  // useGrouping 'always': en español, sin esto "5650 €" no lleva separador de miles.
+  return n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 ? 2 : 0, useGrouping: 'always' } as unknown as Intl.NumberFormatOptions)
 }
 
 /** Misma regla que el servidor (Pricing): +20 % las noches de viernes y sábado. Solo para mostrar el presupuesto. */
