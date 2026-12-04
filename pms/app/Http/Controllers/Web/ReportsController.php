@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Informes: ocupación, ADR y RevPAR; producción por canal; caja; facturación para la gestoría. */
 class ReportsController extends Controller
 {
-    public const REPORTS = ['ocupacion', 'canales', 'caja', 'facturacion'];
+    public const REPORTS = ['ocupacion', 'canales', 'caja', 'facturacion', 'tasa'];
 
     public function __construct(private Reports $reports, private PropertyAccess $access) {}
 
@@ -69,6 +69,7 @@ class ReportsController extends Controller
         [$from, $to] = match ($report) {
             'caja' => [$today, $today],
             'facturacion' => [$today->subMonthNoOverflow()->startOfMonth(), $today->subMonthNoOverflow()->endOfMonth()],
+            'tasa' => [$today->startOfQuarter()->subQuarterNoOverflow(), $today->startOfQuarter()->subDay()], // trimestre pasado
             default => [$today->startOfMonth(), $today->endOfMonth()],
         };
         $from = $data['from'] ?? $from->toDateString();
@@ -87,6 +88,7 @@ class ReportsController extends Controller
             'canales' => $this->reports->channels($ids, $from, $to),
             'caja' => $this->reports->cash($ids, $from, $to),
             'facturacion' => $this->reports->invoices($ids, $from, $to),
+            'tasa' => $this->reports->touristTax($ids, $from, $to),
         };
     }
 
@@ -119,15 +121,26 @@ class ReportsController extends Controller
                 [
                     __('Fecha'), __('Número'), __('Tipo'), __('Rectifica a'), __('Emisor'), __('NIF emisor'), __('Cliente'), __('NIF cliente'),
                     ...collect($d['rates'])->flatMap(fn ($r) => [__('Base :rate %', ['rate' => $r]), __('IVA :rate %', ['rate' => $r])])->all(),
-                    __('Base imponible'), __('Cuota IVA'), __('Total'), __('Estado'),
+                    __('Base imponible'), __('Cuota IVA'), __('No sujeto a IVA'), __('Total'), __('Estado'),
                 ],
                 array_map(fn ($r) => [
                     CarbonImmutable::parse($r['issue_date'])->format('d/m/Y'), $r['number'], $r['type'], $r['rectifies'], $r['entity'], $r['entity_tax_id'],
                     $r['customer'], $r['customer_tax_id'],
                     ...collect($d['rates'])->flatMap(fn ($rate) => [$r['by_rate'][$rate]['base'] ?? '0.00', $r['by_rate'][$rate]['vat'] ?? '0.00'])->all(),
-                    $r['base'], $r['vat'], $r['total'],
+                    $r['base'], $r['vat'], $r['not_subject'], $r['total'],
                     ['issued' => __('Emitida'), 'rectified' => __('Rectificada'), 'voided' => __('Anulada')][$r['status']] ?? $r['status'],
                 ], $d['rows']),
+            ],
+            'tasa' => [
+                [__('Llegada'), __('Salida'), __('Reserva'), __('Titular'), __('Alojamiento'), __('Unidad'), __('Personas'), __('Exentas'), __('Noches gravadas'), __('Estancias'), __('Importe'), __('Facturada')],
+                [
+                    ...array_map(fn ($r) => [
+                        CarbonImmutable::parse($r['arrival'])->format('d/m/Y'), CarbonImmutable::parse($r['departure'])->format('d/m/Y'),
+                        $r['code'], $r['holder'], $r['property'], $r['unit'], $r['persons'], $r['exempt'], $r['taxable_nights'], $r['stays'], $r['amount'],
+                        $r['invoiced'] ? __('Sí') : __('No'),
+                    ], $d['rows']),
+                    [__('Total'), '', '', '', '', '', $d['totals']['persons'], $d['totals']['exempt'], '', $d['totals']['stays'], $d['totals']['amount'], ''],
+                ],
             ],
         };
     }

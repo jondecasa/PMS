@@ -158,6 +158,8 @@ class FrontDeskController extends Controller
                 ->orderBy('created_at')->get(['id', 'number', 'type', 'total', 'status', 'issue_date']),
             // Dividir la cuenta: lo que ya está en una factura y lo que queda.
             'stay_invoice_id' => $reservation->stay_invoice_id,
+            // Tasa turística: lo que saldría ahora (estimación) y si ya está en la ficha.
+            'tourist_tax' => ($tt = app(\App\Modules\TouristTax\TouristTax::class)->calculate($reservation)) ? $tt + ['charged' => (bool) app(\App\Modules\TouristTax\TouristTax::class)->charge($reservation)] : null,
             'pending_total' => number_format(($pend['stay'] ? (float) $reservation->total : 0) + (float) $pend['charges']->sum('amount'), 2, '.', ''),
             'can_invoice' => ! $reservation->invoice_id && ($pend['stay'] || $pend['charges']->isNotEmpty())
                 && in_array($reservation->status, [Reservation::CONFIRMED, Reservation::CHECKED_IN, Reservation::CHECKED_OUT], true)

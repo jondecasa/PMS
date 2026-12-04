@@ -229,6 +229,32 @@ En **Informes** (permiso `reports.view`: propietario y gerente) aparecen, para e
   - Los pagos con enlace de Stripe entran como «online».
   - Lo pagado antes de este registro se pasó como «Saldo anterior».
 
+## Tasa turística
+
+En **Configuración → Tasa turística** cada alojamiento elige su comunidad y pone el importe por persona y noche de su categoría (`App\Modules\TouristTax\TouristTax`).
+
+- **Reglas de cada comunidad** (se cargan al elegirla y se pueden ajustar):
+
+| Comunidad | Tope de noches | Exentos | Reducciones |
+|---|---|---|---|
+| Cataluña (IEET) | 7 | menores de 17 | — |
+| Illes Balears (ITS) | — | menores de 16 | 50 % desde la 9.ª noche; 75 % en temporada baja (nov–abr) |
+| Galicia (municipal) | 5 | menores de 18 | — |
+| Otra | a mano | a mano | a mano |
+
+  El importe cambia con la categoría, el municipio y los años: lo pone el dueño (confirmado con su gestoría). No viene precargado.
+- **Cálculo:** personas que pagan × noches gravadas × importe, noche a noche (las reducciones se aplican a cada noche).
+  - Con los huéspedes registrados, la edad de cada uno el día de llegada decide quién está exento.
+  - Antes del check-in se estima con los adultos de la reserva (los niños, exentos).
+- **En la ficha:** va como un cargo propio (`tasa_turistica`) con el detalle del cálculo (`charges.tax_detail`).
+  - Se calcula sola en el check-in, al facturar todo lo pendiente y en la salida (que exige cobrarla). También a mano: «Añadir a la ficha» / «Actualizar en la ficha».
+  - Mientras no esté facturada se ajusta sola si cambian fechas o huéspedes; al cancelar la reserva se quita. Facturada, queda fija.
+- **En la factura:** línea **no sujeta a IVA** (`invoice_lines.not_subject`). No entra en la base imponible y sale aparte en los totales.
+  - Verifactu: un `DetalleDesglose` con `CalificacionOperacion` N1 y el importe en `BaseImponibleOimporteNoSujeto`.
+  - TicketBAI: `NoSujeta` con causa `OT`.
+  - El informe de facturación para la gestoría lleva una columna «No sujeto a IVA».
+- **Liquidación:** Informes → Tasa turística (por defecto, el trimestre pasado). Las estancias con llegada en el periodo (el impuesto se devenga al empezar la estancia), con personas, exentas, noches gravadas, estancias (persona × noche), importe y si está facturada. Totales por alojamiento y descarga en CSV.
+
 ## Cierre de caja (por turno y usuario)
 
 En **Caja** (permiso `folio.manage`) cada usuario lleva su turno de caja en cada alojamiento (`App\Modules\Cash\CashDrawer`):

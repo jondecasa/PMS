@@ -6,6 +6,7 @@ import ChannelsSettings, { type ChannelsData } from '../components/ChannelsSetti
 import GuestEmailsSettings, { type GuestEmailsData } from '../components/GuestEmailsSettings'
 import BookingSettings, { type BookingSettingsData } from '../components/BookingSettings'
 import ProductsSettings, { type ProductsData } from '../components/ProductsSettings'
+import TouristTaxSettings, { type TouristTaxData } from '../components/TouristTaxSettings'
 import { eur } from '../lib'
 import { UnitPhotosPanel, type Photo } from '../components/UnitPhotos'
 import PricingCalculator, { groupLines, lineLabel, type PriceListData } from '../components/PricingCalculator'
@@ -331,10 +332,11 @@ interface Props {
   guest_emails: GuestEmailsData
   booking: BookingSettingsData
   products: ProductsData
+  tourist_tax: TouristTaxData
   amenities: Record<string, string>
 }
 
-const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', tarifas: 'Tarifas', productos: 'Productos', canales: 'Canales', emails: 'Emails', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
+const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', tarifas: 'Tarifas', productos: 'Productos', tasa: 'Tasa turística', canales: 'Canales', emails: 'Emails', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
 type Tab = keyof typeof TAB_LABEL
 const TABS = Object.keys(TAB_LABEL) as Tab[]
 
@@ -351,6 +353,7 @@ export default function Settings(props: Props) {
       {tab === 'alojamientos' && <Properties {...props} />}
       {tab === 'tarifas' && <RatesSettings rates={props.rates} types={props.unit_types} />}
       {tab === 'productos' && <ProductsSettings data={props.products} />}
+      {tab === 'tasa' && <TouristTaxSettings data={props.tourist_tax} />}
       {tab === 'canales' && <ChannelsSettings data={props.channels} />}
       {tab === 'emails' && <GuestEmailsSettings data={props.guest_emails} />}
       {tab === 'web' && <BookingSettings data={props.booking} />}

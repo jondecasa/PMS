@@ -63,6 +63,11 @@ class Invoicing
             throw new InvoicingError(__('La reserva ya está facturada entera. Para cambiarla, emite una rectificativa.'));
         }
 
+        // Facturando todo lo pendiente, la tasa turística se pone al día antes.
+        if ($pick === null) {
+            app(\App\Modules\TouristTax\TouristTax::class)->sync($r, $userId);
+            $r->refresh();
+        }
         [$stay, $charges] = $this->picked($r, $pick);
         $lines = $this->linesFor($r, $stay, $charges);
         $this->assertInvoiceable($lines, $type, $customer);
@@ -139,6 +144,9 @@ class Invoicing
     {
         $group->loadMissing('property.legalEntity');
         $entity = $group->property->legalEntity ?? throw new InvoicingError(__('El alojamiento no tiene sociedad fiscal asignada.'));
+        foreach ($group->activeReservations()->whereNull('invoice_id')->get() as $room) {
+            app(\App\Modules\TouristTax\TouristTax::class)->sync($room, $userId);
+        }
         $rooms = $group->activeReservations()->with('unit', 'ratePlan')->get()->sortBy(fn ($r) => [$r->unit?->sort, $r->unit?->name])->values();
         if ($rooms->isEmpty()) {
             throw new InvoicingError(__('El grupo no tiene habitaciones que facturar.'));
@@ -214,6 +222,7 @@ class Invoicing
                 'unit_price' => bcmul((string) $l->unit_price, '-1', 2),
                 'amount' => bcmul((string) $l->amount, '-1', 2),
                 'vat_rate' => (string) $l->vat_rate,
+                'not_subject' => (bool) $l->not_subject,
                 // Base y cuota exactas de la original, en negativo (sin recalcular: ni un céntimo de diferencia).
                 'base' => bcmul((string) $l->base, '-1', 2),
                 'vat' => bcmul((string) $l->vat, '-1', 2),
@@ -299,6 +308,8 @@ class Invoicing
                 'unit_price' => (string) $c->unit_price,
                 'amount' => (string) $c->amount,
                 'vat_rate' => (string) $c->vat_rate,
+                // La tasa turística va en la factura, pero no sujeta a IVA.
+                'not_subject' => $c->category === \App\Modules\TouristTax\TouristTax::CATEGORY,
             ];
         }
 
@@ -375,7 +386,7 @@ class Invoicing
             'customer_address' => $customer['address'] ?? null,
             'customer_country' => $customer['country'] ?? (isset($customer['tax_id']) ? 'ES' : null),
             'description' => mb_substr($description, 0, 500),
-            'base_total' => $sum('base'),
+            'base_total' => array_reduce($computed, fn ($s, $l) => empty($l['not_subject']) ? bcadd($s, $l['base'], 2) : $s, '0'), // sin lo no sujeto (tasa turística)
             'vat_total' => $sum('vat'),
             'total' => $sum('amount'),
             'created_by' => $userId,

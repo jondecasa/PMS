@@ -72,6 +72,14 @@ class RecordXml
             $this->el($d, 'BaseImponibleOimporteNoSujeto', Format::amount($row['base']));
             $this->el($d, 'CuotaRepercutida', Format::amount($row['vat']));
         }
+        // Tasa turística: no sujeta a IVA (N1), sin tipo ni cuota.
+        if (bccomp($invoice->notSubjectTotal(), '0', 2) !== 0) {
+            $d = $this->el($desglose, 'DetalleDesglose');
+            $this->el($d, 'Impuesto', '01');
+            $this->el($d, 'ClaveRegimen', '01');
+            $this->el($d, 'CalificacionOperacion', 'N1');
+            $this->el($d, 'BaseImponibleOimporteNoSujeto', Format::amount($invoice->notSubjectTotal()));
+        }
 
         $this->el($root, 'CuotaTotal', Format::amount($invoice->vat_total));
         $this->el($root, 'ImporteTotal', Format::amount($invoice->total));

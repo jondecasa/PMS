@@ -5,7 +5,7 @@ import { useUi } from '../components/Layout'
 import { CHANNELS, eur, fmtDay, fromIso, todayIso, type Channel } from '../lib'
 import { intlLocale, lazy, t } from '../i18n'
 
-type Report = 'ocupacion' | 'canales' | 'caja' | 'facturacion'
+type Report = 'ocupacion' | 'canales' | 'caja' | 'facturacion' | 'tasa'
 interface Kpis { period: string | null; available: number; sold: number; occupancy: number; revenue: string; adr: string; revpar: string }
 interface Occupancy { rows: Kpis[]; totals: Kpis; group: 'day' | 'month' }
 interface ChannelRow { channel: Channel; reservations: number; nights: number; revenue: string; adr: string; share: number; cancelled: number }
@@ -17,15 +17,18 @@ interface InvoiceRow {
   customer: string | null; customer_tax_id: string | null; rectifies: string | null
   by_rate: Record<string, { base: string; vat: string }>; base: string; vat: string; total: string; status: 'issued' | 'rectified' | 'voided'
 }
-interface Invoicing { rows: InvoiceRow[]; rates: string[]; totals: { base: string; vat: string; total: string; by_rate: Record<string, { base: string; vat: string }> } }
+interface Invoicing { rows: InvoiceRow[]; rates: string[]; totals: { base: string; vat: string; not_subject?: string; total: string; by_rate: Record<string, { base: string; vat: string }> } }
+interface TaxRow { id: string; reservation_id: string | null; code: string | null; holder: string | null; property: string | null; unit: string | null; arrival: string; departure: string; persons: number; exempt: number; taxable_nights: number; stays: number; rate: string | null; amount: string; invoiced: boolean }
+interface TaxSum { stays: number; persons: number; exempt: number; amount: string; invoiced: string }
+interface Tax { rows: TaxRow[]; by_property: (TaxSum & { property: string | null })[]; totals: TaxSum }
 
 interface Props {
   report: Report; from: string; to: string
-  data: Occupancy | Channels | Cash | Invoicing
+  data: Occupancy | Channels | Cash | Invoicing | Tax
   methods: Record<string, string>; invoice_types: Record<string, string>
 }
 
-const TABS = lazy<Record<Report, string>>({ ocupacion: 'Ocupación, ADR y RevPAR', canales: 'Producción por canal', caja: 'Caja', facturacion: 'Facturación para la gestoría' })
+const TABS = lazy<Record<Report, string>>({ ocupacion: 'Ocupación, ADR y RevPAR', canales: 'Producción por canal', caja: 'Caja', facturacion: 'Facturación para la gestoría', tasa: 'Tasa turística' })
 const STATUS = lazy<Record<string, string>>({ issued: 'Emitida', rectified: 'Rectificada', voided: 'Anulada' })
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -79,6 +82,7 @@ export default function Reports({ report, from, to, data, methods, invoice_types
         {report === 'canales' && <ChannelsReport d={data as Channels} />}
         {report === 'caja' && <CashReport d={data as Cash} methods={methods} />}
         {report === 'facturacion' && <InvoicingReport d={data as Invoicing} types={invoice_types} />}
+        {report === 'tasa' && <TaxReport d={data as Tax} />}
       </section>
     </Layout>
   )
@@ -204,6 +208,7 @@ function InvoicingReport({ d, types }: { d: Invoicing; types: Record<string, str
       <div className="kpis">
         <Kpi label={t('Base imponible')} value={eur(d.totals.base)} />
         {d.rates.map(r => <Kpi key={r} label={t('IVA :rate %', { rate: r })} value={eur(d.totals.by_rate[r]?.vat ?? 0)} hint={t('Base :amount', { amount: eur(d.totals.by_rate[r]?.base ?? 0) })} />)}
+        {parseFloat(d.totals.not_subject ?? '0') !== 0 && <Kpi label={t('No sujeto a IVA')} value={eur(d.totals.not_subject!)} hint={t('Tasa turística')} />}
         <Kpi label={t('Total facturado')} value={eur(d.totals.total)} hint={t(':n facturas', { n: d.rows.length })} />
       </div>
       <div className="table-scroll">
@@ -233,6 +238,42 @@ function InvoicingReport({ d, types }: { d: Invoicing; types: Record<string, str
         </table>
       </div>
       <p className="muted small">{t('El fichero para Excel lleva además el emisor, los NIF y la cuota de IVA de cada tipo.')}</p>
+    </>
+  )
+}
+
+/** Liquidación de la tasa turística: estancias con llegada en el periodo (el impuesto se devenga al empezar). */
+function TaxReport({ d }: { d: Tax }) {
+  const ui = useUi()
+  if (d.rows.length === 0) return <p className="muted">{t('No hay estancias con tasa turística en este periodo. Se configura en Configuración → Tasa turística.')}</p>
+  return (
+    <>
+      <div className="kpis">
+        <Kpi label={t('A liquidar')} value={eur(d.totals.amount)} hint={t('Facturado: :amount', { amount: eur(d.totals.invoiced) })} />
+        <Kpi label={t('Estancias')} value={String(d.totals.stays)} hint={t('personas × noches gravadas')} />
+        <Kpi label={t('Personas')} value={String(d.totals.persons)} hint={t(':n exentas', { n: d.totals.exempt })} />
+      </div>
+      {d.by_property.length > 1 && (
+        <table className="data">
+          <thead><tr><th>{t('Alojamiento')}</th><th className="num">{t('Personas')}</th><th className="num">{t('Exentas')}</th><th className="num">{t('Estancias')}</th><th className="num">{t('Importe')}</th></tr></thead>
+          <tbody>{d.by_property.map(p => <tr key={p.property ?? ''}><td>{p.property}</td><td className="num">{p.persons}</td><td className="num">{p.exempt}</td><td className="num">{p.stays}</td><td className="num">{eur(p.amount)}</td></tr>)}</tbody>
+        </table>
+      )}
+      <table className="data">
+        <thead><tr><th>{t('Llegada')}</th><th>{t('Reserva')}</th><th>{t('Alojamiento')}</th><th className="num">{t('Personas')}</th><th className="num">{t('Exentas')}</th><th className="num">{t('Noches gravadas')}</th><th className="num">{t('Estancias')}</th><th className="num">{t('Importe')}</th></tr></thead>
+        <tbody>
+          {d.rows.map(r => (
+            <tr key={r.id}>
+              <td>{fmtDay(fromIso(r.arrival))} → {fmtDay(fromIso(r.departure))}</td>
+              <td>{r.reservation_id ? <a href="#" onClick={e => { e.preventDefault(); ui.openReservation(r.reservation_id!) }}>{r.holder}</a> : r.holder}<br /><small className="muted">{r.code}{r.unit ? ` · ${r.unit}` : ''}</small></td>
+              <td>{r.property}</td>
+              <td className="num">{r.persons}</td><td className="num">{r.exempt}</td><td className="num">{r.taxable_nights}</td><td className="num">{r.stays}</td>
+              <td className="num">{eur(r.amount)}{!r.invoiced && <><br /><small className="muted">{t('sin facturar')}</small></>}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot><tr><th colSpan={3}>{t('Total')}</th><th className="num">{d.totals.persons}</th><th className="num">{d.totals.exempt}</th><th /><th className="num">{d.totals.stays}</th><th className="num">{eur(d.totals.amount)}</th></tr></tfoot>
+      </table>
     </>
   )
 }

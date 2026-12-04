@@ -136,6 +136,7 @@ Route::middleware('tenant')->group(function () {
             Route::post('grupos/{group}/cobro', [\App\Http\Controllers\Web\GroupsController::class, 'pay']);
             Route::post('reservas/{reservation}/productos', [FrontDeskController::class, 'addProduct'])->name('reservations.products.store');
             Route::post('cargos/{charge}/anular', [FrontDeskController::class, 'voidCharge'])->name('charges.void');
+            Route::post('reservas/{reservation}/tasa-turistica', [\App\Http\Controllers\Web\TouristTaxController::class, 'recalc']);
             // Caja por turno y usuario: apertura, entradas y salidas, cierre con recuento.
             Route::get('caja', [\App\Http\Controllers\Web\CashController::class, 'index'])->name('cash');
             Route::post('caja/abrir', [\App\Http\Controllers\Web\CashController::class, 'open']);
@@ -223,6 +224,8 @@ Route::middleware('tenant')->group(function () {
             Route::post('motor-reservas/{property}/promociones', [\App\Http\Controllers\Web\BookingSettingsController::class, 'storePromo']);
             Route::put('motor-reservas/promociones/{promo}', [\App\Http\Controllers\Web\BookingSettingsController::class, 'updatePromo']);
             Route::delete('motor-reservas/promociones/{promo}', [\App\Http\Controllers\Web\BookingSettingsController::class, 'destroyPromo']);
+            // Tasa turística de cada alojamiento (comunidad, importe y reglas).
+            Route::put('tasa-turistica/{property}', [\App\Http\Controllers\Web\TouristTaxController::class, 'update']);
             // Catálogo de productos y extras de cada alojamiento.
             Route::post('productos/{property}', [\App\Http\Controllers\Web\ProductsController::class, 'store']);
             Route::put('productos/{product}', [\App\Http\Controllers\Web\ProductsController::class, 'update']);
