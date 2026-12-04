@@ -32,6 +32,15 @@ class Customers
         return null;
     }
 
+    /** Ficha de un contacto (p. ej. quien paga un grupo): la que se reconozca o una nueva. */
+    public function findOrCreate(string $name, ?string $email, ?string $phone): Customer
+    {
+        return $this->match($email, $phone) ?? Customer::create([
+            'name' => mb_substr(trim($name), 0, 160), 'email' => Customer::normalizeEmail($email),
+            'phone' => $phone ?: null, 'phone_key' => Customer::phoneKey($phone),
+        ]);
+    }
+
     /** Enlaza la reserva a su cliente (lo crea si hace falta) y completa los datos que le falten. */
     public function link(Reservation $r, ?string $customerId = null): Customer
     {
@@ -80,7 +89,8 @@ class Customers
             ->whereIn('customer_id', $customerIds)->whereIn('status', self::STAY_STATUSES)
             ->when($propertyIds !== null, fn (Builder $q) => $q->whereIn('property_id', $propertyIds))
             ->groupBy('customer_id')
-            ->selectRaw("customer_id, count(*) as stays, sum({$nights}) as nights, sum(total + extras) as spent,
+            // Un grupo (varias habitaciones) cuenta como una estancia.
+            ->selectRaw("customer_id, count(distinct coalesce(group_id, id)) as stays, sum({$nights}) as nights, sum(total + extras) as spent,
                 max(case when arrival <= ? then arrival end) as last_stay, min(case when arrival > ? then arrival end) as next_stay", [$today, $today])
             ->get()
             ->mapWithKeys(fn ($row) => [$row->customer_id => [

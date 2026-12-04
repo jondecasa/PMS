@@ -187,6 +187,19 @@ Pantalla **Clientes** (`/clientes`, permiso `frontdesk.view`). Una ficha por per
 - **Alojamientos asignados:** quien solo ve algunos alojamientos solo ve los clientes con reservas en ellos, y solo esas estancias.
 - **Demo:** los huéspedes de demo tienen un email de example.com, así que repiten y tienen historial. Hay un ejemplo de VIP con preferencias, uno con notas y uno en la lista negra.
 
+## Reservas de grupo
+
+Pantalla **Grupos** (`/grupos`). Varias habitaciones con las mismas fechas y un contacto que paga (tablas `reservation_groups` y `reservations.group_id`, `app/Modules/Groups`).
+
+- **Alta todo o nada:** al menos dos habitaciones, hasta 60. Si una no está libre (o choca con una restricción), no se crea ninguna.
+  - Cada habitación es una reserva normal: sale en el planning, en llegadas y en los canales.
+  - Sin nombre de huésped, la habitación se llama «Grupo · 2/5» hasta que se rellena la rooming list.
+  - Todas se enlazan a la ficha de cliente de quien paga. En su ficha, el grupo cuenta como **una** estancia.
+- **Rooming list:** se editan los nombres en la ficha del grupo, se descarga en CSV (para Excel) o se imprime.
+- **Cobro al grupo:** el importe se reparte entre las habitaciones con saldo pendiente, por orden. Lo que sobre va a la primera. En la caja queda un cobro por habitación.
+- **Factura única** (permiso `invoices.issue`): una factura con las líneas de todas las habitaciones y sus extras, a nombre de quien paga (`Invoicing::issueForGroup`). Cada habitación queda facturada; una rectificativa las libera todas.
+- **Añadir habitación** con las mismas fechas, y **cancelar el grupo**: se cancelan las confirmadas; las que ya están en casa siguen.
+
 ## Informes
 
 En **Informes** (permiso `reports.view`: propietario y gerente) aparecen, para el alojamiento elegido en la barra lateral o para todos, y para cualquier rango de fechas (con atajos de mes, trimestre y año):

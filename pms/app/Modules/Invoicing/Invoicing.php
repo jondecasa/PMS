@@ -2,6 +2,7 @@
 
 namespace App\Modules\Invoicing;
 
+use App\Modules\Groups\Models\ReservationGroup;
 use App\Modules\Invoicing\Jobs\SendRecordToAeat;
 use App\Modules\Invoicing\Jobs\SendTicketBai;
 use App\Modules\Invoicing\Models\Invoice;
@@ -77,6 +78,64 @@ class Invoicing
     }
 
     /**
+     * Una sola factura para todas las habitaciones de un grupo (quien paga es
+     * el contacto del grupo). Cada habitación queda con esa factura.
+     *
+     * @param  'F1'|'F2'  $type
+     * @param  array{name?: ?string, tax_id?: ?string, address?: ?string, country?: ?string}  $customer
+     */
+    public function issueForGroup(ReservationGroup $group, string $type, array $customer, ?int $userId): Invoice
+    {
+        $group->loadMissing('property.legalEntity');
+        $entity = $group->property->legalEntity ?? throw new InvoicingError(__('El alojamiento no tiene sociedad fiscal asignada.'));
+        $rooms = $group->activeReservations()->with('unit', 'ratePlan')->get()->sortBy(fn ($r) => [$r->unit?->sort, $r->unit?->name])->values();
+        if ($rooms->isEmpty()) {
+            throw new InvoicingError(__('El grupo no tiene habitaciones que facturar.'));
+        }
+        if ($rooms->contains(fn ($r) => $r->invoice_id)) {
+            throw new InvoicingError(__('Alguna habitación del grupo ya tiene factura. Para facturar el grupo entero, rectifica antes esa factura.'));
+        }
+        if ($rooms->contains(fn ($r) => ! in_array($r->status, [Reservation::CONFIRMED, Reservation::CHECKED_IN, Reservation::CHECKED_OUT], true))) {
+            throw new InvoicingError(__('Solo se facturan reservas confirmadas, en casa o con la salida hecha.'));
+        }
+
+        $lines = $rooms->flatMap(fn (Reservation $r) => $this->linesFor($r))->values()->all();
+        $this->assertInvoiceable($lines, $type, $customer);
+        $first = $rooms->first();
+        $description = sprintf('Grupo %s (%d hab.) en %s del %s al %s', $group->name, $rooms->count(), $group->property->name, $first->arrival->format('d/m/Y'), $first->departure->format('d/m/Y'));
+
+        $invoice = DB::transaction(function () use ($rooms, $first, $entity, $type, $customer, $userId, $lines, $description) {
+            $locked = LegalEntity::lockForUpdate()->findOrFail($entity->id);
+            if (Reservation::whereIn('id', $rooms->pluck('id'))->lockForUpdate()->whereNotNull('invoice_id')->exists()) {
+                throw new InvoicingError(__('El grupo acaba de facturarse.'));
+            }
+            $invoice = $this->create($locked, $first, $type, $customer, $description, $lines, $userId);
+            Reservation::whereIn('id', $rooms->pluck('id'))->update(['invoice_id' => $invoice->id]);
+
+            return $invoice;
+        });
+
+        $this->dispatchSend($invoice);
+
+        return $invoice;
+    }
+
+    /** Importe, límite de la simplificada y datos del cliente en la completa. */
+    private function assertInvoiceable(array $lines, string $type, array $customer): void
+    {
+        $total = array_reduce($lines, fn ($s, $l) => bcadd($s, $l['amount'], 2), '0');
+        if (bccomp($total, '0', 2) <= 0) {
+            throw new InvoicingError(__('No hay importe que facturar.'));
+        }
+        if ($type === 'F2' && bccomp($total, (string) Invoice::SIMPLIFIED_LIMIT, 2) > 0) {
+            throw new InvoicingError(__('La factura simplificada no puede superar 3.000 €: emite una factura completa.'));
+        }
+        if ($type === 'F1' && (empty($customer['name']) || empty($customer['tax_id']))) {
+            throw new InvoicingError(__('La factura completa necesita el nombre y el NIF del cliente.'));
+        }
+    }
+
+    /**
      * Rectificativa total por diferencias (abono): anula económicamente la
      * factura original con importes negativos. La reserva queda sin factura
      * vigente y puede volver a facturarse.
@@ -110,7 +169,8 @@ class Invoicing
             $invoice = $this->create($locked, $orig->reservation, $type, $customer, "Rectificación de {$orig->number}: {$reason}", $lines, $userId, $orig, $reason);
 
             $orig->update(['status' => 'rectified']);
-            Reservation::whereKey($orig->reservation_id)->where('invoice_id', $orig->id)->update(['invoice_id' => null]);
+            // Todas las reservas que cubría (una, o las habitaciones de un grupo) pueden volver a facturarse.
+            Reservation::where('invoice_id', $orig->id)->update(['invoice_id' => null]);
 
             return $invoice;
         });

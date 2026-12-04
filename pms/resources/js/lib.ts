@@ -74,6 +74,7 @@ export interface ReservationDetail extends Reservation {
   rate_plan: string | null
   nightly: { date: string; price: string; season: string | null }[] | null
   charges: Charge[]
+  group: { id: string; code: string; name: string; rooms: number } | null
   customer: (CustomerSummary & { preferences: string | null; notes: string | null; stays: number }) | null
   /** Catálogo del alojamiento, con la cantidad que toca a esta estancia. */
   products: (Product & { quantity: number })[]

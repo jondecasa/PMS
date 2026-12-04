@@ -79,6 +79,10 @@ Route::middleware('tenant')->group(function () {
             Route::get('hoy', [FrontDeskController::class, 'today'])->name('today');
             Route::get('planning', [FrontDeskController::class, 'planning'])->name('planning');
             Route::get('reservas/{reservation}', [FrontDeskController::class, 'show'])->name('reservations.show');
+            // Reservas de grupo: lista, ficha y rooming list en CSV.
+            Route::get('grupos', [\App\Http\Controllers\Web\GroupsController::class, 'index'])->name('groups');
+            Route::get('grupos/{group}', [\App\Http\Controllers\Web\GroupsController::class, 'show'])->whereUuid('group');
+            Route::get('grupos/{group}/rooming.csv', [\App\Http\Controllers\Web\GroupsController::class, 'csv'])->whereUuid('group');
             // Fichas de cliente: lista, buscador del alta de reservas y ficha con historial.
             Route::get('clientes', [\App\Http\Controllers\Web\CustomersController::class, 'index'])->name('customers');
             Route::get('clientes/buscar', [\App\Http\Controllers\Web\CustomersController::class, 'lookup'])->middleware('throttle:120,1');
@@ -98,6 +102,11 @@ Route::middleware('tenant')->group(function () {
             Route::post('reservas/{reservation}/parte-ses', [FrontDeskController::class, 'resendTravellerReport'])->name('reservations.ses');
             Route::post('reservas/{reservation}/emails', [\App\Http\Controllers\Web\GuestEmailsController::class, 'send'])->middleware('throttle:20,1');
             Route::patch('reservas/{reservation}/idioma', [\App\Http\Controllers\Web\GuestEmailsController::class, 'locale']);
+            Route::get('grupos/disponibles', [\App\Http\Controllers\Web\GroupsController::class, 'available'])->middleware('throttle:120,1');
+            Route::post('grupos', [\App\Http\Controllers\Web\GroupsController::class, 'store']);
+            Route::put('grupos/{group}/rooming', [\App\Http\Controllers\Web\GroupsController::class, 'rooming']);
+            Route::post('grupos/{group}/habitaciones', [\App\Http\Controllers\Web\GroupsController::class, 'addRoom']);
+            Route::post('grupos/{group}/cancelar', [\App\Http\Controllers\Web\GroupsController::class, 'cancel']);
             Route::put('clientes/{customer}', [\App\Http\Controllers\Web\CustomersController::class, 'update']);
             Route::post('clientes/{customer}/fusionar', [\App\Http\Controllers\Web\CustomersController::class, 'merge']);
         });
@@ -120,6 +129,7 @@ Route::middleware('tenant')->group(function () {
         Route::middleware('can:folio.manage')->group(function () {
             Route::post('reservas/{reservation}/cobro', [FrontDeskController::class, 'pay'])->name('reservations.pay');
             Route::post('reservas/{reservation}/cargos', [FrontDeskController::class, 'addCharge'])->name('reservations.charges.store');
+            Route::post('grupos/{group}/cobro', [\App\Http\Controllers\Web\GroupsController::class, 'pay']);
             Route::post('reservas/{reservation}/productos', [FrontDeskController::class, 'addProduct'])->name('reservations.products.store');
             Route::post('cargos/{charge}/anular', [FrontDeskController::class, 'voidCharge'])->name('charges.void');
         });
@@ -140,6 +150,7 @@ Route::middleware('tenant')->group(function () {
         Route::get('facturas', [InvoiceController::class, 'index'])->middleware('can:invoices.view')->name('invoices');
         Route::get('facturas/{invoice}', [InvoiceController::class, 'show'])->middleware('can:invoices.view')->name('invoices.show');
         Route::post('reservas/{reservation}/facturar', [InvoiceController::class, 'storeForReservation'])->middleware('can:invoices.issue')->name('reservations.invoice');
+        Route::post('grupos/{group}/facturar', [\App\Http\Controllers\Web\GroupsController::class, 'invoice'])->middleware('can:invoices.issue');
         Route::post('facturas/{invoice}/rectificar', [InvoiceController::class, 'rectify'])->middleware('can:invoices.correct')->name('invoices.rectify');
         Route::post('facturas/{invoice}/anular', [InvoiceController::class, 'void'])->middleware('can:invoices.correct')->name('invoices.void');
 

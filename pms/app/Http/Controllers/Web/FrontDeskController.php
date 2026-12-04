@@ -124,6 +124,9 @@ class FrontDeskController extends Controller
                 ...$c->toSummary(), 'preferences' => $c->preferences, 'notes' => $c->notes,
                 'stays' => app(\App\Modules\Customers\Customers::class)->stats([$c->id], request()->user()->all_properties ? null : $this->access->allowedIds(request()->user()))[$c->id]['stays'] ?? 0,
             ] : null,
+            // Grupo al que pertenece (varias habitaciones, un pagador).
+            'group' => $reservation->group_id ? (($g = \App\Modules\Groups\Models\ReservationGroup::withCount('activeReservations as rooms')->find($reservation->group_id))
+                ? ['id' => $g->id, 'code' => $g->code, 'name' => $g->name, 'rooms' => $g->rooms] : null) : null,
             // Catálogo del alojamiento para los cargos rápidos, con la cantidad que toca a esta estancia.
             'products' => \App\Modules\Products\Models\Product::active()->where('property_id', $reservation->property_id)->orderBy('sort')->orderBy('name')->get()
                 ->map(fn ($p) => [...$p->toPublic(), 'quantity' => $p->quantityForReservation($reservation)]),
