@@ -3,8 +3,9 @@ import { useState } from 'react'
 import { eur, fmtDay, fromIso, toIso } from '../lib'
 import { t, tn } from '../i18n'
 import LangSwitch from '../components/LangSwitch'
+import { PhotoCover, type Photo } from '../components/UnitPhotos'
 
-interface Offer { unit_type_id: string; name: string; capacity: number; available: number; total: string; nightly: string; deposit: string; violations: string[] }
+interface Offer { unit_type_id: string; name: string; capacity: number; available: number; total: string; nightly: string; deposit: string; violations: string[]; photos: Photo[] }
 interface Search { arrival: string | null; departure: string | null; adults: number; children: number }
 interface Props {
   property?: { name: string; city: string | null; address: string | null; path: string; terms: string | null; deposit_percent: number }
@@ -116,7 +117,8 @@ function Engine({ property: p, search, offers, search_error, payable, today, hol
               const blocked = o.violations.length > 0 || !payable
               return (
                 <article key={o.unit_type_id} className={`booking-offer ${chosen?.unit_type_id === o.unit_type_id ? 'on' : ''} ${blocked ? 'off' : ''}`}>
-                  <div>
+                  <PhotoCover photos={o.photos} name={o.name} />
+                  <div className="offer-main">
                     <h3>{o.name}</h3>
                     <small className="muted">{t('Hasta :n personas', { n: o.capacity })}{o.available === 1 && !blocked ? ` · ${t('¡Solo queda una!')}` : ''}</small>
                     {o.violations.map(v => <p key={v} className="small err">{v}</p>)}

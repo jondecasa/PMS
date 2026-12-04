@@ -706,3 +706,37 @@ textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: 13px;
 .sub-property > table { margin: 0 14px 12px; width: calc(100% - 28px) }
 .platform-props td:nth-child(3) select { min-width: 170px }
 .platform-props td:nth-child(4) select { min-width: 120px }
+
+/* ---------- fotos de las unidades ---------- */
+.photo-count { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--muted); padding: 3px 8px 3px 3px; border-radius: 8px; white-space: nowrap }
+.photo-count:hover, .photo-count.on { background: var(--brand-soft); color: var(--ink) }
+.photo-count:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 45%, transparent) }
+.photo-count img, .photo-none { width: 40px; height: 30px; border-radius: 5px; object-fit: cover; display: grid; place-items: center; background: var(--panel); color: var(--muted) }
+.photos-row > td { background: var(--panel) }
+.photos-panel { display: grid; gap: 12px; padding: 6px 0 }
+.photos-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px }
+.photos-grid li { position: relative; display: grid; gap: 6px }
+.photos-grid img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; display: block; background: var(--bg) }
+.photo-cover { position: absolute; top: 6px; left: 6px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--brand); color: #fff }
+.photo-tools { display: flex; justify-content: center; gap: 4px }
+
+/* motor de reservas: portada de la tipología y galería */
+.booking-offer .offer-main { flex: 1; min-width: 0 }
+.offer-cover { all: unset; position: relative; flex: 0 0 132px; cursor: zoom-in; border-radius: 10px; overflow: hidden; align-self: stretch; min-height: 90px }
+.offer-cover img { width: 100%; height: 100%; object-fit: cover; display: block }
+.offer-cover span { position: absolute; right: 6px; bottom: 6px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: rgb(0 0 0 / .6); color: #fff }
+.offer-cover:focus-visible { outline: 3px solid color-mix(in srgb, var(--brand) 45%, transparent); outline-offset: 2px }
+.overlay.gallery { background: rgb(10 12 10 / .88); z-index: 80 }
+.gallery figure { position: relative; margin: 0; display: grid; gap: 8px; justify-items: center; max-width: min(1200px, 100%) }
+.gallery figure img { max-width: 100%; max-height: calc(100vh - 90px); width: auto; height: auto; border-radius: 8px }
+.gallery figcaption { color: #fff; font-size: 14px; opacity: .85 }
+.gallery-nav, .gallery-close { all: unset; position: absolute; cursor: pointer; color: #fff; background: rgb(0 0 0 / .45); border-radius: 99px; width: 44px; height: 44px; display: grid; place-items: center; font-size: 28px; line-height: 1 }
+.gallery-nav { top: calc(50% - 36px) }
+.gallery-nav.prev { left: 8px }
+.gallery-nav.next { right: 8px }
+.gallery-close { top: 8px; right: 8px; font-size: 18px }
+.gallery-nav:focus-visible, .gallery-close:focus-visible { outline: 3px solid #fff }
+@media (max-width: 640px) {
+  /* la tarjeta pasa a columna: la portada arriba, a todo el ancho */
+  .offer-cover { flex: 0 0 auto; width: 100%; height: 180px; min-height: 0 }
+}

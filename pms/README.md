@@ -40,7 +40,8 @@ Cliente (cuenta, aislamiento fuerte)
 - **Unidades:** se dan de alta en un alojamiento eligiendo la tipología del catálogo, una o varias a la vez («101, 102, 103»). Desde la lista de cada alojamiento se puede:
   - editar el nombre (único dentro del alojamiento), la tipología y un **precio propio** opcional, que si existe manda sobre el de la tipología;
   - cambiar su orden en el planning;
-  - borrarla, solo si nunca ha tenido reservas.
+  - borrarla, solo si nunca ha tenido reservas (se borran también sus fotos).
+- **Fotos:** cada unidad puede tener hasta 20 fotos, en orden; la primera es la portada. Se suben varias a la vez (JPG, PNG o WebP, hasta 15 MB y 40 megapíxeles) y se guardan en el almacenamiento del cliente (`tenants/{id}/fotos/`) vueltas a codificar en WebP: grande de hasta 1600 px y miniatura de 480 px, giradas según su EXIF y sin metadatos (cámara, GPS). Se sirven en `/fotos/{id}` y `/fotos/{id}/mini`, públicas y con caché de un año (el motor de reservas las enseña), pero solo en el dominio de su cliente. En el motor de reservas, cada tipología muestra las fotos de sus unidades (como mucho 12) con portada y galería.
 - **Mantenimiento:** una unidad en mantenimiento, con motivo opcional, **no admite reservas nuevas** por ninguna vía (recepción, API o mover una reserva a ella).
   - Las reservas que ya tenía se mantienen, y Configuración avisa de cuántas quedan pendientes para moverlas desde el planning.
   - Una reserva que ya está en esa unidad sí puede cambiar de fechas.

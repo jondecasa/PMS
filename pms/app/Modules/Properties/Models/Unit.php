@@ -49,6 +49,12 @@ class Unit extends Model
         return (string) ($this->base_rate ?? $this->unitType->base_rate);
     }
 
+    /** Fotos en orden: la primera es la portada. */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(UnitPhoto::class)->orderBy('sort')->orderBy('created_at');
+    }
+
     public function scopeBookable(Builder $q): Builder
     {
         return $q->where('maintenance', false);

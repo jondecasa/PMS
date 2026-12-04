@@ -41,13 +41,14 @@ class SettingsController extends Controller
             ]),
             'ses' => ['mode' => config('ses.mode')],
             'tbai' => ['mode' => config('ticketbai.mode'), 'territories' => \App\Modules\Invoicing\TicketBai\Territory::LABELS],
-            'properties' => Property::with(['units' => fn ($q) => $q->withCount(['reservations as upcoming_count' => fn ($r) => $r->upcoming()])])
+            'properties' => Property::with(['units' => fn ($q) => $q->withCount(['reservations as upcoming_count' => fn ($r) => $r->upcoming()]), 'units.photos'])
                 ->orderBy('name')->get()
                 ->map(fn (Property $p) => [
                     ...$p->only('id', 'name', 'type', 'legal_entity_id', 'ses_establishment_code', 'address', 'city', 'province', 'invoice_prefix', 'auto_inspect_stayovers'),
                     'units' => $p->units->map(fn (Unit $u) => [
                         ...$u->only('id', 'name', 'unit_type_id', 'base_rate', 'maintenance', 'maintenance_reason', 'housekeeping_status', 'upcoming_count'),
                         'maintenance_since' => $u->maintenance_since?->toDateString(),
+                        'photos' => $u->photos->map->toPublic()->values(),
                     ]),
                 ]),
             // Tarifas de cada alojamiento: recargo de fin de semana, planes y temporadas.
@@ -382,6 +383,7 @@ class SettingsController extends Controller
         if ($unit->reservations()->exists()) {
             return back()->with('error', __(':name tiene reservas en su historial y no se puede borrar. Ponla en mantenimiento para que no admita reservas.', ['name' => $unit->name]));
         }
+        app(\App\Modules\Properties\Photos\UnitPhotos::class)->deleteAll($unit);
         $unit->delete();
 
         return back()->with('success', __('Unidad :name borrada.', ['name' => $unit->name]));
