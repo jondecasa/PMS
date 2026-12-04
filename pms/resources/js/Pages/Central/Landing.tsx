@@ -1,7 +1,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react'
 import { useMemo, useState } from 'react'
-import { BRAND, Logo } from '../../brand'
-import LangSwitch from '../../components/LangSwitch'
+import { SiteFooter, SiteHeader } from '../../components/SiteChrome'
+import { BRAND } from '../../brand'
 import { quote, type PriceListData } from '../../components/PricingCalculator'
 import { lazy, t, tn } from '../../i18n'
 import { eur, type Shared } from '../../lib'
@@ -9,6 +9,7 @@ import { eur, type Shared } from '../../lib'
 interface Props {
   price_list: PriceListData
   examples: { units: number; monthly: string }[]
+  legal_name: string | null
 }
 
 /** Tipos del formulario de demo: las mismas claves que LandingController::TYPES. */
@@ -21,13 +22,13 @@ const TYPES = lazy({
  * producto: nada de cifras de clientes inventadas. Los precios salen de la
  * misma tarifa con la que se cobra.
  */
-export default function Landing({ price_list, examples }: Props) {
+export default function Landing({ price_list, examples, legal_name }: Props) {
   return (
     <div className="lp">
       <Head title={t('Software de gestión para hoteles, hostales y apartamentos')}>
         <meta name="description" content={t('Kaku une recepción, planning, channel manager, motor de reservas sin comisiones, cobros, facturación con Verifactu y TicketBAI y el parte de viajeros a SES.Hospedajes.')} />
       </Head>
-      <Header />
+      <SiteHeader home />
       <main>
         <Hero />
         <Guarantees />
@@ -39,35 +40,10 @@ export default function Landing({ price_list, examples }: Props) {
         <Compliance />
         <PricingTeaser pl={price_list} examples={examples} />
         <Faq />
-        <DemoForm />
+        <DemoForm legalName={legal_name} />
       </main>
-      <Footer />
+      <SiteFooter home />
     </div>
-  )
-}
-
-function Header() {
-  const [open, setOpen] = useState(false)
-  const links: [string, string][] = [['#funciones', t('Funciones')], ['#como-funciona', t('Cómo funciona')], ['#normativa', t('Normativa')], ['/precios', t('Precios')], ['#preguntas', t('Preguntas')]]
-  return (
-    <header className="lp-header">
-      <div className="lp-wrap lp-header-in">
-        <a href="#" className="lp-brand" aria-label={BRAND}><Logo className="logo" /><b>{BRAND}</b></a>
-        <button type="button" className="lp-menu-btn" aria-expanded={open} aria-controls="lp-nav" onClick={() => setOpen(!open)}>{open ? '✕' : '☰'}<span className="sr-only">{t('Menú')}</span></button>
-        <nav id="lp-nav" className={open ? 'open' : ''} aria-label={t('Secciones')}>
-          {links.map(([href, label]) => href.startsWith('#')
-            ? <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>
-            : <Link key={href} href={href}>{label}</Link>)}
-          {/* En el móvil, lo que en escritorio va a la derecha de la cabecera. */}
-          <div className="lp-nav-extra"><Link href="/entrar">{t('Entrar')}</Link><LangSwitch /></div>
-        </nav>
-        <div className="lp-header-cta">
-          <LangSwitch />
-          <Link href="/entrar" className="btn ghost sm">{t('Entrar')}</Link>
-          <a href="#demo" className="btn primary sm">{t('Pide una demo')}</a>
-        </div>
-      </div>
-    </header>
   )
 }
 
@@ -403,7 +379,7 @@ function Faq() {
   )
 }
 
-function DemoForm() {
+function DemoForm({ legalName }: { legalName: string | null }) {
   const sent = usePage<Shared>().props.flash.demo_sent
   const f = useForm({ name: '', email: '', phone: '', property: '', type: '', units: '', message: '', privacy: false, website: '' })
   return (
@@ -445,6 +421,11 @@ function DemoForm() {
               <span>{t('Acepto que uséis estos datos solo para contestarme sobre Kaku.')}</span>
             </label>
             {f.errors.privacy && <p className="err small" role="alert">{f.errors.privacy}</p>}
+            {/* Primera capa de información (RGPD, art. 13); el resto, en la política de privacidad. */}
+            <p className="lp-gdpr small muted">
+              {t('Responsable: :name. Finalidad: contestar a tu petición de demo. Derechos: acceso, rectificación, supresión y los demás que explica la', { name: legalName || BRAND })}{' '}
+              <Link href="/privacidad">{t('política de privacidad')}</Link>.
+            </p>
             <button className="btn primary lg block" disabled={f.processing}>{f.processing ? t('Enviando…') : t('Pedir la demo')}</button>
           </form>
         )}
@@ -470,23 +451,6 @@ function SectionTitle({ kicker, title, text }: { kicker: string; title: string; 
       <h2>{title}</h2>
       {text && <p className="lp-lead">{text}</p>}
     </div>
-  )
-}
-
-function Footer() {
-  return (
-    <footer className="lp-footer">
-      <div className="lp-wrap lp-footer-in">
-        <span className="lp-brand"><Logo className="logo" /><b>{BRAND}</b></span>
-        <nav aria-label={t('Enlaces')}>
-          <a href="#funciones">{t('Funciones')}</a>
-          <Link href="/precios">{t('Precios')}</Link>
-          <a href="#demo">{t('Pide una demo')}</a>
-          <Link href="/entrar">{t('Entrar')}</Link>
-        </nav>
-        <small className="muted">© {new Date().getFullYear()} {BRAND}</small>
-      </div>
-    </footer>
   )
 }
 

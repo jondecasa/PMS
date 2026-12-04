@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Http\Controllers\Controller;
 use App\Modules\Billing\PriceList;
 use App\Modules\Sales\DemoRequestMail;
+use App\Modules\Sales\LegalInfo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -25,6 +26,8 @@ class LandingController extends Controller
             // La misma tarifa que se cobra: la calculadora y los ejemplos no inventan precios.
             'price_list' => $list->toArray(),
             'examples' => collect([6, 15, 40])->map(fn ($n) => ['units' => $n, 'monthly' => $list->quote($n)->monthly]),
+            // Responsable del tratamiento, para la información básica bajo el formulario.
+            'legal_name' => app(LegalInfo::class)->get()['name'],
         ]);
     }
 

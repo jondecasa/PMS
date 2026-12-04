@@ -20,6 +20,9 @@ Route::domain(config('cells.central_domain'))->group(function () {
     // Entrada común: elegir alojamiento y saltar a su subdominio.
     Route::get('entrar', [CentralLoginController::class, 'show'])->name('central');
     Route::post('entrar', [CentralLoginController::class, 'go'])->middleware('throttle:20,1');
+    // Aviso legal y política de privacidad.
+    Route::get('aviso-legal', [\App\Http\Controllers\Web\LegalController::class, 'notice'])->name('legal.notice');
+    Route::get('privacidad', [\App\Http\Controllers\Web\LegalController::class, 'privacy'])->name('legal.privacy');
     Route::get('precios', \App\Http\Controllers\Web\PricingController::class)->name('pricing');
 });
 
