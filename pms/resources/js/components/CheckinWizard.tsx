@@ -103,7 +103,7 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
               <div className="due"><span>{t('Pendiente de cobro')}</span><b>{eur(due)}</b></div>
               {due > 0 ? (
                 <div className="options" role="radiogroup" aria-label={t('Forma de pago')}>
-                  {([['card', t('Tarjeta'), t('Datáfono o enlace de pago con 3DS')], ['cash', t('Efectivo'), t('Se registra en el cierre de caja')], ['later', t('Cobrar a la salida'), t('Queda pendiente en el folio')]] as const).map(([k, t, d]) => (
+                  {([['card', t('Tarjeta'), t('Datáfono o enlace de pago con 3DS')], ['cash', t('Efectivo'), t('Se registra en el cierre de caja')], ['later', t('Cobrar a la salida'), t('Queda pendiente en la ficha')]] as const).map(([k, t, d]) => (
                     <label key={k} className={`opt ${pay === k ? 'on' : ''}`}>
                       <input type="radio" name="pay" checked={pay === k} onChange={() => setPay(k)} />
                       <span><b>{t}</b><small>{d}</small></span>

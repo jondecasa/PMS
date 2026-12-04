@@ -114,7 +114,7 @@ class GuestPaymentsTest extends TestCase
         $this->get($this->url("/pago/{$token}/ok"))->assertOk();       // vuelta del navegador
 
         $this->as(fn () => $this->assertSame('paid', $p->fresh()->status));
-        $this->assertSame('100.00', $this->paid()); // una sola vez en el folio
+        $this->assertSame('100.00', $this->paid()); // una sola vez en la ficha
     }
 
     public function test_redsys_rechaza_notificaciones_manipuladas(): void
@@ -205,7 +205,7 @@ class GuestPaymentsTest extends TestCase
 
         $this->redsys();
         $this->post($this->url("/reservas/{$this->r->id}/cobros-tarjeta"), ['amount' => '9999', 'kind' => 'charge'])
-            ->assertSessionHas('error', 'El importe supera lo pendiente del folio.');
+            ->assertSessionHas('error', 'El importe supera lo pendiente de la ficha.');
         $this->post($this->url("/reservas/{$this->r->id}/cobros-tarjeta"), ['amount' => '500', 'kind' => 'preauth'])
             ->assertSessionHas('payment_link'); // una fianza puede superar el saldo
     }

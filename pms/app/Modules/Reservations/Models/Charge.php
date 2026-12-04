@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Línea extra del folio de una reserva. Se anula, nunca se borra.
+ * Línea extra de la ficha de una reserva. Se anula, nunca se borra.
  *
  * @property string $amount
  * @property \Illuminate\Support\Carbon|null $voided_at

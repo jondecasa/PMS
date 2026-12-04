@@ -153,7 +153,7 @@ class InvoicingTest extends TestCase
             ->assertSessionHas('error', 'La factura simplificada no puede superar 3.000 €: emite una factura completa.');
     }
 
-    public function test_facturada_la_reserva_el_folio_no_admite_cargos(): void
+    public function test_facturada_la_reserva_la_ficha_no_admite_cargos(): void
     {
         $r = $this->a['reservation'];
         $this->as(fn () => app(Invoicing::class)->issueForReservation($r, 'F2', [], null));

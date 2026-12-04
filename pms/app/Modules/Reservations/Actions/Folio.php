@@ -8,13 +8,13 @@ use App\Modules\Reservations\Models\Reservation;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Cargos extra del folio. Cada cambio bloquea la reserva y recalcula su
+ * Cargos extra de la ficha. Cada cambio bloquea la reserva y recalcula su
  * total de extras en la misma transacción: el saldo siempre cuadra, aunque
  * dos personas carguen a la vez.
  */
 class Folio
 {
-    /** Estados en los que el folio está abierto. */
+    /** Estados en los que la ficha está abierta. */
     public const OPEN = [Reservation::CONFIRMED, Reservation::CHECKED_IN];
 
     /**
@@ -68,10 +68,10 @@ class Folio
     private function assertOpen(Reservation $r): void
     {
         if (! in_array($r->status, self::OPEN, true)) {
-            throw new UnitNotAvailable(__('El folio está cerrado: la reserva ya salió o está cancelada.'));
+            throw new UnitNotAvailable(__('La ficha está cerrada: la reserva ya salió o está cancelada.'));
         }
         if ($r->invoice_id) {
-            throw new UnitNotAvailable(__('La reserva ya está facturada: para cambiar el folio, emite una rectificativa.'));
+            throw new UnitNotAvailable(__('La reserva ya está facturada: para cambiar la ficha, emite una rectificativa.'));
         }
     }
 
