@@ -79,6 +79,18 @@ class CheckTravellerReport implements ShouldQueue
         $this->markFailed($r, $mine['error'] ?? trim(($res['state_text'] ?? '') ?: __('Lote rechazado (estado :state).', ['state' => $res['state']])));
     }
 
+    /**
+     * Sin respuesta tras los reintentos (red o servicio caído): el lote sigue
+     * existiendo, así que el parte se deja "submitted" con el aviso y lo vuelve
+     * a consultar `ses:check` cada hora.
+     */
+    public function failed(\Throwable $e): void
+    {
+        Reservation::whereKey($this->reservationId)->where('ses_status', 'submitted')->update([
+            'ses_error' => mb_substr(__('No se ha podido consultar el envío: :error', ['error' => $e->getMessage()]), 0, 1000),
+        ]);
+    }
+
     private function markFailed(Reservation $r, string $error): void
     {
         $r->forceFill(['ses_status' => 'failed', 'ses_error' => mb_substr($error, 0, 1000)])->save();

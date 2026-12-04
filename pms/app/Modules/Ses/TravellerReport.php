@@ -22,6 +22,9 @@ class TravellerReport
     /** Canales que cobran al huésped por su cuenta (pago a través de plataforma). */
     private const PLATFORM_CHANNELS = ['booking', 'airbnb', 'expedia'];
 
+    /** Canales que, si Channex no dice quién cobra, cobran ellos (Booking.com suele cobrarse en el alojamiento). */
+    private const CHANNELS_THAT_COLLECT = ['airbnb', 'expedia'];
+
     /**
      * Datos que faltan o no son válidos para enviar el parte. Vacío = se puede enviar.
      *
@@ -163,13 +166,17 @@ class TravellerReport
     }
 
     /**
-     * Tipo de pago: plataforma si la reserva viene de una OTA; si no, la forma
-     * de cobro que más importe suma en la caja de la reserva; tarjeta si solo
-     * hay una preautorización online y, sin cobros, en destino.
+     * Tipo de pago:
+     *  - Si el canal cobra la reserva (Channex lo dice; Airbnb y Expedia, si
+     *    no se sabe), pago a través de plataforma.
+     *  - Si no, la forma de cobro que más importe suma en la caja de la
+     *    reserva (una de Booking.com que se cobra en el alojamiento, también).
+     *  - Tarjeta si solo hay un pago o preautorización online; sin cobros, en destino.
      */
     public function paymentType(Reservation $r): string
     {
-        if (in_array($r->channel, self::PLATFORM_CHANNELS, true)) {
+        $otaCollects = $r->ota_collects ?? in_array($r->channel, self::CHANNELS_THAT_COLLECT, true);
+        if (in_array($r->channel, self::PLATFORM_CHANNELS, true) && $otaCollects) {
             return Codes::PAYMENT_PLATFORM;
         }
         $method = Payment::where('reservation_id', $r->id)->get(['method', 'amount'])

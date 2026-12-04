@@ -298,9 +298,13 @@ class FrontDeskController extends Controller
         \App\Modules\Reservations\Jobs\SendTravellerReport::dispatch($reservation->id);
         $reservation->refresh();
 
-        return $reservation->ses_status === 'failed'
-            ? back()->with('error', __('El parte sigue sin poder enviarse: :error', ['error' => $reservation->ses_error]))
-            : back()->with('success', __('Parte de viajeros enviado a SES.Hospedajes.'));
+        // Con una cola real el job aún no ha corrido: se dice en qué punto está.
+        return match ($reservation->ses_status) {
+            'failed' => back()->with('error', __('El parte sigue sin poder enviarse: :error', ['error' => $reservation->ses_error])),
+            'sent' => back()->with('success', __('Parte de viajeros enviado a SES.Hospedajes.')),
+            'submitted' => back()->with('success', __('Parte enviado a SES.Hospedajes; falta la respuesta del Ministerio.')),
+            default => back()->with('success', __('Parte en cola de envío a SES.Hospedajes.')),
+        };
     }
 
     /** Genera el enlace de check-in online y, si se pide, lo envía por email al titular. */

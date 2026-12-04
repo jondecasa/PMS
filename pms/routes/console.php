@@ -49,3 +49,9 @@ Schedule::command('guest-emails:send')->hourlyAt(5)->onOneServer()->withoutOverl
 | pagaron en su plazo (30 minutos) y se liberan sus unidades.
 */
 Schedule::command('booking:expire')->everyMinute()->onOneServer()->withoutOverlapping();
+
+/*
+| Parte de viajeros: cada hora se vuelven a consultar en SES.Hospedajes los
+| partes enviados que siguen sin respuesta del Ministerio.
+*/
+Schedule::command('ses:check')->hourlyAt(20)->onOneServer()->withoutOverlapping();

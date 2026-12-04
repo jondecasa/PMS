@@ -156,7 +156,7 @@ class SesHospedajesTest extends TestCase
             'document_type' => 'PASAPORTE', 'document_number' => 'C4K7M2P91', 'second_last_name' => null, 'document_support' => null,
             'last_name' => 'Schneider', 'nationality' => 'DE', 'sex' => 'F', 'address' => 'Hauptstraße 5', 'postal_code' => '10115',
             'country' => 'DE', 'municipality_code' => null, 'municipality_name' => 'Berlin',
-        ])], ['channel' => 'booking']);
+        ])], ['channel' => 'booking', 'ota_collects' => true]);
         $xml = $this->as(fn () => app(TravellerReport::class)->xml($r));
 
         $this->assertStringContainsString('<tipoPago>PLATF</tipoPago>', $xml);
@@ -166,6 +166,64 @@ class SesHospedajesTest extends TestCase
         $this->assertStringContainsString('<pais>DEU</pais>', $xml);
         $this->assertStringNotContainsString('soporteDocumento', $xml);
         $this->assertStringNotContainsString('codigoMunicipio', $xml);
+    }
+
+    public function test_quien_cobra_la_reserva_de_ota_decide_el_tipo_de_pago(): void
+    {
+        $r = $this->checkedIn([$this->adult()]);
+        $type = fn (array $set) => $this->as(function () use ($r, $set) {
+            $r->forceFill($set)->save();
+
+            return app(TravellerReport::class)->paymentType($r->fresh());
+        });
+
+        // Booking.com: si no se sabe o lo cobra el alojamiento, en destino; si lo cobra el canal, plataforma.
+        $this->assertSame('DESTI', $type(['channel' => 'booking', 'ota_collects' => null]));
+        $this->assertSame('DESTI', $type(['channel' => 'booking', 'ota_collects' => false]));
+        $this->assertSame('PLATF', $type(['channel' => 'booking', 'ota_collects' => true]));
+        // Airbnb y Expedia cobran ellos salvo que Channex diga lo contrario.
+        $this->assertSame('PLATF', $type(['channel' => 'airbnb', 'ota_collects' => null]));
+        $this->assertSame('DESTI', $type(['channel' => 'expedia', 'ota_collects' => false]));
+        // Una de Booking cobrada en recepción declara cómo se cobró.
+        $this->as(fn () => app(\App\Modules\Reservations\Actions\FrontDesk::class)->pay($r->fresh(), '90.00', 'card'));
+        $this->assertSame('TARJT', $type(['channel' => 'booking', 'ota_collects' => false]));
+    }
+
+    public function test_los_partes_sin_respuesta_se_vuelven_a_consultar(): void
+    {
+        $this->useRealService();
+        Http::fake([self::ENDPOINT => Http::response(self::lotResponse(1, '<codigoComunicacion>33333333-3333-3333-3333-333333333333</codigoComunicacion>'))]);
+        $r = $this->checkedIn([$this->adult()], [
+            'ses_status' => 'submitted', 'ses_lot' => '11111111-1111-1111-1111-111111111111',
+            'ses_submitted_at' => now()->subHours(3), 'ses_error' => 'El Ministerio todavía no ha procesado el envío.',
+        ]);
+        // Uno recién enviado lo sigue su propio job: no se toca.
+        $recent = $this->as(function () {
+            $x = app(\App\Modules\Reservations\Actions\CreateReservation::class)->handle([
+                'unit_id' => $this->a['units'][1]->id, 'arrival' => '2027-05-01', 'departure' => '2027-05-03', 'holder_name' => 'Otro',
+            ]);
+            $x->forceFill(['status' => Reservation::CHECKED_IN, 'ses_status' => 'submitted', 'ses_lot' => '44444444-4444-4444-4444-444444444444', 'ses_submitted_at' => now()])->save();
+
+            return $x;
+        });
+
+        $this->artisan('ses:check')->assertSuccessful();
+
+        $r = $this->as(fn () => $r->fresh());
+        $this->assertSame('sent', $r->ses_status);
+        $this->assertSame('33333333-3333-3333-3333-333333333333', $r->ses_reference);
+        $this->assertNull($r->ses_error);
+        $this->assertSame('submitted', $this->as(fn () => $recent->fresh()->ses_status));
+        $this->assertCount(1, Http::recorded());
+    }
+
+    public function test_el_quien_cobra_de_channex_se_guarda_en_la_reserva(): void
+    {
+        $collects = new \ReflectionMethod(\App\Modules\Channels\BookingImporter::class, 'otaCollects');
+        $importer = app(\App\Modules\Channels\BookingImporter::class);
+        $this->assertTrue($collects->invoke($importer, ['payment_collect' => 'ota']));
+        $this->assertFalse($collects->invoke($importer, ['payment_collect' => 'property']));
+        $this->assertNull($collects->invoke($importer, []));
     }
 
     public function test_envia_el_parte_y_guarda_el_codigo_de_comunicacion(): void

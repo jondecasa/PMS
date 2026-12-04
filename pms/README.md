@@ -549,8 +549,8 @@ Al hacer el check-in se envía el parte de viajeros (PV) al servicio web de SES.
 
 - **Credenciales por sociedad:** en *Configuración → Sociedades fiscales → SES.Hospedajes* se ponen el código de arrendador (10 dígitos) y el usuario y la contraseña del servicio web (no los del portal). La contraseña se guarda cifrada con la clave del cliente. El código de establecimiento va en cada alojamiento.
 - **Datos del huésped:** nombre y dos apellidos (el segundo obligatorio con DNI/NIE), documento y número de soporte (DNI/NIE), fecha de nacimiento, nacionalidad, sexo, domicilio completo (con código INE del municipio si es España), teléfono o email y, para menores, parentesco con un adulto. El check-in y el registro online no se completan sin ellos.
-- **Envío:** XML → ZIP → Base64 en un sobre SOAP con autenticación básica. SES responde con un lote; un segundo trabajo consulta el lote con reintentos (`config/ses.php`) y guarda el código de comunicación. Un rechazo queda anotado en la reserva con el motivo y, desde la ficha, se pueden corregir los datos y reenviar.
-- **Tipo de pago:** plataforma si la reserva viene de una OTA, tarjeta si hubo cobro con tarjeta, efectivo si se cobró en recepción y, si no, en destino.
+- **Envío:** XML → ZIP → Base64 en un sobre SOAP con autenticación básica. SES responde con un lote; un segundo trabajo consulta el lote con reintentos (`config/ses.php`) y guarda el código de comunicación. Un rechazo queda anotado en la reserva con el motivo y, desde la ficha, se pueden corregir los datos y reenviar. Los partes que siguen sin respuesta del Ministerio pasada una hora se vuelven a consultar cada hora (`ses:check`, en el planificador).
+- **Tipo de pago:** plataforma si la OTA cobra la reserva (lo dice Channex en `payment_collect` y se guarda en `reservations.ota_collects`; si no se sabe, Airbnb y Expedia cobran ellos y Booking.com no). Si no, la forma de cobro que más suma en la caja (tarjeta, efectivo, transferencia…), tarjeta si solo hubo pago online y, sin cobros, en destino.
 
 **Modos** (`SES_MODE`):
 - `simulated` (por defecto): valida los datos y genera el XML, pero no envía.

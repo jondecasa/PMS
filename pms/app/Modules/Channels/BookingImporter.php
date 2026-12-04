@@ -141,7 +141,8 @@ class BookingImporter
                     : $this->freeUnit($conn, $typeId, $arrival, $departure, $rev, $current->id);
                 $current = $this->move->handle($current, $unitId, $arrival, $departure);
             }
-            $current->fill($details + ['rate_plan_id' => $planId ?? $current->rate_plan_id])->save();
+            $current->fill($details + ['rate_plan_id' => $planId ?? $current->rate_plan_id]);
+            $current->forceFill(['ota_collects' => $this->otaCollects($rev)])->save();
 
             return $current;
         }
@@ -160,7 +161,7 @@ class BookingImporter
         if ($current) {
             $current->forceFill(['channel_booking_id' => null])->save();
         }
-        $r->forceFill(['channel_booking_id' => $key])->save();
+        $r->forceFill(['channel_booking_id' => $key, 'ota_collects' => $this->otaCollects($rev)])->save();
 
         return $r;
     }
@@ -195,6 +196,16 @@ class BookingImporter
         }
 
         return 'other';
+    }
+
+    /** Quién cobra la reserva según Channex: true el canal, false el alojamiento, null no se sabe. */
+    private function otaCollects(array $rev): ?bool
+    {
+        return match ($rev['payment_collect'] ?? null) {
+            'ota' => true,
+            'property' => false,
+            default => null,
+        };
     }
 
     private function notes(array $rev): ?string
