@@ -5,6 +5,7 @@ import RatesSettings, { type PropertyRates } from '../components/RatesSettings'
 import ChannelsSettings, { type ChannelsData } from '../components/ChannelsSettings'
 import GuestEmailsSettings, { type GuestEmailsData } from '../components/GuestEmailsSettings'
 import BookingSettings, { type BookingSettingsData } from '../components/BookingSettings'
+import ProductsSettings, { type ProductsData } from '../components/ProductsSettings'
 import { eur } from '../lib'
 import { UnitPhotosPanel, type Photo } from '../components/UnitPhotos'
 import PricingCalculator, { groupLines, lineLabel, type PriceListData } from '../components/PricingCalculator'
@@ -329,9 +330,10 @@ interface Props {
   channels: ChannelsData
   guest_emails: GuestEmailsData
   booking: BookingSettingsData
+  products: ProductsData
 }
 
-const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', tarifas: 'Tarifas', canales: 'Canales', emails: 'Emails', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
+const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', tarifas: 'Tarifas', productos: 'Productos', canales: 'Canales', emails: 'Emails', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
 type Tab = keyof typeof TAB_LABEL
 const TABS = Object.keys(TAB_LABEL) as Tab[]
 
@@ -347,6 +349,7 @@ export default function Settings(props: Props) {
       </div>
       {tab === 'alojamientos' && <Properties {...props} />}
       {tab === 'tarifas' && <RatesSettings rates={props.rates} types={props.unit_types} />}
+      {tab === 'productos' && <ProductsSettings data={props.products} />}
       {tab === 'canales' && <ChannelsSettings data={props.channels} />}
       {tab === 'emails' && <GuestEmailsSettings data={props.guest_emails} />}
       {tab === 'web' && <BookingSettings data={props.booking} />}

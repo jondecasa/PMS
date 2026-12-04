@@ -114,6 +114,7 @@ Route::middleware('tenant')->group(function () {
         Route::middleware('can:folio.manage')->group(function () {
             Route::post('reservas/{reservation}/cobro', [FrontDeskController::class, 'pay'])->name('reservations.pay');
             Route::post('reservas/{reservation}/cargos', [FrontDeskController::class, 'addCharge'])->name('reservations.charges.store');
+            Route::post('reservas/{reservation}/productos', [FrontDeskController::class, 'addProduct'])->name('reservations.products.store');
             Route::post('cargos/{charge}/anular', [FrontDeskController::class, 'voidCharge'])->name('charges.void');
         });
 
@@ -189,6 +190,11 @@ Route::middleware('tenant')->group(function () {
             Route::delete('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'destroySeason']);
             // Motor de reservas de la web de cada alojamiento.
             Route::put('motor-reservas/{property}', [\App\Http\Controllers\Web\BookingSettingsController::class, 'update']);
+            // Catálogo de productos y extras de cada alojamiento.
+            Route::post('productos/{property}', [\App\Http\Controllers\Web\ProductsController::class, 'store']);
+            Route::put('productos/{product}', [\App\Http\Controllers\Web\ProductsController::class, 'update']);
+            Route::patch('productos/{product}/orden', [\App\Http\Controllers\Web\ProductsController::class, 'move']);
+            Route::delete('productos/{product}', [\App\Http\Controllers\Web\ProductsController::class, 'destroy']);
             // Emails al huésped: cuándo se envía cada uno y con qué texto.
             Route::put('emails/{property}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateProperty']);
             Route::put('emails/{property}/{kind}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateKind'])->whereIn('kind', \App\Modules\GuestEmails\GuestEmails::KINDS);

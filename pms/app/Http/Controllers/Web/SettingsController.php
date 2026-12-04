@@ -79,6 +79,7 @@ class SettingsController extends Controller
             'guest_emails' => fn () => GuestEmailsController::data(),
             // Motor de reservas de la web de cada alojamiento.
             'booking' => fn () => BookingSettingsController::data(),
+            'products' => fn () => ProductsController::data(),
             'users' => User::with('properties:id')->orderBy('name')->get()->map(fn (User $u) => [
                 ...$u->only('id', 'name', 'email', 'role', 'all_properties', 'locale'),
                 'property_ids' => $u->properties->pluck('id'),

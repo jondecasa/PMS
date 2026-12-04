@@ -119,6 +119,9 @@ class FrontDeskController extends Controller
                 'void_reason' => $c->void_reason,
             ]),
             'nights' => $reservation->nights(),
+            // Catálogo del alojamiento para los cargos rápidos, con la cantidad que toca a esta estancia.
+            'products' => \App\Modules\Products\Models\Product::active()->where('property_id', $reservation->property_id)->orderBy('sort')->orderBy('name')->get()
+                ->map(fn ($p) => [...$p->toPublic(), 'quantity' => $p->quantityForReservation($reservation)]),
             // Plan de tarifa y precio de cada noche tal como se calculó.
             'rate_plan' => $reservation->ratePlan?->name,
             'nightly' => $reservation->nightly,
@@ -160,6 +163,21 @@ class FrontDeskController extends Controller
         ]);
 
         $c = $folio->addCharge($reservation, $data, $request->user()->id);
+
+        return back()->with('success', __('Cargo añadido: :concept · :amount', ['concept' => $c->concept, 'amount' => \App\Support\Money::format($c->amount)]));
+    }
+
+    /** Cargo rápido de un producto del catálogo (cantidad opcional: si no, la de la estancia). */
+    public function addProduct(Request $request, Reservation $reservation, Folio $folio): RedirectResponse
+    {
+        $data = $request->validate([
+            'product_id' => ['required', 'uuid'],
+            'quantity' => ['nullable', 'numeric', 'min:0.01', 'max:999'],
+        ]);
+        $product = \App\Modules\Products\Models\Product::active()->where('property_id', $reservation->property_id)->find($data['product_id'])
+            ?? throw \Illuminate\Validation\ValidationException::withMessages(['product_id' => __('Ese producto no está en el catálogo del alojamiento.')]);
+
+        $c = $folio->addProduct($reservation, $product, isset($data['quantity']) ? (float) $data['quantity'] : null, $request->user()->id);
 
         return back()->with('success', __('Cargo añadido: :concept · :amount', ['concept' => $c->concept, 'amount' => \App\Support\Money::format($c->amount)]));
     }

@@ -57,11 +57,19 @@ export interface Charge {
   void_reason: string | null
 }
 
+/** Producto o extra del catálogo de un alojamiento. */
+export interface Product {
+  id: string; name: string; description: string | null; category: ChargeCategory; price: string
+  pricing: 'unit' | 'night' | 'person_night'; active: boolean; online: boolean; vat_rate: number
+}
+
 export interface ReservationDetail extends Reservation {
   nights: number
   rate_plan: string | null
   nightly: { date: string; price: string; season: string | null }[] | null
   charges: Charge[]
+  /** Catálogo del alojamiento, con la cantidad que toca a esta estancia. */
+  products: (Product & { quantity: number })[]
   folio_open: boolean
   invoice: { id: string; number: string; type: string; total: string; status: string } | null
   invoices: { id: string; number: string; type: string; total: string; status: string; issue_date: string }[]

@@ -6,7 +6,9 @@ use App\Modules\Payments\GuestPayments;
 use App\Modules\Payments\Models\GuestPayment;
 use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\Unit;
+use App\Modules\Products\Models\Product;
 use App\Modules\Rates\RateEngine;
+use App\Modules\Reservations\Actions\Folio;
 use App\Modules\Reservations\Actions\CreateReservation;
 use App\Modules\Reservations\Exceptions\UnitNotAvailable;
 use App\Modules\Reservations\Models\Reservation;
@@ -33,7 +35,17 @@ class BookingEngine
     public const MAX_NIGHTS = 30;
     public const MAX_DAYS_AHEAD = 540;
 
-    public function __construct(private RateEngine $rates, private CreateReservation $create, private GuestPayments $payments) {}
+    public function __construct(private RateEngine $rates, private CreateReservation $create, private GuestPayments $payments, private Folio $folio) {}
+
+    /**
+     * Extras del catálogo que se ofrecen al reservar (activos y marcados «en la web»).
+     *
+     * @return \Illuminate\Support\Collection<int, Product>
+     */
+    public function extras(Property $p)
+    {
+        return Product::active()->where('online', true)->where('property_id', $p->id)->orderBy('sort')->orderBy('name')->get();
+    }
 
     /** Alojamiento con el motor activo, por su dirección pública. */
     public function property(string $slug): ?Property
@@ -133,7 +145,7 @@ class BookingEngine
     /**
      * Crea la reserva pendiente de pago y su enlace de pago.
      *
-     * @param  array{unit_type_id: string, arrival: string, departure: string, adults: int, children: int, holder_name: string, holder_email: string, holder_phone?: ?string, notes?: ?string}  $data
+     * @param  array{unit_type_id: string, arrival: string, departure: string, adults: int, children: int, holder_name: string, holder_email: string, holder_phone?: ?string, notes?: ?string, extras?: array<int, string>}  $data
      * @return array{0: Reservation, 1: GuestPayment, 2: string} reserva, pago y token del enlace
      */
     public function book(Property $p, array $data): array
@@ -145,12 +157,14 @@ class BookingEngine
         $units = $this->freeUnits($p, $data['arrival'], $data['departure'], $data['adults'] + $data['children'])
             ->where('unit_type_id', $data['unit_type_id']);
         $plan = $this->rates->resolvePlan($p->id, null);
+        // Solo extras del catálogo de este alojamiento que se venden en la web; lo demás se ignora.
+        $extras = $this->extras($p)->whereIn('id', array_values($data['extras'] ?? []))->values();
         // La más barata primero; si otra persona la acaba de coger, la siguiente.
         $units = $units->sortBy(fn (Unit $u) => (float) $this->rates->quote($u, $data['arrival'], $data['departure'], $data['adults'], $data['children'], $plan)['total']);
 
         foreach ($units as $unit) {
             try {
-                return $this->create->guardOverlap(fn () => DB::transaction(function () use ($p, $unit, $data) {
+                return $this->create->guardOverlap(fn () => DB::transaction(function () use ($p, $unit, $data, $extras) {
                     $hold = now()->addMinutes(self::HOLD_MINUTES);
                     $r = $this->create->handle([
                         'unit_id' => $unit->id,
@@ -167,7 +181,12 @@ class BookingEngine
                         'hold_expires_at' => $hold,
                         'locale' => app()->getLocale(),
                     ]);
-                    [$payment, $token] = $this->payments->createLink($r, $this->deposit($p, (string) $r->total), 'charge', null);
+                    if ($extras->isNotEmpty()) {
+                        $this->folio->addBookingExtras($r, $extras);
+                    }
+                    // El % de pago al reservar va sobre la estancia y los extras.
+                    $total = number_format((float) $r->total + (float) $r->extras, 2, '.', '');
+                    [$payment, $token] = $this->payments->createLink($r, $this->deposit($p, $total), 'charge', null);
                     $payment->forceFill(['expires_at' => $hold, 'description' => __('Reserva :code en :property', ['code' => $r->code, 'property' => $p->name])])->save();
 
                     return [$r, $payment, $token];

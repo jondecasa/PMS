@@ -42,7 +42,10 @@ class BookingConfirmedMail extends Mailable
             'room' => $r->unit?->unitType?->name ?? $r->unit?->name,
             'adults' => $r->adults,
             'children' => $r->children,
-            'total' => Money::format($r->total),
+            // Extras del catálogo elegidos al reservar (u otros cargos ya en la ficha).
+            'extras' => $r->charges()->whereNull('voided_at')->orderBy('created_at')->get()
+                ->map(fn ($c) => $c->concept.((float) $c->quantity !== 1.0 ? ' × '.rtrim(rtrim((string) $c->quantity, '0'), '.') : '').' · '.Money::format($c->amount))->all(),
+            'total' => Money::format(bcadd((string) $r->total, (string) ($r->extras ?? '0'), 2)),
             'paid' => Money::format($r->paid),
             'pending' => bccomp($pending, '0', 2) > 0 ? Money::format($pending) : null,
             'notes' => $r->notes,

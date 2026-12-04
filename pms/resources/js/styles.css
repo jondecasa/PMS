@@ -948,3 +948,21 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px }
   .lp-legal { padding-top: 28px }
   .lp-legal-owner div { grid-template-columns: 1fr; gap: 2px }
 }
+
+/* ---------- extras en el motor de reservas ---------- */
+.booking-extras { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 4px; margin: 0; display: grid; gap: 2px }
+.booking-extras legend { font-weight: 700; padding: 0 6px }
+.booking-extra { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line) }
+.booking-extra:last-child { border-bottom: 0 }
+.booking-extra .grow { flex: 1 }
+.booking-extra .block { display: block; margin-top: 2px }
+.booking-extra .num { font-variant-numeric: tabular-nums; white-space: nowrap }
+
+/* ---------- catálogo de productos ---------- */
+.product-form { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 12px }
+.product-form .span2 { grid-column: span 3 }
+.product-form .checks { grid-column: span 3; display: flex; gap: 18px; flex-wrap: wrap }
+.products-table tr.voided td { opacity: .55 }
+@media (max-width: 640px) { .product-form { grid-template-columns: 1fr } .product-form .span2, .product-form .checks { grid-column: auto } }
+.products-table .ok-tag, .products-table th { white-space: nowrap }
+.products-table td:nth-child(3), .products-table td:nth-child(4) { white-space: nowrap }
