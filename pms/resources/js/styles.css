@@ -1197,3 +1197,31 @@ tr.clickable { cursor: pointer }
 .split-line .num { font-variant-numeric: tabular-nums; white-space: nowrap }
 .split-total { display: flex; justify-content: space-between; margin: 4px 0 0; font-size: 15px }
 .inv-tag { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--brand) 14%, var(--bg)); color: var(--brand); white-space: nowrap }
+
+/* ---------- caja por turno ---------- */
+.cash-page { display: grid; gap: 18px }
+.cash-shift h2 { margin: 0 }
+.cash-lists h3 { margin: 4px 0 8px }
+.cash-move { margin-top: 10px }
+.cash-page .panel-form > .btn, .cash-close .row > .btn { justify-self: start; width: auto }
+.cash-move select { width: auto }
+.cash-move input.narrow { width: 110px }
+.cash-move .grow { flex: 1; min-width: 180px }
+.cash-count { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px }
+.cash-count label { display: grid; grid-template-columns: 58px 1fr; align-items: center; gap: 2px 6px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; background: var(--bg) }
+.cash-count label.bill { border-color: color-mix(in srgb, var(--brand) 35%, var(--line)) }
+.cash-count label span { font-weight: 700; font-size: 14px }
+.cash-count label input { width: 100%; text-align: right; padding: 4px 6px }
+.cash-count label small { grid-column: 1 / -1; text-align: right; min-height: 1em; font-size: 11px }
+.cash-result { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.cash-result div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; display: grid; background: var(--bg) }
+.cash-result small { color: var(--muted); font-size: 12px; font-weight: 600 }
+.cash-result b { font-size: 20px }
+.cash-ok { color: var(--ok); font-weight: 700 }
+.cash-short { color: var(--hot); font-weight: 700 }
+.cash-over { color: var(--warn, #b7791f); font-weight: 700 }
+.cash-z { max-width: 640px }
+.cash-z .z-table { margin-bottom: 12px }
+.cash-z .z-strong td { font-weight: 800; border-top: 1px solid var(--line) }
+@media (max-width: 700px) { .cash-lists { grid-template-columns: 1fr } .cash-result b { font-size: 16px } }
+@media print { .sidebar, .topbar { display: none !important } .cash-z { max-width: none } }

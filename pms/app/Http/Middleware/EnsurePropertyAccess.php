@@ -29,7 +29,7 @@ class EnsurePropertyAccess
         $user = $request->user();
         foreach ($request->route()?->parameters() ?? [] as $param) {
             $propertyId = match (true) {
-                $param instanceof Reservation, $param instanceof Unit, $param instanceof Invoice, $param instanceof Product, $param instanceof ReservationGroup, $param instanceof PromoCode => $param->property_id,
+                $param instanceof Reservation, $param instanceof Unit, $param instanceof Invoice, $param instanceof Product, $param instanceof ReservationGroup, $param instanceof PromoCode, $param instanceof CashShift => $param->property_id,
                 $param instanceof Charge, $param instanceof GuestPayment => $param->reservation()->value('property_id'),
                 default => false,
             };

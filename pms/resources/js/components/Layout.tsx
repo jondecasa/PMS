@@ -21,6 +21,7 @@ const NAV: { href: string; label: string; hint: string; match: string; perm: Per
   { href: '/planning', label: 'Planning', hint: 'Calendario de ocupación', match: '/planning', perm: 'frontdesk.view' },
   { href: '/grupos', label: 'Grupos', hint: 'Varias habitaciones, un pagador', match: '/grupos', perm: 'frontdesk.view' },
   { href: '/clientes', label: 'Clientes', hint: 'Fichas, historial y lista negra', match: '/clientes', perm: 'frontdesk.view' },
+  { href: '/caja', label: 'Caja', hint: 'Apertura, cierre y descuadre', match: '/caja', perm: 'folio.manage' },
   { href: '/tarifas', label: 'Precios', hint: 'Calendario de precios por día', match: '/tarifas', perm: 'rates.manage' },
   { href: '/limpieza', label: 'Limpieza', hint: 'Estado de las unidades', match: '/limpieza', perm: 'housekeeping' },
   { href: '/facturas', label: 'Facturas', hint: 'Verifactu y TicketBAI', match: '/facturas', perm: 'invoices.view' },

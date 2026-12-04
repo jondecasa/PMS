@@ -229,6 +229,24 @@ En **Informes** (permiso `reports.view`: propietario y gerente) aparecen, para e
   - Los pagos con enlace de Stripe entran como «online».
   - Lo pagado antes de este registro se pasó como «Saldo anterior».
 
+## Cierre de caja (por turno y usuario)
+
+En **Caja** (permiso `folio.manage`) cada usuario lleva su turno de caja en cada alojamiento (`App\Modules\Cash\CashDrawer`):
+
+- **Apertura:** con el fondo inicial del cajón. Se propone lo que se contó al cerrar el último turno del alojamiento. Un usuario solo tiene un turno abierto por alojamiento.
+- **Durante el turno:**
+  - Cada cobro manual que hace el usuario en ese alojamiento (efectivo, datáfono, transferencia u otro) queda en su turno (`payments.cash_shift_id`). Los cobros online y los del canal no van a ninguna caja.
+  - Las **entradas y salidas** de efectivo que no son cobros (a la caja fuerte, pago a un proveedor, cambio) se apuntan con su concepto (`cash_movements`).
+- **Cierre:** se cuenta el efectivo por billetes y monedas (o se pone el importe total) y, si se quiere, el total del datáfono para cotejarlo con los cobros con tarjeta.
+  - Efectivo esperado = fondo + cobros en efectivo + entradas − salidas.
+  - Descuadre = contado − esperado. Se ve en vivo, en verde si cuadra y en rojo si falta, y se puede dejar una nota.
+  - Lo cerrado queda fijo: esperado, contado, descuadre, totales por forma de pago y el recuento.
+- **Informe Z:** cada turno tiene su informe imprimible, con el resumen, el recuento, los cobros y las entradas y salidas.
+- **Quién ve qué:**
+  - Cada usuario ve y cierra su propia caja.
+  - Con `reports.view` (propietario y gerente) se ven todos los turnos y se puede cerrar el de otro.
+- **Ajuste por alojamiento** (permiso `settings`): «Para cobrar en efectivo hay que tener la caja abierta». Por defecto no se exige.
+
 ## Roles y permisos
 
 Cada usuario tiene dos ejes independientes: **qué alojamientos ve** (todos o los asignados) y **qué puede hacer** (su rol). Los permisos están en `app/Modules/Access/Roles.php`. Cada uno es un Gate (`can:reservations.manage`) y se aplica en las rutas web y en la API. La interfaz solo oculta lo que el rol no puede hacer: el servidor vuelve a comprobarlo siempre.

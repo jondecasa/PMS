@@ -163,11 +163,15 @@ class FrontDesk
         if (bccomp($amount, '0', 2) === 0) {
             return $r;
         }
-        DB::transaction(function () use ($r, $amount, $method, $guestPaymentId, $note) {
+        // El turno de caja abierto de quien cobra (los cobros online o de canal no van a ninguna caja).
+        $shift = $guestPaymentId || ! in_array($method, Payment::MANUAL, true) ? null
+            : app(\App\Modules\Cash\CashDrawer::class)->shiftForPayment($r->property_id, auth()->id(), $method);
+        DB::transaction(function () use ($r, $amount, $method, $guestPaymentId, $note, $shift) {
             $r->forceFill(['paid' => bcadd((string) $r->paid, $amount, 2)])->save();
             Payment::create([
                 'property_id' => $r->property_id, 'reservation_id' => $r->id, 'amount' => $amount, 'method' => $method,
                 'guest_payment_id' => $guestPaymentId, 'user_id' => auth()->id(), 'note' => $note, 'paid_at' => now(),
+                'cash_shift_id' => $shift,
             ]);
         });
 

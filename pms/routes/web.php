@@ -136,7 +136,13 @@ Route::middleware('tenant')->group(function () {
             Route::post('grupos/{group}/cobro', [\App\Http\Controllers\Web\GroupsController::class, 'pay']);
             Route::post('reservas/{reservation}/productos', [FrontDeskController::class, 'addProduct'])->name('reservations.products.store');
             Route::post('cargos/{charge}/anular', [FrontDeskController::class, 'voidCharge'])->name('charges.void');
+            // Caja por turno y usuario: apertura, entradas y salidas, cierre con recuento.
+            Route::get('caja', [\App\Http\Controllers\Web\CashController::class, 'index'])->name('cash');
+            Route::post('caja/abrir', [\App\Http\Controllers\Web\CashController::class, 'open']);
+            Route::post('caja/{shift}/movimientos', [\App\Http\Controllers\Web\CashController::class, 'movement'])->whereUuid('shift');
+            Route::post('caja/{shift}/cerrar', [\App\Http\Controllers\Web\CashController::class, 'close'])->whereUuid('shift');
         });
+        Route::put('caja/ajustes/{property}', [\App\Http\Controllers\Web\CashController::class, 'settings'])->middleware('can:settings')->whereUuid('property');
 
         // Limpieza.
         Route::middleware('can:housekeeping')->group(function () {
