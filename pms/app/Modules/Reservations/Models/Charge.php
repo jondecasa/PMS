@@ -38,6 +38,7 @@ class Charge extends Model
         'vat_rate' => 'decimal:2',
         'service_date' => 'date:Y-m-d',
         'voided_at' => 'datetime',
+        'tax_detail' => 'array',
     ];
 
     public function reservation(): BelongsTo

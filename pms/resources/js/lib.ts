@@ -44,7 +44,7 @@ export const CHARGE_CATEGORIES: Record<ChargeCategory, { label: string; vat: num
 
 export interface Charge {
   id: string
-  category: ChargeCategory
+  category: ChargeCategory | 'tasa_turistica'
   concept: string
   quantity: string
   unit_price: string
@@ -85,6 +85,7 @@ export interface ReservationDetail extends Reservation {
   can_invoice: boolean
   stay_invoice_id: string | null
   pending_total: string
+  tourist_tax: { persons: number; exempt: number; nights: number; taxable_nights: number; stays: number; rate: string; amount: string; source: 'guests' | 'booking'; charged: boolean } | null
   payment_account: { provider: 'stripe' | 'redsys'; summary: string } | null
   card_payments: {
     id: string; kind: 'charge' | 'preauth'; amount: string; captured_amount: string; refunded_amount: string

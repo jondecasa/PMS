@@ -102,6 +102,9 @@ class Invoice extends Model
     {
         $out = [];
         foreach ($this->lines as $l) {
+            if ($l->not_subject) {
+                continue; // fuera del IVA (tasa turística): va en notSubjectTotal()
+            }
             $k = (string) $l->vat_rate;
             $out[$k] ??= ['rate' => $l->vat_rate, 'base' => '0.00', 'vat' => '0.00'];
             $out[$k]['base'] = bcadd($out[$k]['base'], (string) $l->base, 2);
@@ -110,5 +113,11 @@ class Invoice extends Model
         ksort($out, SORT_NUMERIC);
 
         return array_values($out);
+    }
+
+    /** Importe no sujeto a IVA (la tasa turística), o '0.00'. */
+    public function notSubjectTotal(): string
+    {
+        return $this->lines->where('not_subject', true)->reduce(fn ($s, $l) => bcadd($s, (string) $l->amount, 2), '0.00');
     }
 }

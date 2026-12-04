@@ -99,18 +99,27 @@ class TicketBaiXml
 
         // Desglose: con destinatario extranjero, por tipo de operación (prestación de servicios).
         $breakdown = $this->el($factura, 'TipoDesglose');
-        $sujeta = $foreign
-            ? $this->el($this->el($this->el($breakdown, 'DesgloseTipoOperacion'), 'PrestacionServicios'), 'Sujeta')
-            : $this->el($this->el($breakdown, 'DesgloseFactura'), 'Sujeta');
-        $noExenta = $this->el($this->el($sujeta, 'NoExenta'), 'DetalleNoExenta');
-        $this->el($noExenta, 'TipoNoExenta', 'S1');
-        $iva = $this->el($noExenta, 'DesgloseIVA');
-        foreach ($invoice->vatBreakdown() as $row) {
-            $d = $this->el($iva, 'DetalleIVA');
-            $this->el($d, 'BaseImponible', self::amount($row['base']));
-            $this->el($d, 'TipoImpositivo', self::amount($row['rate']));
-            $this->el($d, 'CuotaImpuesto', self::amount($row['vat']));
-            $this->el($d, 'OperacionEnRecargoDeEquivalenciaORegimenSimplificado', 'N');
+        $parent = $foreign
+            ? $this->el($this->el($breakdown, 'DesgloseTipoOperacion'), 'PrestacionServicios')
+            : $this->el($breakdown, 'DesgloseFactura');
+        $rows = $invoice->vatBreakdown();
+        if ($rows) {
+            $noExenta = $this->el($this->el($this->el($parent, 'Sujeta'), 'NoExenta'), 'DetalleNoExenta');
+            $this->el($noExenta, 'TipoNoExenta', 'S1');
+            $iva = $this->el($noExenta, 'DesgloseIVA');
+            foreach ($rows as $row) {
+                $d = $this->el($iva, 'DetalleIVA');
+                $this->el($d, 'BaseImponible', self::amount($row['base']));
+                $this->el($d, 'TipoImpositivo', self::amount($row['rate']));
+                $this->el($d, 'CuotaImpuesto', self::amount($row['vat']));
+                $this->el($d, 'OperacionEnRecargoDeEquivalenciaORegimenSimplificado', 'N');
+            }
+        }
+        // Tasa turística: no sujeta a IVA (causa «otros»).
+        if (bccomp($invoice->notSubjectTotal(), '0', 2) !== 0) {
+            $d = $this->el($this->el($parent, 'NoSujeta'), 'DetalleNoSujeta');
+            $this->el($d, 'Causa', 'OT');
+            $this->el($d, 'Importe', self::amount($invoice->notSubjectTotal()));
         }
 
         // Huella: encadenamiento con la factura anterior y software.

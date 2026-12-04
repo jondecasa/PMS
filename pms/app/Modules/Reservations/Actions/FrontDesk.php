@@ -42,6 +42,9 @@ class FrontDesk
             $this->pay($r, number_format((float) ($amount ?? 0), 2, '.', ''), $method);
         });
 
+        // Tasa turística: con los huéspedes ya registrados (su edad decide quién está exento).
+        app(\App\Modules\TouristTax\TouristTax::class)->sync($r, auth()->id());
+
         // Dentro del cliente activo: el trabajo lleva el cliente consigo.
         SendTravellerReport::dispatch($r->id);
 
@@ -142,6 +145,8 @@ class FrontDesk
         if ($r->status !== Reservation::CHECKED_IN) {
             throw new UnitNotAvailable(__('La reserva no está en casa.'));
         }
+        app(\App\Modules\TouristTax\TouristTax::class)->sync($r, auth()->id());
+        $r->refresh();
         if (bccomp($this->balance($r), '0', 2) > 0) {
             throw new UnitNotAvailable(__('Quedan :amount pendientes: cóbralos antes de la salida.', ['amount' => \App\Support\Money::format($this->balance($r))]));
         }
@@ -184,6 +189,7 @@ class FrontDesk
             throw new UnitNotAvailable(__('Solo se pueden cancelar reservas confirmadas.'));
         }
         $r->forceFill(['status' => Reservation::CANCELLED])->save();
+        app(\App\Modules\TouristTax\TouristTax::class)->sync($r, auth()->id());
 
         return $r;
     }

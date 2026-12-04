@@ -37,7 +37,9 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
               <td>
                 <span className="line">{c.concept}{parseFloat(c.quantity) !== 1 ? ` × ${parseFloat(c.quantity).toLocaleString(intlLocale())}` : ''}</span>
                 <small className="muted">
-                  {CHARGE_CATEGORIES[c.category].label} · {t('IVA :rate %', { rate: parseFloat(c.vat_rate) })}{c.author ? ` · ${c.author}` : ''}
+                  {c.category === 'tasa_turistica'
+                    ? `${t('Tasa turística')} · ${t('no sujeta a IVA')}`
+                    : `${CHARGE_CATEGORIES[c.category].label} · ${t('IVA :rate %', { rate: parseFloat(c.vat_rate) })}`}{c.author ? ` · ${c.author}` : ''}
                   {c.voided_at ? t(' · anulado por :user: :reason', { user: c.voided_by ?? '—', reason: c.void_reason }) : ''}
                 </small>
                 <InvoicedTag r={r} id={c.invoice_id} />
@@ -69,6 +71,7 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
         </tbody>
       </table>
       {errors.reason && <p className="err">{errors.reason}</p>}
+      {r.tourist_tax && r.folio_open && <TouristTaxNote r={r} busy={busy} act={act} />}
 
       {r.folio_open && (
         <>
@@ -124,4 +127,28 @@ function InvoicedTag({ r, id }: { r: ReservationDetail; id: string | null }) {
   if (!id || (issued.length <= 1 && r.invoice?.id === id)) return null
   const inv = r.invoices.find(i => i.id === id)
   return <small className="inv-tag">{t('en factura :number', { number: inv?.number ?? '…' })}</small>
+}
+
+/** Tasa turística: lo que sale ahora y, si aún no está en la ficha o ha cambiado, el botón para ponerla. */
+function TouristTaxNote({ r, busy, act }: { r: ReservationDetail; busy: boolean; act: Act }) {
+  const tt = r.tourist_tax!
+  const charged = r.charges.find(c => c.category === 'tasa_turistica' && !c.voided_at)
+  const differs = !charged || parseFloat(charged.amount) !== parseFloat(tt.amount)
+  if (charged?.invoice_id || (!differs && charged)) return null
+  return (
+    <p className="tax-note small">
+      <span>
+        {t('Tasa turística: :amount', { amount: eur(tt.amount) })}
+        <span className="muted"> · {t(':persons pers. × :nights noches', { persons: tt.persons, nights: tt.taxable_nights })}
+          {tt.exempt > 0 ? ` · ${t(':n exentas', { n: tt.exempt })}` : ''}
+          {tt.source === 'booking' ? ` · ${t('estimada con los adultos de la reserva: se ajusta en el check-in')}` : ''}
+        </span>
+      </span>
+      {parseFloat(tt.amount) > 0 && (
+        <button type="button" className="btn sm ghost" disabled={busy} onClick={() => act(`/reservas/${r.id}/tasa-turistica`, {}, false)}>
+          {charged ? t('Actualizar en la ficha') : t('Añadir a la ficha')}
+        </button>
+      )}
+    </p>
+  )
 }

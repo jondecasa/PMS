@@ -121,7 +121,7 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
               <GuestEmailsBox r={r} onChanged={load} />
 
               <FolioSection r={{ ...r, folio_open: r.folio_open && can('folio.manage') }} busy={busy} act={act} errors={errors} />
-              <CardPayments r={r} onChanged={load} />
+              <CardPayments key={r.balance} r={r} onChanged={load} />
               <InvoiceBox r={{ ...r, can_invoice: r.can_invoice && can('invoices.issue') }} busy={busy} act={act} errors={errors} />
             </div>
 

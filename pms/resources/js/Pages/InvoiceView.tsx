@@ -4,7 +4,7 @@ import { eur, fmtDay, fromIso } from '../lib'
 import { useCan } from '../components/useCan'
 import { intlLocale, lazy, t } from '../i18n'
 
-interface Line { description: string; quantity: string; unit_price: string; amount: string; vat_rate: string }
+interface Line { description: string; quantity: string; unit_price: string; amount: string; vat_rate: string; not_subject?: boolean }
 interface Rec { kind: string; sequence: number; hash: string; previous_hash: string | null; generated_at: string; status: string; aeat_csv: string | null; xml: string }
 interface TbaiRec { kind: string; sequence: number; tbai_id: string; territory: string; status: string; response_code: string | null; response: string | null; xml: string }
 interface Tbai { id: string; territory: string; qr_url: string; qr_svg: string; records: TbaiRec[]; mode: string }
@@ -20,6 +20,7 @@ interface Props {
     rectified: { id: string; number: string } | null
     reservation: { code: string; holder_name: string } | null
     lines: Line[]
+    not_subject_total?: string
     breakdown: { rate: string; base: string; vat: string }[]
     records: Rec[]
   }
@@ -124,7 +125,7 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
                 <td>{l.description}</td>
                 <td className="num">{parseFloat(l.quantity).toLocaleString(intlLocale())}</td>
                 <td className="num">{eur(l.unit_price)}</td>
-                <td className="num">{parseFloat(l.vat_rate)} %</td>
+                <td className="num">{l.not_subject ? t('No sujeto') : `${parseFloat(l.vat_rate)} %`}</td>
                 <td className="num">{eur(l.amount)}</td>
               </tr>
             ))}
@@ -154,6 +155,7 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
               {i.breakdown.map(b => (
                 <tr key={`v${b.rate}`}><td>{t('IVA')} {parseFloat(b.rate)} %</td><td className="num">{eur(b.vat)}</td></tr>
               ))}
+              {parseFloat(i.not_subject_total ?? '0') !== 0 && <tr><td>{t('No sujeto a IVA (tasa turística)')}</td><td className="num">{eur(i.not_subject_total!)}</td></tr>}
               <tr className="tot"><td>{t('Total (IVA incluido)')}</td><td className="num">{eur(i.total)}</td></tr>
             </tbody>
           </table>

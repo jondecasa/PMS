@@ -22,5 +22,6 @@ class InvoiceLine extends Model
         'vat_rate' => 'decimal:2',
         'base' => 'decimal:2',
         'vat' => 'decimal:2',
+        'not_subject' => 'boolean',
     ];
 }

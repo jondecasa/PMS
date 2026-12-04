@@ -145,6 +145,54 @@ class Reports
     }
 
     /**
+     * Liquidación de la tasa turística: las estancias con tasa cuya llegada cae
+     * en el periodo (el impuesto se devenga al empezar la estancia), con
+     * personas, exentas, noches gravadas, estancias (persona × noche) e importe.
+     *
+     * @return array{rows: array<int, array<string, mixed>>, by_property: array<int, array<string, mixed>>, totals: array<string, mixed>}
+     */
+    public function touristTax(array $propertyIds, string $from, string $to): array
+    {
+        $charges = \App\Modules\Reservations\Models\Charge::with('reservation:id,code,holder_name,property_id,arrival,departure,status,unit_id', 'reservation.property:id,name', 'reservation.unit:id,name')
+            ->where('category', \App\Modules\TouristTax\TouristTax::CATEGORY)->active()
+            ->whereHas('reservation', fn ($q) => $q->whereIn('property_id', $propertyIds))
+            ->whereBetween('service_date', [$from, $to])
+            ->orderBy('service_date')->get();
+
+        $zero = ['stays' => 0, 'persons' => 0, 'exempt' => 0, 'amount' => '0.00', 'invoiced' => '0.00'];
+        $totals = $zero;
+        $byProperty = [];
+        $rows = [];
+        foreach ($charges as $c) {
+            $r = $c->reservation;
+            $d = $c->tax_detail ?? [];
+            $row = [
+                'id' => $c->id, 'reservation_id' => $r?->id, 'code' => $r?->code, 'holder' => $r?->holder_name,
+                'property' => $r?->property?->name, 'unit' => $r?->unit?->name,
+                'arrival' => $r?->arrival?->toDateString(), 'departure' => $r?->departure?->toDateString(),
+                'persons' => (int) ($d['persons'] ?? 0), 'exempt' => (int) ($d['exempt'] ?? 0),
+                'taxable_nights' => (int) ($d['taxable_nights'] ?? 0), 'stays' => (int) ($d['stays'] ?? 0),
+                'rate' => $d['rate'] ?? null, 'amount' => (string) $c->amount, 'invoiced' => (bool) $c->invoice_id,
+            ];
+            $rows[] = $row;
+            $pid = $r?->property_id ?? '';
+            $byProperty[$pid] ??= ['property' => $row['property']] + $zero;
+            foreach ([&$totals, &$byProperty[$pid]] as &$acc) {
+                $acc['stays'] += $row['stays'];
+                $acc['persons'] += $row['persons'];
+                $acc['exempt'] += $row['exempt'];
+                $acc['amount'] = bcadd($acc['amount'], $row['amount'], 2);
+                if ($row['invoiced']) {
+                    $acc['invoiced'] = bcadd($acc['invoiced'], $row['amount'], 2);
+                }
+            }
+            unset($acc);
+        }
+
+        return ['rows' => $rows, 'by_property' => array_values($byProperty), 'totals' => $totals];
+    }
+
+    /**
      * Facturas emitidas en el periodo, con el desglose de IVA. Las anuladas
      * salen (con su estado) pero no suman.
      *
@@ -160,7 +208,7 @@ class Reports
 
         $rates = [];
         $rows = [];
-        $totals = ['base' => '0.00', 'vat' => '0.00', 'total' => '0.00', 'by_rate' => []];
+        $totals = ['base' => '0.00', 'vat' => '0.00', 'not_subject' => '0.00', 'total' => '0.00', 'by_rate' => []];
         foreach ($invoices as $inv) {
             $breakdown = [];
             foreach ($inv->vatBreakdown() as $b) {
@@ -173,6 +221,7 @@ class Reports
                 $totals['base'] = bcadd($totals['base'], (string) $inv->base_total, 2);
                 $totals['vat'] = bcadd($totals['vat'], (string) $inv->vat_total, 2);
                 $totals['total'] = bcadd($totals['total'], (string) $inv->total, 2);
+                $totals['not_subject'] = bcadd($totals['not_subject'], $inv->notSubjectTotal(), 2);
                 foreach ($breakdown as $rate => $b) {
                     $totals['by_rate'][$rate]['base'] = bcadd($totals['by_rate'][$rate]['base'] ?? '0', $b['base'], 2);
                     $totals['by_rate'][$rate]['vat'] = bcadd($totals['by_rate'][$rate]['vat'] ?? '0', $b['vat'], 2);
@@ -192,6 +241,7 @@ class Reports
                 'by_rate' => $breakdown,
                 'base' => (string) $inv->base_total,
                 'vat' => (string) $inv->vat_total,
+                'not_subject' => $inv->notSubjectTotal(),
                 'total' => (string) $inv->total,
                 'status' => $inv->status,
             ];
