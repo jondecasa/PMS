@@ -99,7 +99,7 @@ Route::middleware('tenant')->group(function () {
         });
         Route::post('cobros-tarjeta/{payment}/devolver', [\App\Http\Controllers\Web\GuestPaymentController::class, 'refund'])->middleware('can:payments.refund');
 
-        // Folio: cargos y cobros.
+        // Ficha: cargos y cobros.
         Route::middleware('can:folio.manage')->group(function () {
             Route::post('reservas/{reservation}/cobro', [FrontDeskController::class, 'pay'])->name('reservations.pay');
             Route::post('reservas/{reservation}/cargos', [FrontDeskController::class, 'addCharge'])->name('reservations.charges.store');

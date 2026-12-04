@@ -16,10 +16,10 @@ use Illuminate\Support\Str;
 
 /**
  * Cobros con tarjeta a huéspedes. El dinero va a la cuenta de la sociedad
- * fiscal del alojamiento; el PMS solo orquesta y apunta en el folio.
+ * fiscal del alojamiento; el PMS solo orquesta y apunta en la ficha.
  *
  * Reglas:
- *  - Un pago confirmado se apunta en el folio UNA vez, aunque lleguen a la
+ *  - Un pago confirmado se apunta en la ficha UNA vez, aunque lleguen a la
  *    vez la notificación de la pasarela y la vuelta del navegador (bloqueo).
  *  - Nada se da por pagado sin confirmarlo la pasarela (API o firma).
  *  - Devoluciones hasta lo cobrado; capturas hasta lo retenido.
@@ -72,7 +72,7 @@ class GuestPayments
             throw new UnitNotAvailable(__('El importe mínimo es 0,50 €.'));
         }
         if ($kind === 'charge' && bccomp($amount, $this->desk->balance($r), 2) > 0) {
-            throw new UnitNotAvailable(__('El importe supera lo pendiente del folio.'));
+            throw new UnitNotAvailable(__('El importe supera lo pendiente de la ficha.'));
         }
 
         $token = Str::random(48);
@@ -114,7 +114,7 @@ class GuestPayments
     }
 
     /**
-     * Confirma con la pasarela y apunta en el folio. Idempotente y a prueba de
+     * Confirma con la pasarela y apunta en la ficha. Idempotente y a prueba de
      * confirmaciones simultáneas. Devuelve false si la confirmación no es válida.
      */
     public function confirm(GuestPayment $payment, array $input): bool

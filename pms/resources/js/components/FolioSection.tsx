@@ -13,7 +13,7 @@ const PRESETS: { concept: string; category: ChargeCategory; price: number }[] = 
 
 type Act = (url: string, data?: Record<string, string>, close?: boolean, onDone?: () => void) => void
 
-/** Folio de la reserva: alojamiento, cargos extra (anulables con motivo), pagos y saldo. */
+/** Ficha de la reserva: alojamiento, cargos extra (anulables con motivo), pagos y saldo. */
 export default function FolioSection({ r, busy, act, errors }: { r: ReservationDetail; busy: boolean; act: Act; errors: Record<string, string> }) {
   const [adding, setAdding] = useState(false)
   const [concept, setConcept] = useState('')
@@ -40,7 +40,7 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
 
   return (
     <section className="folio-box">
-      <h3>{t('Folio')}</h3>
+      <h3>{t('Ficha')}</h3>
       <table className="folio">
         <tbody>
           <tr title={r.nightly?.map(n => `${n.date}: ${eur(n.price)}${n.season ? ` (${n.season})` : ''}`).join('\n')}><td>{tn(r.nights, 'Alojamiento · :n noche', 'Alojamiento · :n noches')}{r.rate_plan && <small className="muted"> · {r.rate_plan}</small>}</td><td className="num">{eur(r.total)}</td></tr>
@@ -113,7 +113,7 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
                 <span>{t('Total línea')}</span><b>{eur(Math.round(lineTotal * 100) / 100)}</b>
               </div>
               <div className="row gap span2">
-                <button className="btn primary" disabled={busy || !concept.trim() || lineTotal <= 0}>{t('Añadir al folio')}</button>
+                <button className="btn primary" disabled={busy || !concept.trim() || lineTotal <= 0}>{t('Añadir a la ficha')}</button>
                 <button type="button" className="btn ghost" onClick={reset}>{t('Cancelar')}</button>
               </div>
             </form>

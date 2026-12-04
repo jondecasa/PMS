@@ -27,7 +27,7 @@ class Invoicing
     public function __construct(private Chain $chain, private TicketBaiChain $tbai) {}
 
     /**
-     * Factura el folio completo de una reserva (alojamiento + extras no anulados).
+     * Factura la ficha completa de una reserva (alojamiento + extras no anulados).
      *
      * @param  'F1'|'F2'  $type
      * @param  array{name?: ?string, tax_id?: ?string, address?: ?string, country?: ?string}  $customer

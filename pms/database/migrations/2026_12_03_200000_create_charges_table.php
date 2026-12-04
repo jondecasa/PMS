@@ -6,9 +6,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Cargos extra del folio (restauración, minibar, parking...).
+ * Cargos extra de la ficha (restauración, minibar, parking...).
  *
- * Nunca se borran: se anulan con motivo, autor y fecha, para que el folio
+ * Nunca se borran: se anulan con motivo, autor y fecha, para que la ficha
  * sea auditable y facturable (Verifactu). Importes con IVA incluido; se
  * guarda el tipo de IVA de cada línea para la factura.
  */

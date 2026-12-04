@@ -257,7 +257,7 @@ php artisan serve --port=8000
 3. Pantallas:
    - **Hoy**: llegadas, salidas, huéspedes en casa y limpieza.
    - **Planning**: arrastrar para mover reservas, con validación en el servidor y opción de deshacer.
-   - **Ficha de reserva**: folio con cargos extra (atajos frecuentes, IVA por categoría y anulación con motivo y autor, nunca borrado), cobro, check-out (exige saldo cero, extras incluidos) y cancelación.
+   - **Ficha de reserva**: cargos extra (atajos frecuentes, IVA por categoría y anulación con motivo y autor, nunca borrado), cobro, check-out (exige saldo cero, extras incluidos) y cancelación.
    - **Limpieza**: tablero por unidad (por limpiar → por revisar → limpia).
      - Cada cambio queda en un registro: quién, día y hora. Las salidas que dejan la unidad por limpiar también se apuntan.
      - Cada unidad muestra su último cambio, y abajo está el registro del día, con selector de fecha.
@@ -486,7 +486,7 @@ Cada sociedad fiscal cobra en **su propia cuenta**. El dinero de los huéspedes 
 
 Desde la ficha de la reserva, recepción genera un **enlace de pago**, lo envía por email o lo abre en el mismo mostrador («Cobrar aquí»):
 
-- **Cobro:** como mucho, lo que queda pendiente del folio. Al confirmarse, sube lo pagado de la reserva.
+- **Cobro:** como mucho, lo que queda pendiente de la ficha. Al confirmarse, sube lo pagado de la reserva.
 - **Fianza (preautorización):** retiene el importe sin cobrarlo. Después se cobra (total o parcial) o se libera.
 - **Devolución:** total o parcial. Requiere el permiso `payments.refund` (propietario y gerente).
 
@@ -495,7 +495,7 @@ Desde la ficha de la reserva, recepción genera un **enlace de pago**, lo envía
 - En Redsys, por la notificación firmada (HMAC-SHA256) o por la vuelta firmada, comprobando pedido e importe.
 - En Stripe, consultando la sesión a Stripe o por su webhook firmado.
 
-La confirmación es idempotente: un pago nunca suma dos veces al folio.
+La confirmación es idempotente: un pago nunca suma dos veces a la ficha.
 
 **Configuración:**
 
@@ -511,7 +511,7 @@ Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.0
 - **Numeración:** por sociedad, serie y año (`S2026-000001`, `F2026-…`, `R2026-…`), correlativa y sin huecos. Se asigna con la serie bloqueada.
 - **Serie por alojamiento:** con un prefijo de facturas en la ficha del alojamiento (`OLI`), sus facturas llevan su propia serie (`OLI-S2026-000001`, `OLI-R2026-…`). La **cadena Verifactu sigue siendo una por sociedad (NIF)**, como exige la AEAT: las series son de cada alojamiento, pero las huellas se encadenan por NIF.
 - **Registros Verifactu:** cada factura genera un registro de alta (o de anulación). Cada registro lleva la huella SHA-256 encadenada con el anterior **de la misma sociedad**. La huella está verificada con los ejemplos oficiales de la AEAT (`tests/Unit/VerifactuHasherTest.php`). Se guardan la cadena exacta de entrada y el XML del registro.
-- **Inmutabilidad:** facturas, líneas y registros no se modifican ni se borran. Para devolver o corregir importes se emite una rectificativa por diferencias (R4/R5), y una factura emitida por error se anula con un registro de anulación. Una vez facturada la reserva, el folio queda cerrado.
+- **Inmutabilidad:** facturas, líneas y registros no se modifican ni se borran. Para devolver o corregir importes se emite una rectificativa por diferencias (R4/R5), y una factura emitida por error se anula con un registro de anulación. Una vez facturada la reserva, la ficha queda cerrada.
 - **Cadena verificable:** en «Facturas» se recalculan todas las huellas de cada sociedad. Cualquier manipulación directa en la base de datos se detecta.
 - **Factura imprimible:** incluye el QR tributario (cotejo en la sede de la AEAT) y la leyenda VERI*FACTU.
 

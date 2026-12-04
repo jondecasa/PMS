@@ -37,7 +37,7 @@ export default function InvoiceBox({ r, busy, act, errors }: { r: ReservationDet
           ))}
         </ul>
       )}
-      {r.invoice && <p className="small muted">{t('El folio queda cerrado. Para cambiar importes, rectifica la factura.')}</p>}
+      {r.invoice && <p className="small muted">{t('La ficha queda cerrada. Para cambiar importes, rectifica la factura.')}</p>}
       {!r.invoice && !r.can_invoice && r.invoices.length === 0 && <p className="small muted">{t('Sin factura. El alojamiento necesita una sociedad con NIF para facturar.')}</p>}
 
       {r.can_invoice && !open && (
