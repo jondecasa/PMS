@@ -302,7 +302,7 @@ interface Entity {
   invoices_count: number; suggested_territory: string | null
   ses_landlord_code: string | null; ses_ws_user: string | null; ses_has_password: boolean
 }
-interface PType { id: string; name: string; capacity: number; base_rate: string; description: string | null; units_count: number; properties: string[]; included_guests: number | null; extra_adult: string; extra_child: string }
+interface PType { id: string; name: string; capacity: number; base_rate: string; description: string | null; units_count: number; properties: string[]; included_guests: number | null; extra_adult: string; extra_child: string; size_m2: number | null; amenities: string[] }
 interface PUnit {
   id: string; name: string; unit_type_id: string; base_rate: string | null; maintenance: boolean; maintenance_reason: string | null
   maintenance_since: string | null; housekeeping_status: string; upcoming_count: number; photos: Photo[]
@@ -331,6 +331,7 @@ interface Props {
   guest_emails: GuestEmailsData
   booking: BookingSettingsData
   products: ProductsData
+  amenities: Record<string, string>
 }
 
 const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', tarifas: 'Tarifas', productos: 'Productos', canales: 'Canales', emails: 'Emails', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
@@ -365,14 +366,14 @@ const Err = ({ m }: { m?: string }) => (m ? <span className="err">{m}</span> : n
 
 // ---------- alojamientos ----------
 
-function Properties({ properties, entities, types, unit_types }: Props) {
+function Properties({ properties, entities, types, unit_types, amenities }: Props) {
   const [editing, setEditing] = useState<Prop | 'new' | null>(null)
   return (
     <section className="settings">
       <p className="muted">{t('Cada alojamiento tiene su planning, sus unidades y su código de SES.Hospedajes, y factura a través de su sociedad fiscal. Las tipologías son comunes a todos tus alojamientos.')}</p>
       {entities.length === 0 && <p className="banner warn-banner">{t('Crea antes una sociedad fiscal.')}</p>}
 
-      <UnitTypes types={unit_types} properties={properties} />
+      <UnitTypes types={unit_types} properties={properties} amenities={amenities} />
 
       {properties.map(p => (
         <article key={p.id} className="card prop-block">
@@ -401,7 +402,7 @@ function Properties({ properties, entities, types, unit_types }: Props) {
 const opts = { preserveScroll: true, preserveState: true }
 
 /** Catálogo de tipologías de la cuenta: se reutilizan en todos los alojamientos. */
-function UnitTypes({ types, properties }: { types: PType[]; properties: Prop[] }) {
+function UnitTypes({ types, properties, amenities }: { types: PType[]; properties: Prop[]; amenities: Record<string, string> }) {
   const [editing, setEditing] = useState<PType | 'new' | null>(null)
   const used = (t: PType) => t.properties.map(id => properties.find(p => p.id === id)?.name).filter(Boolean).join(', ')
   return (
@@ -419,7 +420,8 @@ function UnitTypes({ types, properties }: { types: PType[]; properties: Prop[] }
           <tbody>
             {types.map(ty => (
               <tr key={ty.id}>
-                <td><b>{ty.name}</b>{ty.description && <div className="muted small">{ty.description}</div>}</td>
+                <td><b>{ty.name}</b>{ty.size_m2 ? <span className="muted small"> · {ty.size_m2} m²</span> : null}{ty.description && <div className="muted small">{ty.description}</div>}
+                  {ty.amenities.length > 0 && <div className="muted small">{ty.amenities.map(a => amenities[a]).filter(Boolean).join(' · ')}</div>}</td>
                 <td className="num">{ty.capacity} {t('pax')}</td>
                 <td className="num">{eur(ty.base_rate)}</td>
                 <td className="small">{used(ty) || <span className="muted">{t('Ningún alojamiento')}</span>}</td>
@@ -435,15 +437,16 @@ function UnitTypes({ types, properties }: { types: PType[]; properties: Prop[] }
           </tbody>
         </table>
       )}
-      {editing && <UnitTypeForm t={editing === 'new' ? null : editing} onDone={() => setEditing(null)} />}
+      {editing && <UnitTypeForm t={editing === 'new' ? null : editing} amenities={amenities} onDone={() => setEditing(null)} />}
     </article>
   )
 }
 
-function UnitTypeForm({ t: ty, onDone }: { t: PType | null; onDone: () => void }) {
+function UnitTypeForm({ t: ty, amenities, onDone }: { t: PType | null; amenities: Record<string, string>; onDone: () => void }) {
   const f = useForm({
     name: ty?.name ?? '', capacity: ty?.capacity ?? 2, base_rate: ty?.base_rate ?? '', description: ty?.description ?? '',
     included_guests: ty?.included_guests != null ? String(ty.included_guests) : '', extra_adult: ty?.extra_adult ?? '0', extra_child: ty?.extra_child ?? '0',
+    size_m2: ty?.size_m2 != null ? String(ty.size_m2) : '', amenities: ty?.amenities ?? [] as string[],
   })
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -466,7 +469,14 @@ function UnitTypeForm({ t: ty, onDone }: { t: PType | null; onDone: () => void }
           <label>{t('Adulto extra / noche (€)')}<input inputMode="decimal" value={f.data.extra_adult} disabled={!f.data.included_guests} onChange={e => f.setData('extra_adult', e.target.value.replace(',', '.'))} /><Err m={f.errors.extra_adult} /></label>
           <label>{t('Niño extra / noche (€)')}<input inputMode="decimal" value={f.data.extra_child} disabled={!f.data.included_guests} onChange={e => f.setData('extra_child', e.target.value.replace(',', '.'))} /><Err m={f.errors.extra_child} /></label>
         </div>
+        <label>{t('Superficie (m²)')}<input type="number" min={5} max={2000} value={f.data.size_m2} onChange={e => f.setData('size_m2', e.target.value)} placeholder={t('opcional')} /><Err m={f.errors.size_m2} /></label>
       </div>
+      <fieldset className="amenity-picker">
+        <legend>{t('Servicios (se ven en el motor de reservas)')}</legend>
+        {Object.entries(amenities).map(([k, label]) => (
+          <label key={k} className="check"><input type="checkbox" checked={f.data.amenities.includes(k)} onChange={e => f.setData('amenities', e.target.checked ? [...f.data.amenities, k] : f.data.amenities.filter(a => a !== k))} /> {label}</label>
+        ))}
+      </fieldset>
       {ty && ty.units_count > 0 && <small className="muted">{t('Los cambios de precio afectan a las reservas nuevas de las :n unidades que no tienen precio propio. Las reservas hechas no cambian.', { n: ty.units_count })}</small>}
       <div className="row gap">
         <button className="btn primary sm" disabled={f.processing}>{t('Guardar')}</button>

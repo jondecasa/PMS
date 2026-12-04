@@ -57,7 +57,7 @@ class SettingsController extends Controller
                 'plans' => \App\Modules\Rates\Models\RatePlan::where('property_id', $p->id)
                     ->orderByDesc('is_default')->orderBy('sort')->orderBy('name')->get()
                     ->map(fn ($plan) => [
-                        ...$plan->only('id', 'name', 'board', 'refundable', 'percent', 'per_guest', 'is_default', 'active'),
+                        ...$plan->only('id', 'name', 'board', 'refundable', 'percent', 'per_guest', 'is_default', 'active', 'online', 'description', 'cancel_days'),
                         'reservations' => \App\Modules\Reservations\Models\Reservation::where('rate_plan_id', $plan->id)->count(),
                     ]),
                 'seasons' => \App\Modules\Rates\Models\RateSeason::where('property_id', $p->id)->orderBy('starts_on')->get()
@@ -67,10 +67,12 @@ class SettingsController extends Controller
                         'ends_on' => $s->ends_on->toDateString(),
                     ]),
             ]),
+            'amenities' => collect(UnitType::AMENITIES)->map(fn ($l) => __($l)),
             // Catálogo de tipologías de la cuenta, común a todos los alojamientos.
             'unit_types' => UnitType::withCount('units')->orderBy('name')->get()
                 ->map(fn (UnitType $t) => [
-                    ...$t->only('id', 'name', 'capacity', 'base_rate', 'description', 'units_count', 'included_guests', 'extra_adult', 'extra_child'),
+                    ...$t->only('id', 'name', 'capacity', 'base_rate', 'description', 'units_count', 'included_guests', 'extra_adult', 'extra_child', 'size_m2'),
+                    'amenities' => $t->amenities ?? [],
                     'properties' => Unit::where('unit_type_id', $t->id)->distinct()->pluck('property_id'),
                 ]),
             // Canales: conexión con Channex, correspondencias y registro de cada alojamiento.
@@ -281,7 +283,12 @@ class SettingsController extends Controller
             'included_guests' => ['nullable', 'integer', 'min:1', 'lte:capacity'],
             'extra_adult' => ['nullable', 'numeric', 'min:0', 'max:9999'],
             'extra_child' => ['nullable', 'numeric', 'min:0', 'max:9999'],
+            // Para el motor de reservas: metros cuadrados y servicios.
+            'size_m2' => ['nullable', 'integer', 'min:5', 'max:2000'],
+            'amenities' => ['nullable', 'array'],
+            'amenities.*' => ['string', Rule::in(array_keys(UnitType::AMENITIES))],
         ]);
+        $data['amenities'] = array_values(array_unique($data['amenities'] ?? []));
         $data['extra_adult'] = $data['extra_adult'] ?? 0;
         $data['extra_child'] = $data['extra_child'] ?? 0;
 

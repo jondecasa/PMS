@@ -17,7 +17,7 @@ class CreateReservation
     public function __construct(private RateEngine $rates, private Customers $customers) {}
 
     /**
-     * @param  array{unit_id: string, arrival: string, departure: string, holder_name: string, holder_email?: ?string, holder_phone?: ?string, adults?: int, children?: int, channel?: string, channel_ref?: ?string, notes?: ?string, total?: ?string, rate_plan_id?: ?string, override_restrictions?: bool, customer_id?: ?string}  $data
+     * @param  array{unit_id: string, arrival: string, departure: string, holder_name: string, holder_email?: ?string, holder_phone?: ?string, adults?: int, children?: int, channel?: string, channel_ref?: ?string, notes?: ?string, total?: ?string, rate_plan_id?: ?string, override_restrictions?: bool, customer_id?: ?string, discount_percent?: ?float, promo_code?: ?string}  $data
      */
     public function handle(array $data): Reservation
     {
@@ -42,6 +42,12 @@ class CreateReservation
                 throw ValidationException::withMessages(['rate_plan_id' => $e->getMessage()]);
             }
             $quote = $this->rates->quote($unit, $data['arrival'], $data['departure'], $data['adults'] ?? 2, $data['children'] ?? 0, $plan);
+            // Código promocional del motor de reservas: el % sale de cada noche.
+            if (! empty($data['discount_percent'])) {
+                $factor = 1 - (float) $data['discount_percent'] / 100;
+                $quote['nights'] = array_map(fn ($n) => [...$n, 'price' => number_format(round((float) $n['price'] * $factor, 2), 2, '.', '')], $quote['nights']);
+                $quote['total'] = number_format(array_sum(array_map(fn ($n) => (float) $n['price'], $quote['nights'])), 2, '.', '');
+            }
             if (! isset($data['total']) && $quote['violations'] && empty($data['override_restrictions'])) {
                 throw ValidationException::withMessages(['restrictions' => implode(' ', $quote['violations'])]);
             }
@@ -66,6 +72,7 @@ class CreateReservation
                 'nightly' => isset($data['total']) ? null : $quote['nights'],
                 'notes' => $data['notes'] ?? null,
                 'locale' => $data['locale'] ?? null,
+                'promo_code' => $data['promo_code'] ?? null,
             ]);
             // Ficha de cliente: la elegida en recepción o la que se reconozca por email o teléfono.
             $this->customers->link($r, $data['customer_id'] ?? null);

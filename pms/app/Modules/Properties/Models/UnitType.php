@@ -19,8 +19,30 @@ class UnitType extends Model
 {
     use BelongsToTenant, HasUuids;
 
+    /** Servicios que se pueden marcar en una tipología (se ven en el motor de reservas). */
+    public const AMENITIES = [
+        'wifi' => 'Wifi',
+        'ac' => 'Aire acondicionado',
+        'heating' => 'Calefacción',
+        'tv' => 'Televisión',
+        'bathtub' => 'Bañera',
+        'jacuzzi' => 'Bañera de hidromasaje',
+        'shower' => 'Ducha',
+        'balcony' => 'Balcón',
+        'terrace' => 'Terraza',
+        'views' => 'Vistas',
+        'kitchen' => 'Cocina',
+        'minibar' => 'Minibar',
+        'coffee' => 'Cafetera',
+        'safe' => 'Caja fuerte',
+        'desk' => 'Escritorio',
+        'accessible' => 'Adaptada',
+        'pets' => 'Admite mascotas',
+        'non_smoking' => 'No se permite fumar',
+    ];
+
     protected $guarded = ['id', 'tenant_id'];
-    protected $casts = ['capacity' => 'integer', 'base_rate' => 'decimal:2', 'included_guests' => 'integer', 'extra_adult' => 'decimal:2', 'extra_child' => 'decimal:2'];
+    protected $casts = ['capacity' => 'integer', 'base_rate' => 'decimal:2', 'included_guests' => 'integer', 'extra_adult' => 'decimal:2', 'extra_child' => 'decimal:2', 'size_m2' => 'integer', 'amenities' => 'array'];
 
     public function units(): HasMany
     {

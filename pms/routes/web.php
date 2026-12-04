@@ -54,6 +54,10 @@ Route::middleware('tenant')->group(function () {
         Route::post('booking-{slug}', [\App\Http\Controllers\Web\BookingEngineController::class, 'store'])->where('slug', '[a-z0-9-]+')->middleware('throttle:10,1');
     });
 
+    // Logo y portada de la página de reservas.
+    Route::get('booking-media/{property}/{file}', [\App\Http\Controllers\Web\BookingEngineController::class, 'media'])
+        ->where('file', '(logo|hero)-[a-z0-9]{12}\.webp')->middleware('throttle:600,1');
+
     // Fotos de las unidades: públicas para el motor de reservas.
     Route::get('fotos/{photo}/{size?}', [\App\Http\Controllers\Web\UnitPhotoController::class, 'show'])
         ->where('size', 'mini')->middleware('throttle:600,1');
@@ -207,6 +211,12 @@ Route::middleware('tenant')->group(function () {
             Route::delete('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'destroySeason']);
             // Motor de reservas de la web de cada alojamiento.
             Route::put('motor-reservas/{property}', [\App\Http\Controllers\Web\BookingSettingsController::class, 'update']);
+            Route::put('motor-reservas/{property}/diseno', [\App\Http\Controllers\Web\BookingSettingsController::class, 'design']);
+            Route::post('motor-reservas/{property}/imagen/{kind}', [\App\Http\Controllers\Web\BookingSettingsController::class, 'image'])->whereIn('kind', ['logo', 'hero'])->middleware('throttle:30,1');
+            Route::delete('motor-reservas/{property}/imagen/{kind}', [\App\Http\Controllers\Web\BookingSettingsController::class, 'removeImage'])->whereIn('kind', ['logo', 'hero']);
+            Route::post('motor-reservas/{property}/promociones', [\App\Http\Controllers\Web\BookingSettingsController::class, 'storePromo']);
+            Route::put('motor-reservas/promociones/{promo}', [\App\Http\Controllers\Web\BookingSettingsController::class, 'updatePromo']);
+            Route::delete('motor-reservas/promociones/{promo}', [\App\Http\Controllers\Web\BookingSettingsController::class, 'destroyPromo']);
             // Catálogo de productos y extras de cada alojamiento.
             Route::post('productos/{property}', [\App\Http\Controllers\Web\ProductsController::class, 'store']);
             Route::put('productos/{product}', [\App\Http\Controllers\Web\ProductsController::class, 'update']);

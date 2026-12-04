@@ -2,11 +2,14 @@
 
 namespace App\Modules\BookingEngine;
 
+use App\Modules\BookingEngine\Models\PromoCode;
 use App\Modules\Payments\GuestPayments;
 use App\Modules\Payments\Models\GuestPayment;
 use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\Unit;
+use App\Modules\Properties\Models\UnitType;
 use App\Modules\Products\Models\Product;
+use App\Modules\Rates\Models\RatePlan;
 use App\Modules\Rates\RateEngine;
 use App\Modules\Reservations\Actions\Folio;
 use App\Modules\Reservations\Actions\CreateReservation;
@@ -95,32 +98,117 @@ class BookingEngine
     }
 
     /**
-     * Tipologías con su precio para la estancia. Las que no tienen unidad libre
-     * no aparecen; las que no cumplen una restricción, sí, con el motivo.
+     * Planes que se venden en la web: los activos marcados «en la web». Si el
+     * alojamiento no tiene planes, uno sin plan (null); si tiene pero ninguno
+     * va a la web, el de por defecto.
      *
-     * @return array<int, array{unit_type_id: string, name: string, capacity: int, available: int, total: string, nightly: string, deposit: string, violations: array<int, string>, photos: array<int, array<string, mixed>>}>
+     * @return array<int, RatePlan|null>
      */
-    public function search(Property $p, string $arrival, string $departure, int $adults, int $children): array
+    public function plans(Property $p): array
+    {
+        $all = $this->rates->plans($p->id);
+        if ($all->isEmpty()) {
+            return [null];
+        }
+        $online = $all->where('online', true)->values();
+
+        return $online->isNotEmpty() ? $online->all() : [$all->first()];
+    }
+
+    /** Código promocional válido para la estancia; si no vale, ValidationException con el motivo. */
+    public function promo(Property $p, ?string $code, string $arrival, string $departure): ?PromoCode
+    {
+        $code = PromoCode::normalize($code);
+        if ($code === '') {
+            return null;
+        }
+        $promo = PromoCode::where('property_id', $p->id)->where('code', $code)->first();
+        $nights = (int) CarbonImmutable::parse($arrival)->diffInDays(CarbonImmutable::parse($departure));
+        $reason = $promo ? $promo->rejects($arrival, $departure, $nights) : __('El código promocional :code no existe.', ['code' => $code]);
+        if ($reason) {
+            throw ValidationException::withMessages(['promo_code' => $reason]);
+        }
+
+        return $promo;
+    }
+
+    /** ¿Tiene el alojamiento algún código activo? (para enseñar el campo en el buscador). */
+    public function hasPromos(Property $p): bool
+    {
+        return PromoCode::where('property_id', $p->id)->where('active', true)->exists();
+    }
+
+    /**
+     * Condiciones de cancelación de un plan para una llegada:
+     * no reembolsable, gratis, gratis hasta una fecha o ya fuera de plazo.
+     *
+     * @return array{type: string, until: string|null}
+     */
+    public function cancellation(Property $p, ?RatePlan $plan, string $arrival): array
+    {
+        if ($plan && ! $plan->refundable) {
+            return ['type' => 'non_refundable', 'until' => null];
+        }
+        if (! $plan || $plan->cancel_days === null) {
+            return ['type' => 'free', 'until' => null];
+        }
+        $until = CarbonImmutable::parse($arrival)->subDays($plan->cancel_days)->toDateString();
+
+        return $until < $this->today($p) ? ['type' => 'late', 'until' => null] : ['type' => 'free_until', 'until' => $until];
+    }
+
+    /**
+     * Tipologías con alguna unidad libre y, en cada una, el precio con cada plan
+     * que se vende en la web (con el código promocional aplicado). Las que no
+     * cumplen una restricción salen igualmente, con el motivo.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function search(Property $p, string $arrival, string $departure, int $adults, int $children, ?PromoCode $promo = null): array
     {
         $this->assertStay($p, $arrival, $departure, $adults, $children);
-        $plan = $this->rates->resolvePlan($p->id, null);
+        $plans = $this->plans($p);
+        $default = $plans[0];
         $nights = (int) CarbonImmutable::parse($arrival)->diffInDays(CarbonImmutable::parse($departure));
 
         $offers = [];
         foreach ($this->freeUnits($p, $arrival, $departure, $adults + $children)->groupBy('unit_type_id') as $typeId => $units) {
-            $quotes = $units->map(fn (Unit $u) => $this->rates->quote($u, $arrival, $departure, $adults, $children, $plan))
-                ->sortBy(fn ($q) => (float) $q['total'])->values();
-            $best = $quotes->first();
-            $type = $units->first()->unitType;
+            // La unidad más barata de la tipología (con el plan principal) es la que se cotiza.
+            $unit = $units->sortBy(fn (Unit $u) => (float) $this->rates->quote($u, $arrival, $departure, $adults, $children, $default)['total'])->first();
+            $type = $unit->unitType;
+            $violations = [];
+            $rates = [];
+            foreach ($plans as $plan) {
+                $quote = $this->rates->quote($unit, $arrival, $departure, $adults, $children, $plan);
+                $violations = $violations ?: $quote['violations'];
+                $total = $promo ? $promo->apply($quote['total']) : $quote['total'];
+                $rates[] = [
+                    'plan_id' => $plan?->id,
+                    'name' => $plan?->name ?? __('Tarifa estándar'),
+                    'description' => $plan?->description,
+                    'board' => $plan?->board ?? 'none',
+                    'cancellation' => $this->cancellation($p, $plan, $arrival),
+                    'total' => $total,
+                    'before' => $promo ? $quote['total'] : null,
+                    'nightly' => number_format((float) $total / $nights, 2, '.', ''),
+                    'deposit' => $this->deposit($p, $total, $plan),
+                ];
+            }
+            usort($rates, fn ($a, $b) => (float) $a['total'] <=> (float) $b['total']);
             $offers[] = [
                 'unit_type_id' => $typeId,
                 'name' => $type->name,
+                'description' => $type->description,
                 'capacity' => $type->capacity,
+                'size_m2' => $type->size_m2,
+                'amenities' => array_values(array_intersect(array_keys(UnitType::AMENITIES), $type->amenities ?? [])),
                 'available' => $units->count(),
-                'total' => $best['total'],
-                'nightly' => number_format((float) $best['total'] / $nights, 2, '.', ''),
-                'deposit' => $this->deposit($p, $best['total']),
-                'violations' => $best['violations'],
+                'from_nightly' => $rates[0]['nightly'],
+                'total' => $rates[0]['total'],
+                'nightly' => $rates[0]['nightly'],
+                'deposit' => $rates[0]['deposit'],
+                'rates' => $rates,
+                'violations' => $violations,
                 'photos' => $this->photos($p, $typeId),
             ];
         }
@@ -128,10 +216,14 @@ class BookingEngine
         return collect($offers)->sortBy([fn ($a, $b) => (bool) $a['violations'] <=> (bool) $b['violations'], fn ($a, $b) => (float) $a['total'] <=> (float) $b['total']])->values()->all();
     }
 
-    /** Lo que se paga al reservar: el % del alojamiento sobre el total (mínimo 0,50 €). */
-    public function deposit(Property $p, string $total): string
+    /**
+     * Lo que se paga al reservar: el % del alojamiento sobre el total (mínimo
+     * 0,50 €). Con un plan no reembolsable, el total.
+     */
+    public function deposit(Property $p, string $total, ?RatePlan $plan = null): string
     {
-        $amount = round((float) $total * max(1, min(100, $p->booking_deposit_percent ?? 100)) / 100, 2);
+        $percent = $plan && ! $plan->refundable ? 100 : max(1, min(100, $p->booking_deposit_percent ?? 100));
+        $amount = round((float) $total * $percent / 100, 2);
 
         return number_format(min((float) $total, max(0.5, $amount)), 2, '.', '');
     }
@@ -145,7 +237,7 @@ class BookingEngine
     /**
      * Crea la reserva pendiente de pago y su enlace de pago.
      *
-     * @param  array{unit_type_id: string, arrival: string, departure: string, adults: int, children: int, holder_name: string, holder_email: string, holder_phone?: ?string, notes?: ?string, extras?: array<int, string>}  $data
+     * @param  array{unit_type_id: string, arrival: string, departure: string, adults: int, children: int, holder_name: string, holder_email: string, holder_phone?: ?string, notes?: ?string, extras?: array<int, string>, rate_plan_id?: ?string, promo_code?: ?string}  $data
      * @return array{0: Reservation, 1: GuestPayment, 2: string} reserva, pago y token del enlace
      */
     public function book(Property $p, array $data): array
@@ -160,7 +252,11 @@ class BookingEngine
         }
         $units =$this->freeUnits($p, $data['arrival'], $data['departure'], $data['adults'] + $data['children'])
             ->where('unit_type_id', $data['unit_type_id']);
-        $plan = $this->rates->resolvePlan($p->id, null);
+        // Solo un plan de los que se venden en la web; sin elegir, el principal.
+        $plans = collect($this->plans($p));
+        $plan = empty($data['rate_plan_id']) ? $plans->first() : ($plans->first(fn ($x) => $x?->id === $data['rate_plan_id'])
+            ?? throw ValidationException::withMessages(['rate_plan_id' => __('Esa tarifa ya no está disponible. Vuelve a buscar.')]));
+        $promo = $this->promo($p, $data['promo_code'] ?? null, $data['arrival'], $data['departure']);
         // Solo extras del catálogo de este alojamiento que se venden en la web; lo demás se ignora.
         $extras = $this->extras($p)->whereIn('id', array_values($data['extras'] ?? []))->values();
         // La más barata primero; si otra persona la acaba de coger, la siguiente.
@@ -168,7 +264,7 @@ class BookingEngine
 
         foreach ($units as $unit) {
             try {
-                return $this->create->guardOverlap(fn () => DB::transaction(function () use ($p, $unit, $data, $extras) {
+                return $this->create->guardOverlap(fn () => DB::transaction(function () use ($p, $unit, $data, $extras, $plan, $promo) {
                     $hold = now()->addMinutes(self::HOLD_MINUTES);
                     $r = $this->create->handle([
                         'unit_id' => $unit->id,
@@ -184,13 +280,17 @@ class BookingEngine
                         'status' => Reservation::PENDING,
                         'hold_expires_at' => $hold,
                         'locale' => app()->getLocale(),
+                        'rate_plan_id' => $plan?->id,
+                        'discount_percent' => $promo ? (float) $promo->percent : null,
+                        'promo_code' => $promo?->code,
                     ]);
+                    $promo?->increment('uses');
                     if ($extras->isNotEmpty()) {
                         $this->folio->addBookingExtras($r, $extras);
                     }
                     // El % de pago al reservar va sobre la estancia y los extras.
                     $total = number_format((float) $r->total + (float) $r->extras, 2, '.', '');
-                    [$payment, $token] = $this->payments->createLink($r, $this->deposit($p, $total), 'charge', null);
+                    [$payment, $token] = $this->payments->createLink($r, $this->deposit($p, $total, $plan), 'charge', null);
                     $payment->forceFill(['expires_at' => $hold, 'description' => __('Reserva :code en :property', ['code' => $r->code, 'property' => $p->name])])->save();
 
                     return [$r, $payment, $token];

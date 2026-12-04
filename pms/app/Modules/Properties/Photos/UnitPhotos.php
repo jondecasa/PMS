@@ -60,6 +60,19 @@ class UnitPhotos
         return $added;
     }
 
+    /**
+     * Una imagen subida, reducida a  px y en WebP, sin metadatos (para
+     * otras imágenes: el logo o la portada del motor de reservas).
+     *
+     * @return array{bytes: string, width: int, height: int}
+     */
+    public function encode(UploadedFile $file, int $max): array
+    {
+        $image = $this->fit($this->open($file), $max);
+
+        return ['bytes' => $this->webp($image), 'width' => imagesx($image), 'height' => imagesy($image)];
+    }
+
     /** Sube o baja una foto un puesto (la primera es la portada). */
     public function move(UnitPhoto $photo, string $direction): void
     {

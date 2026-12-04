@@ -6,6 +6,7 @@ import { lazy, t, tn } from '../i18n'
 export interface RatePlanRow {
   id: string; name: string; board: string; refundable: boolean; percent: string; per_guest: string
   is_default: boolean; active: boolean; reservations: number
+  online: boolean; description: string | null; cancel_days: number | null
 }
 export interface SeasonRow {
   id: string; name: string; unit_type_id: string | null; price: string | null; percent: string | null
@@ -89,7 +90,7 @@ function Plans({ p }: { p: PropertyRates }) {
               <tr key={pl.id} className={pl.active ? '' : 'dim-row'}>
                 <td>
                   <b>{pl.name}</b> {pl.is_default && <span className="tag good">{t('Por defecto')}</span>}{!pl.active && <span className="tag warn">{t('Desactivado')}</span>}
-                  <br /><small className="muted">{pl.refundable ? t('Reembolsable') : t('No reembolsable')}{pl.reservations ? ` · ${tn(pl.reservations, ':n reserva', ':n reservas')}` : ''}</small>
+                  <br /><small className="muted">{!pl.refundable ? t('No reembolsable') : pl.cancel_days != null ? tn(pl.cancel_days, 'Cancelación gratis hasta :n día antes', 'Cancelación gratis hasta :n días antes') : t('Reembolsable')}{pl.online ? '' : ` · ${t('no se vende en la web')}`}{pl.reservations ? ` · ${tn(pl.reservations, ':n reserva', ':n reservas')}` : ''}</small>
                 </td>
                 <td>{BOARDS[pl.board] ?? pl.board}</td>
                 <td>{+pl.percent ? signed(pl.percent) : '—'}</td>
@@ -112,6 +113,7 @@ function PlanForm({ propertyId, plan, onDone }: { propertyId: string; plan: Rate
     property_id: propertyId, name: plan?.name ?? '', board: plan?.board ?? 'none', refundable: plan?.refundable ?? true,
     percent: plan ? String(+plan.percent) : '0', per_guest: plan ? String(+plan.per_guest) : '0',
     is_default: plan?.is_default ?? false, active: plan?.active ?? true,
+    online: plan?.online ?? true, description: plan?.description ?? '', cancel_days: plan?.cancel_days != null ? String(plan.cancel_days) : '',
   })
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -138,7 +140,14 @@ function PlanForm({ propertyId, plan, onDone }: { propertyId: string; plan: Rate
         <label className="check"><input type="checkbox" checked={f.data.refundable} onChange={e => f.setData('refundable', e.target.checked)} /><span>{t('Reembolsable')}</span></label>
         <label className="check"><input type="checkbox" checked={f.data.is_default} onChange={e => f.setData('is_default', e.target.checked)} /><span>{t('Plan por defecto')}</span></label>
         {plan && !f.data.is_default && <label className="check"><input type="checkbox" checked={f.data.active} onChange={e => f.setData('active', e.target.checked)} /><span>{t('Activo (se puede elegir al reservar)')}</span></label>}
+        {f.data.refundable && (
+          <label>{t('Cancelación gratuita hasta (días antes de la llegada)')}
+            <input type="number" min={0} max={365} value={f.data.cancel_days} onChange={e => f.setData('cancel_days', e.target.value)} placeholder={t('vacío = sin plazo')} /><Err m={f.errors.cancel_days} />
+          </label>
+        )}
+        <label className="check"><input type="checkbox" checked={f.data.online} onChange={e => f.setData('online', e.target.checked)} /><span>{t('Se vende en el motor de reservas')}</span></label>
       </div>
+      <label>{t('Texto para el huésped (opcional)')}<input value={f.data.description} maxLength={300} onChange={e => f.setData('description', e.target.value)} placeholder={t('Desayuno buffet de 8:00 a 11:00 incluido.')} /><Err m={f.errors.description} /></label>
       <small className="muted">{t('Ejemplos: «No reembolsable» con −10 %; «Con desayuno» con 12 € por persona y noche.')}</small>
       <div className="row gap">
         <button className="btn primary sm" disabled={f.processing}>{t('Guardar')}</button>
