@@ -116,6 +116,12 @@ class Reservation extends Model
         return $q->where('arrival', '<', $to)->where('departure', '>', $from);
     }
 
+    /** Ficha de cliente de quien reserva. */
+    public function customer(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Modules\Customers\Models\Customer::class);
+    }
+
     /** Plan de tarifa con el que se calculó el precio (null = sin plan). */
     public function ratePlan(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {

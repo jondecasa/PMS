@@ -168,6 +168,25 @@ En **Configuración → Productos**, por alojamiento: desayuno, parking, cuna, s
 - **Lo cargado copia nombre y precio** (`charges.product_id` guarda el origen): cambiar o borrar un producto no toca cargos ni facturas.
 - **Demo:** las cuentas de demostración traen un catálogo de ejemplo.
 
+## Fichas de cliente
+
+Pantalla **Clientes** (`/clientes`, permiso `frontdesk.view`). Una ficha por persona para toda la cuenta, con su historial en todos los alojamientos (tabla `customers`, `app/Modules/Customers`).
+
+- **Enlace automático:** cada reserva nueva (recepción, web o canal) se enlaza a su cliente al crearse (`CreateReservation` → `Customers::link`).
+  - Busca la ficha con el mismo email y, si no lo hay, la del mismo teléfono (por sus últimos 9 dígitos). Si no encuentra ninguna, crea una.
+  - Por nombre no se reconoce: dos «María García» no son la misma persona.
+  - La ficha completa los datos que le falten con los de cada reserva.
+- **Reservas anteriores:** `php artisan customers:link` crea las fichas de las reservas que aún no tienen. Se puede repetir.
+- **Cifras:** estancias, noches, gasto (estancia + extras), última y próxima estancia. Las canceladas y los no presentados no cuentan.
+- **Ficha:** datos de contacto, idioma, país, **preferencias** y **notas internas** (el huésped nunca las ve), **VIP** y **lista negra** con motivo y fecha.
+  - Editarla pide `reservations.manage`.
+  - **Unir fichas duplicadas** pasa las reservas de una a otra, completa los datos que falten y borra la sobrante.
+- **Al reservar en recepción**, el campo Titular busca clientes por nombre, email o teléfono. Al elegir uno se rellenan sus datos y se ven sus preferencias, o el aviso si está en la lista negra.
+- **Al abrir una reserva** aparecen la lista negra, las preferencias, las notas, si es cliente habitual y el enlace a su ficha. El nombre lleva la marca VIP.
+- **Lista negra en la web:** el motor de reservas no acepta reservas de un email o teléfono que esté en la lista negra. Al huésped no se le da el motivo: se le pide que contacte con el alojamiento. Las reservas de los canales sí entran, con el aviso en la ficha.
+- **Alojamientos asignados:** quien solo ve algunos alojamientos solo ve los clientes con reservas en ellos, y solo esas estancias.
+- **Demo:** los huéspedes de demo tienen un email de example.com, así que repiten y tienen historial. Hay un ejemplo de VIP con preferencias, uno con notas y uno en la lista negra.
+
 ## Informes
 
 En **Informes** (permiso `reports.view`: propietario y gerente) aparecen, para el alojamiento elegido en la barra lateral o para todos, y para cualquier rango de fechas (con atajos de mes, trimestre y año):
@@ -328,6 +347,7 @@ php artisan housekeeping:stayovers --now  # revisión nocturna ya, sin esperar a
 php artisan channex:sync            # envía a Channex lo cambiado y recoge reservas (--all: todo el horizonte)
 php artisan guest-emails:send       # emails automáticos al huésped que tocan ahora
 php artisan booking:expire          # cancela las reservas web no pagadas a tiempo
+php artisan customers:link          # crea las fichas de cliente de las reservas que aún no tienen
 ```
 
 ### Cuentas de demostración

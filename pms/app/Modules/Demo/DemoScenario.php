@@ -25,7 +25,7 @@ class DemoScenario
     public const GUESTS = ['Marta Gil', 'Andrés Vidal', 'Lucía Martín', 'Pierre Lefèvre', 'Emma Schneider', 'Carmen Ruiz', 'John Miller', 'Sofía Puig', 'Giulia Romano', 'Diego Fernández'];
 
     /** Tablas de operativa, en orden de borrado (hijas antes que padres). */
-    private const WIPE = ['guest_email_logs', 'payments', 'guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'housekeeping_logs'];
+    private const WIPE = ['guest_email_logs', 'payments', 'guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'customers', 'housekeeping_logs'];
 
     public function __construct(private CreateReservation $create, private TenantContext $context) {}
 
@@ -68,6 +68,8 @@ class DemoScenario
                     'arrival' => today()->addDays($day)->toDateString(),
                     'departure' => today()->addDays($day + $nights)->toDateString(),
                     'holder_name' => self::GUESTS[$i % count(self::GUESTS)],
+                    // Email de mentira (example.com no recibe correo): así cada huésped repite y tiene historial.
+                    'holder_email' => \Illuminate\Support\Str::slug(self::GUESTS[$i % count(self::GUESTS)], '.').'@example.com',
                     'adults' => min(2, $unit->unitType->capacity),
                     'channel' => $channels[$i % 4],
                 ]);
@@ -96,6 +98,11 @@ class DemoScenario
 
         $this->seedProducts();
         $this->enableBookingEngine();
+
+        // Fichas de cliente con ejemplos de preferencias, VIP y lista negra.
+        \App\Modules\Customers\Models\Customer::where('name', 'Pierre Lefèvre')->update(['vip' => true, 'preferences' => 'Almohada firme. Habitación alejada del ascensor. Desayuno sin gluten.']);
+        \App\Modules\Customers\Models\Customer::where('name', 'Sofía Puig')->update(['notes' => 'Viene por trabajo: pide factura a nombre de su empresa.']);
+        \App\Modules\Customers\Models\Customer::where('name', 'Diego Fernández')->update(['blocked' => true, 'blocked_reason' => 'Daños en el apartamento en la última estancia.', 'blocked_at' => now()]);
 
         return $i;
     }

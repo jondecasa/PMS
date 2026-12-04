@@ -154,7 +154,11 @@ class BookingEngine
         if (! $this->payable($p)) {
             throw new UnitNotAvailable(__('Este alojamiento no acepta reservas online ahora mismo.'));
         }
-        $units = $this->freeUnits($p, $data['arrival'], $data['departure'], $data['adults'] + $data['children'])
+        // Lista negra: sin dar el motivo, se le remite al alojamiento.
+        if (app(\App\Modules\Customers\Customers::class)->blocked($data['holder_email'], $data['holder_phone'] ?? null)) {
+            throw new UnitNotAvailable(__('No podemos confirmar esta reserva online. Contacta directamente con el alojamiento.'));
+        }
+        $units =$this->freeUnits($p, $data['arrival'], $data['departure'], $data['adults'] + $data['children'])
             ->where('unit_type_id', $data['unit_type_id']);
         $plan = $this->rates->resolvePlan($p->id, null);
         // Solo extras del catálogo de este alojamiento que se venden en la web; lo demás se ignora.
