@@ -47,6 +47,10 @@ Route::middleware('tenant')->group(function () {
         Route::post('booking-{slug}', [\App\Http\Controllers\Web\BookingEngineController::class, 'store'])->where('slug', '[a-z0-9-]+')->middleware('throttle:10,1');
     });
 
+    // Fotos de las unidades: públicas para el motor de reservas.
+    Route::get('fotos/{photo}/{size?}', [\App\Http\Controllers\Web\UnitPhotoController::class, 'show'])
+        ->where('size', 'mini')->middleware('throttle:600,1');
+
     Route::get('login', [SessionController::class, 'create'])->name('login');
     Route::post('login', [SessionController::class, 'store'])->middleware('throttle:10,1');
 
@@ -165,6 +169,9 @@ Route::middleware('tenant')->group(function () {
             Route::patch('unidades/{unit}/mantenimiento', [SettingsController::class, 'unitMaintenance']);
             Route::patch('unidades/{unit}/orden', [SettingsController::class, 'moveUnit']);
             Route::delete('unidades/{unit}', [SettingsController::class, 'destroyUnit']);
+            Route::post('unidades/{unit}/fotos', [\App\Http\Controllers\Web\UnitPhotoController::class, 'store'])->middleware('throttle:30,1');
+            Route::patch('fotos/{photo}/orden', [\App\Http\Controllers\Web\UnitPhotoController::class, 'move']);
+            Route::delete('fotos/{photo}', [\App\Http\Controllers\Web\UnitPhotoController::class, 'destroy']);
             // Tarifas: recargo de fin de semana, planes y temporadas de cada alojamiento.
             Route::put('tarifas/alojamiento/{property}', [\App\Http\Controllers\Web\RatesController::class, 'updateProperty']);
             Route::post('tarifas/planes', [\App\Http\Controllers\Web\RatesController::class, 'storePlan']);

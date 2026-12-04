@@ -38,6 +38,11 @@ class TenantStorage
         return $this->disk()->get($this->path($relative));
     }
 
+    public function delete(string $relative): void
+    {
+        $this->disk()->delete($this->path($relative));
+    }
+
     public function disk(): Filesystem
     {
         return Storage::disk($this->disk);

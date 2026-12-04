@@ -67,10 +67,26 @@ class BookingEngine
     }
 
     /**
+     * Fotos de una tipología en el alojamiento: las de sus unidades, en el
+     * orden de las unidades y, dentro de cada una, el suyo. Como mucho 12.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function photos(Property $p, string $typeId): array
+    {
+        return \App\Modules\Properties\Models\UnitPhoto::query()
+            ->join('units', 'units.id', '=', 'unit_photos.unit_id')
+            ->where('units.property_id', $p->id)->where('units.unit_type_id', $typeId)
+            ->orderBy('units.sort')->orderBy('units.name')->orderBy('unit_photos.sort')
+            ->select('unit_photos.*')->limit(12)->get()
+            ->map->toPublic()->all();
+    }
+
+    /**
      * Tipologías con su precio para la estancia. Las que no tienen unidad libre
      * no aparecen; las que no cumplen una restricción, sí, con el motivo.
      *
-     * @return array<int, array{unit_type_id: string, name: string, capacity: int, available: int, total: string, nightly: string, deposit: string, violations: array<int, string>}>
+     * @return array<int, array{unit_type_id: string, name: string, capacity: int, available: int, total: string, nightly: string, deposit: string, violations: array<int, string>, photos: array<int, array<string, mixed>>}>
      */
     public function search(Property $p, string $arrival, string $departure, int $adults, int $children): array
     {
@@ -93,6 +109,7 @@ class BookingEngine
                 'nightly' => number_format((float) $best['total'] / $nights, 2, '.', ''),
                 'deposit' => $this->deposit($p, $best['total']),
                 'violations' => $best['violations'],
+                'photos' => $this->photos($p, $typeId),
             ];
         }
 

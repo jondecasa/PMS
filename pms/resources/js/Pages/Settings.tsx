@@ -6,6 +6,7 @@ import ChannelsSettings, { type ChannelsData } from '../components/ChannelsSetti
 import GuestEmailsSettings, { type GuestEmailsData } from '../components/GuestEmailsSettings'
 import BookingSettings, { type BookingSettingsData } from '../components/BookingSettings'
 import { eur } from '../lib'
+import { UnitPhotosPanel, type Photo } from '../components/UnitPhotos'
 import PricingCalculator, { groupLines, lineLabel, type PriceListData } from '../components/PricingCalculator'
 import { LOCALES, lazy, t, tn } from '../i18n'
 
@@ -303,7 +304,7 @@ interface Entity {
 interface PType { id: string; name: string; capacity: number; base_rate: string; description: string | null; units_count: number; properties: string[]; included_guests: number | null; extra_adult: string; extra_child: string }
 interface PUnit {
   id: string; name: string; unit_type_id: string; base_rate: string | null; maintenance: boolean; maintenance_reason: string | null
-  maintenance_since: string | null; housekeeping_status: string; upcoming_count: number
+  maintenance_since: string | null; housekeeping_status: string; upcoming_count: number; photos: Photo[]
 }
 interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; invoice_prefix: string | null; auto_inspect_stayovers: boolean; units: PUnit[] }
 interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[]; locale: string | null }
@@ -476,15 +477,16 @@ function UnitTypeForm({ t: ty, onDone }: { t: PType | null; onDone: () => void }
 function UnitsTable({ property, types }: { property: Prop; types: PType[] }) {
   const [editing, setEditing] = useState<string | null>(null)
   const [mnt, setMnt] = useState<string | null>(null)
+  const [photos, setPhotos] = useState<string | null>(null)
   const units = property.units
   if (units.length === 0) return <p className="muted small">{t('Sin unidades todavía. Añádelas abajo eligiendo su tipología.')}</p>
   const typeOf = (u: PUnit) => types.find(t => t.id === u.unit_type_id)
   return (
     <table className="data units-table">
-      <thead><tr><th className="ord" /><th>{t('Unidad')}</th><th>{t('Tipología')}</th><th className="num">{t('Precio / noche')}</th><th>{t('Estado')}</th><th /></tr></thead>
+      <thead><tr><th className="ord" /><th>{t('Unidad')}</th><th>{t('Tipología')}</th><th className="num">{t('Precio / noche')}</th><th>{t('Estado')}</th><th>{t('Fotos')}</th><th /></tr></thead>
       <tbody>
-        {units.map((u, i) => editing === u.id ? (
-          <tr key={u.id}><td colSpan={6}><UnitForm u={u} types={types} onDone={() => setEditing(null)} /></td></tr>
+        {units.flatMap((u, i) => [editing === u.id ? (
+          <tr key={u.id}><td colSpan={7}><UnitForm u={u} types={types} onDone={() => setEditing(null)} /></td></tr>
         ) : (
           <tr key={u.id} className={u.maintenance ? 'in-mnt' : ''}>
             <td className="ord">
@@ -502,6 +504,12 @@ function UnitsTable({ property, types }: { property: Prop; types: PType[] }) {
               ) : <span className="ok-tag">{t('Disponible')}</span>}
               {u.maintenance && u.upcoming_count > 0 && <div className="err small">{tn(u.upcoming_count, ':n reserva pendiente: muévela en el planning', ':n reservas pendientes: muévelas en el planning')}</div>}
             </td>
+            <td>
+              <button type="button" className={`photo-count ${photos === u.id ? 'on' : ''}`} aria-expanded={photos === u.id} onClick={() => setPhotos(photos === u.id ? null : u.id)}>
+                {u.photos[0] ? <img src={u.photos[0].thumb} alt="" /> : <span className="photo-none" aria-hidden>▢</span>}
+                {u.photos.length ? tn(u.photos.length, ':n foto', ':n fotos') : t('Añadir')}
+              </button>
+            </td>
             <td className="num nowrap">
               <button className="btn sm ghost" onClick={() => setEditing(u.id)}>{t('Editar')}</button>
               {u.maintenance
@@ -511,7 +519,9 @@ function UnitsTable({ property, types }: { property: Prop; types: PType[] }) {
               {mnt === u.id && <MaintenanceForm u={u} onDone={() => setMnt(null)} />}
             </td>
           </tr>
-        ))}
+        ), photos === u.id && editing !== u.id && (
+          <tr key={`${u.id}-photos`} className="photos-row"><td colSpan={7}><UnitPhotosPanel unitId={u.id} unitName={u.name} photos={u.photos} /></td></tr>
+        )])}
       </tbody>
     </table>
   )
