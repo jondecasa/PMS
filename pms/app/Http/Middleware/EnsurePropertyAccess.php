@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Modules\Groups\Models\ReservationGroup;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Payments\Models\GuestPayment;
 use App\Modules\Products\Models\Product;
@@ -27,7 +28,7 @@ class EnsurePropertyAccess
         $user = $request->user();
         foreach ($request->route()?->parameters() ?? [] as $param) {
             $propertyId = match (true) {
-                $param instanceof Reservation, $param instanceof Unit, $param instanceof Invoice, $param instanceof Product => $param->property_id,
+                $param instanceof Reservation, $param instanceof Unit, $param instanceof Invoice, $param instanceof Product, $param instanceof ReservationGroup => $param->property_id,
                 $param instanceof Charge, $param instanceof GuestPayment => $param->reservation()->value('property_id'),
                 default => false,
             };

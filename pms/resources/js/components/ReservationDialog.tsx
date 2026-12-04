@@ -82,6 +82,9 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
                 <div><small>{t('Salida')}</small><b>{fmtDay(fromIso(r.departure))}</b></div>
               </div>
 
+              {r.group && (
+                <p className="group-line"><span className="group-tag">{t('Grupo')}</span> <b>{r.group.name}</b> · {tn(r.group.rooms, ':n habitación', ':n habitaciones')} · <Link href={`/grupos/${r.group.id}`}>{t('Ver grupo')}</Link></p>
+              )}
               {r.customer && <CustomerBox c={r.customer} />}
 
               <dl className="kv">

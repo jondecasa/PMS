@@ -997,3 +997,23 @@ h2 .vip-tag { margin-left: 8px; font-size: 12px }
 .data.compact td { padding: 6px 8px }
 tr.clickable { cursor: pointer }
 @media (max-width: 640px) { .kpis-mini { grid-template-columns: 1fr 1fr } .customer-form { grid-template-columns: 1fr } .customer-form .span2 { grid-column: auto } }
+
+/* ---------- grupos ---------- */
+.group-tag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .03em; padding: 1px 8px; border-radius: 99px; background: var(--brand-soft); color: var(--brand) }
+.group-line { margin: 0 0 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
+.group-modal { width: min(880px, 100%) }
+.group-form h3 { margin: 0 }
+.group-rooms input:not([type=checkbox]) { width: 100%; min-width: 120px }
+.group-rooms input.narrow, input.narrow { width: 70px; min-width: 0 }
+.group-rooms tr.on td { background: var(--panel) }
+.group-head { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; align-items: flex-start }
+.group-head h2 { margin: 6px 0 2px }
+.group-head p { margin: 2px 0 }
+.group-kpis { min-width: 360px; flex: 1; max-width: 560px }
+.group-kpis .due b { color: var(--hot) }
+.group-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start }
+.group-actions .card { display: grid; gap: 10px }
+.group-actions h3, .group-actions p { margin: 0 }
+.add-room { align-items: center }
+.danger-text { color: var(--danger, #b42318) }
+@media print { .sidebar, .group-actions, .group-page .btn, .group-page a.btn { display: none !important } }
