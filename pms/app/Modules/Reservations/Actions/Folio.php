@@ -98,6 +98,9 @@ class Folio
             if ($c->voided_at) {
                 throw new UnitNotAvailable(__('Ese cargo ya estaba anulado.'));
             }
+            if ($c->invoice_id) {
+                throw new UnitNotAvailable(__('Ese cargo ya está facturado: para anularlo, rectifica su factura.'));
+            }
 
             $c->forceFill(['voided_at' => now(), 'voided_by' => $userId, 'void_reason' => trim($reason)])->save();
             $this->recalculate($r);

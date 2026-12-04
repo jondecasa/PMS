@@ -34,10 +34,10 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
 
   const [errors, setErrors] = useState<Record<string, string>>({})
 
-  const act = (url: string, data: Record<string, string> = {}, close = false, onDone?: () => void) => {
+  const act = (url: string, data: Record<string, unknown> = {}, close = false, onDone?: () => void) => {
     setBusy(true)
     setErrors({})
-    router.post(url, data, {
+    router.post(url, data as Parameters<typeof router.post>[1], {
       preserveScroll: true,
       preserveState: true,
       onSuccess: page => {

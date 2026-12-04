@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CHARGE_CATEGORIES, eur, type ChargeCategory, type ReservationDetail } from '../lib'
 import { intlLocale, t, tn } from '../i18n'
 
-type Act = (url: string, data?: Record<string, string>, close?: boolean, onDone?: () => void) => void
+type Act = (url: string, data?: Record<string, unknown>, close?: boolean, onDone?: () => void) => void
 
 /** Ficha de la reserva: alojamiento, cargos extra (anulables con motivo), pagos y saldo. */
 export default function FolioSection({ r, busy, act, errors }: { r: ReservationDetail; busy: boolean; act: Act; errors: Record<string, string> }) {
@@ -31,7 +31,7 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
       <h3>{t('Ficha')}</h3>
       <table className="folio">
         <tbody>
-          <tr title={r.nightly?.map(n => `${n.date}: ${eur(n.price)}${n.season ? ` (${n.season})` : ''}`).join('\n')}><td>{tn(r.nights, 'Alojamiento · :n noche', 'Alojamiento · :n noches')}{r.rate_plan && <small className="muted"> · {r.rate_plan}</small>}</td><td className="num">{eur(r.total)}</td></tr>
+          <tr title={r.nightly?.map(n => `${n.date}: ${eur(n.price)}${n.season ? ` (${n.season})` : ''}`).join('\n')}><td>{tn(r.nights, 'Alojamiento · :n noche', 'Alojamiento · :n noches')}{r.rate_plan && <small className="muted"> · {r.rate_plan}</small>}<InvoicedTag r={r} id={r.stay_invoice_id} /></td><td className="num">{eur(r.total)}</td></tr>
           {r.charges.map(c => (
             <tr key={c.id} className={c.voided_at ? 'voided' : ''}>
               <td>
@@ -40,6 +40,7 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
                   {CHARGE_CATEGORIES[c.category].label} · {t('IVA :rate %', { rate: parseFloat(c.vat_rate) })}{c.author ? ` · ${c.author}` : ''}
                   {c.voided_at ? t(' · anulado por :user: :reason', { user: c.voided_by ?? '—', reason: c.void_reason }) : ''}
                 </small>
+                <InvoicedTag r={r} id={c.invoice_id} />
                 {voiding === c.id && (
                   <span className="void-row">
                     <input autoFocus placeholder={t('Motivo de la anulación')} value={reason} onChange={e => setReason(e.target.value)} aria-label={t('Motivo')} />
@@ -51,7 +52,7 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
               </td>
               <td className="num">
                 {eur(c.amount)}
-                {r.folio_open && !c.voided_at && voiding !== c.id && (
+                {r.folio_open && !c.voided_at && !c.invoice_id && voiding !== c.id && (
                   <button className="link-btn" onClick={() => { setVoiding(c.id); setReason('') }} aria-label={t('Anular :concept', { concept: c.concept })}>{t('anular')}</button>
                 )}
               </td>
@@ -115,4 +116,12 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
       )}
     </section>
   )
+}
+
+/** Marca «en factura F-…» de una línea ya facturada (cuando la cuenta se divide en varias facturas). */
+function InvoicedTag({ r, id }: { r: ReservationDetail; id: string | null }) {
+  const issued = r.invoices.filter(i => i.status === 'issued')
+  if (!id || (issued.length <= 1 && r.invoice?.id === id)) return null
+  const inv = r.invoices.find(i => i.id === id)
+  return <small className="inv-tag">{t('en factura :number', { number: inv?.number ?? '…' })}</small>
 }

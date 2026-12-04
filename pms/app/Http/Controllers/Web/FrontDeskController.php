@@ -101,6 +101,7 @@ class FrontDeskController extends Controller
             'guests:id,reservation_id,first_name,last_name,document_type,nationality,is_holder',
             'charges.author:id,name', 'charges.voider:id,name', 'invoice', 'property.legalEntity:id,name,tax_id',
         ]);
+        $pend = app(\App\Modules\Invoicing\Invoicing::class)->pending($reservation);
 
         return response()->json([
             ...$reservation->toArray(),
@@ -117,6 +118,7 @@ class FrontDeskController extends Controller
                 'voided_at' => $c->voided_at?->toIso8601String(),
                 'voided_by' => $c->voider?->name,
                 'void_reason' => $c->void_reason,
+                'invoice_id' => $c->invoice_id,
             ]),
             'nights' => $reservation->nights(),
             // Ficha de cliente: marcas, preferencias, notas internas y estancias (en los alojamientos que ve).
@@ -154,7 +156,10 @@ class FrontDeskController extends Controller
                 ]),
             'invoices' => \App\Modules\Invoicing\Models\Invoice::where('reservation_id', $reservation->id)
                 ->orderBy('created_at')->get(['id', 'number', 'type', 'total', 'status', 'issue_date']),
-            'can_invoice' => ! $reservation->invoice_id
+            // Dividir la cuenta: lo que ya está en una factura y lo que queda.
+            'stay_invoice_id' => $reservation->stay_invoice_id,
+            'pending_total' => number_format(($pend['stay'] ? (float) $reservation->total : 0) + (float) $pend['charges']->sum('amount'), 2, '.', ''),
+            'can_invoice' => ! $reservation->invoice_id && ($pend['stay'] || $pend['charges']->isNotEmpty())
                 && in_array($reservation->status, [Reservation::CONFIRMED, Reservation::CHECKED_IN, Reservation::CHECKED_OUT], true)
                 && (bool) $reservation->property->legalEntity?->tax_id,
         ]);
