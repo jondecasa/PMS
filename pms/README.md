@@ -253,7 +253,7 @@ npm run build          # o "npm run dev" mientras se desarrolla
 php artisan serve --port=8000
 ```
 
-1. Abre `http://localhost:8000`: es el dominio central. Escribe `olivar` o `hostal-mar`.
+1. Abre `http://localhost:8000/entrar` (el dominio central; en `/` está la portada de ventas). Escribe `olivar` o `hostal-mar`.
 2. Te lleva a `http://olivar.localhost:8000/login`. Cada cliente tiene su subdominio, y las cookies de sesión no se comparten entre subdominios.
 3. Pantallas:
    - **Hoy**: llegadas, salidas, huéspedes en casa y limpieza.
@@ -371,6 +371,15 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 - PgBouncer en modo `session`. En modo `transaction` la variable `app.tenant_id` se mezclaría entre peticiones.
 - `TENANT_MASTER_KEY` propia, o un KMS (pendiente: driver `kms`).
 - Cada celda tiene su propio Redis, su cola y su almacenamiento de ficheros.
+
+## Portada de ventas (dominio central)
+
+En `/` del dominio central está la portada que explica Kaku a quien todavía no es cliente. La entrada de los clientes («Entra en tu recepción») pasa a `/entrar`, y ahí se redirige quien abre un subdominio sin cliente.
+
+- **Contenido:** solo funciones que existen en el producto, sin cifras de clientes inventadas. El planning de ejemplo es HTML (no capturas que caduquen). Español e inglés, modo claro y oscuro, adaptada al móvil.
+- **Secciones:** portada, garantías, para quién, qué es, funciones (pestañas), cómo funciona, calculadora de comisiones de las OTAs, normativa (Verifactu, TicketBAI, SES.Hospedajes), precios, preguntas frecuentes y petición de demo.
+- **Precios y calculadora:** salen de la tarifa vigente (`PriceList::current()`), la misma con la que se cobra.
+- **Petición de demo:** `POST /demo` (5 por minuto) envía un email a `SALES_EMAIL` (si está vacío, a `MAIL_FROM_ADDRESS`), con «responder» al interesado. Pide permiso explícito para contestar y lleva un campo trampa contra robots.
 
 ## Suscripción (lo que paga cada cliente por el PMS)
 
