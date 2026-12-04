@@ -57,6 +57,12 @@ export interface Charge {
   void_reason: string | null
 }
 
+/** Ficha de cliente: lo que se ve en buscador, listas y ficha de reserva. */
+export interface CustomerSummary {
+  id: string; name: string; email: string | null; phone: string | null; locale: 'es' | 'en' | null; country: string | null
+  vip: boolean; blocked: boolean; blocked_reason: string | null
+}
+
 /** Producto o extra del catálogo de un alojamiento. */
 export interface Product {
   id: string; name: string; description: string | null; category: ChargeCategory; price: string
@@ -68,6 +74,7 @@ export interface ReservationDetail extends Reservation {
   rate_plan: string | null
   nightly: { date: string; price: string; season: string | null }[] | null
   charges: Charge[]
+  customer: (CustomerSummary & { preferences: string | null; notes: string | null; stays: number }) | null
   /** Catálogo del alojamiento, con la cantidad que toca a esta estancia. */
   products: (Product & { quantity: number })[]
   folio_open: boolean

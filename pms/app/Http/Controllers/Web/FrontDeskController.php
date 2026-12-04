@@ -119,6 +119,11 @@ class FrontDeskController extends Controller
                 'void_reason' => $c->void_reason,
             ]),
             'nights' => $reservation->nights(),
+            // Ficha de cliente: marcas, preferencias, notas internas y estancias (en los alojamientos que ve).
+            'customer' => ($c = $reservation->customer) ? [
+                ...$c->toSummary(), 'preferences' => $c->preferences, 'notes' => $c->notes,
+                'stays' => app(\App\Modules\Customers\Customers::class)->stats([$c->id], request()->user()->all_properties ? null : $this->access->allowedIds(request()->user()))[$c->id]['stays'] ?? 0,
+            ] : null,
             // Catálogo del alojamiento para los cargos rápidos, con la cantidad que toca a esta estancia.
             'products' => \App\Modules\Products\Models\Product::active()->where('property_id', $reservation->property_id)->orderBy('sort')->orderBy('name')->get()
                 ->map(fn ($p) => [...$p->toPublic(), 'quantity' => $p->quantityForReservation($reservation)]),
@@ -209,6 +214,8 @@ class FrontDeskController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
             'rate_plan_id' => ['nullable', 'uuid'],
             'override_restrictions' => ['sometimes', 'nullable', 'boolean'],
+            // Cliente elegido en el buscador (si no, se reconoce por email o teléfono).
+            'customer_id' => ['nullable', 'uuid'],
         ]);
         $data['override_restrictions'] = $request->boolean('override_restrictions');
         // Solo en unidades de sus alojamientos (una unidad ajena responde 404).

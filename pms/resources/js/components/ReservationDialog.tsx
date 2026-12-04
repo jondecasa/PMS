@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react'
+import { Link, router } from '@inertiajs/react'
 import { useCallback, useEffect, useState } from 'react'
 import { CHANNELS, STATUS_LABEL, eur, fmtDay, fromIso, getJson, todayIso, type ReservationDetail, type Shared } from '../lib'
 import { useUi } from './Layout'
@@ -69,7 +69,7 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
               <div>
                 <span className="chip" style={{ background: ch!.color }}>{ch!.label}</span>
                 <span className={`chip st-${r.status}`}>{STATUS_LABEL[r.status]}</span>
-                <h2>{r.holder_name}</h2>
+                <h2>{r.holder_name}{r.customer?.vip && <span className="vip-tag" title={t('Cliente VIP')}>VIP</span>}</h2>
                 <p className="muted">{r.code} · {r.property?.name} · {r.unit.name} ({r.unit.unit_type.name})</p>
               </div>
               <button className="btn ghost icon" aria-label={t('Cerrar')} onClick={onClose}>✕</button>
@@ -81,6 +81,8 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
                 <div className="nights">{tn(r.nights, ':n noche', ':n noches')}</div>
                 <div><small>{t('Salida')}</small><b>{fmtDay(fromIso(r.departure))}</b></div>
               </div>
+
+              {r.customer && <CustomerBox c={r.customer} />}
 
               <dl className="kv">
                 <dt>{t('Huéspedes')}</dt><dd>{r.adults} {t('adultos')}{r.children ? t(' · :children niños', { children: r.children }) : ''}</dd>
@@ -152,5 +154,20 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
         )}
       </div>
     </div>
+  )
+}
+
+/** Lo que recepción debe saber del cliente al abrir su reserva: lista negra, preferencias, notas y si repite. */
+function CustomerBox({ c }: { c: NonNullable<ReservationDetail['customer']> }) {
+  const repeat = c.stays > 1
+  if (!c.blocked && !c.preferences && !c.notes && !repeat) return null
+  return (
+    <section className={`customer-box ${c.blocked ? 'blocked' : ''}`}>
+      {c.blocked && <p className="customer-alert"><b>{t('Lista negra')}</b>{c.blocked_reason ? `: ${c.blocked_reason}` : ''}</p>}
+      {repeat && <p className="small muted">{tn(c.stays, ':n estancia', 'Cliente habitual · :n estancias')}</p>}
+      {c.preferences && <p className="small"><b>{t('Preferencias')}:</b> {c.preferences}</p>}
+      {c.notes && <p className="small"><b>{t('Notas internas')}:</b> {c.notes}</p>}
+      <Link href={`/clientes?c=${c.id}`} className="small">{t('Ver ficha de cliente')}</Link>
+    </section>
   )
 }

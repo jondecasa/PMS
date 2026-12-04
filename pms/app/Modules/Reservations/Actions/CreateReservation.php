@@ -2,6 +2,7 @@
 
 namespace App\Modules\Reservations\Actions;
 
+use App\Modules\Customers\Customers;
 use App\Modules\Properties\Models\Unit;
 use App\Modules\Reservations\Exceptions\UnitNotAvailable;
 use App\Modules\Reservations\Models\Reservation;
@@ -13,10 +14,10 @@ use Illuminate\Validation\ValidationException;
 
 class CreateReservation
 {
-    public function __construct(private RateEngine $rates) {}
+    public function __construct(private RateEngine $rates, private Customers $customers) {}
 
     /**
-     * @param  array{unit_id: string, arrival: string, departure: string, holder_name: string, holder_email?: ?string, holder_phone?: ?string, adults?: int, children?: int, channel?: string, channel_ref?: ?string, notes?: ?string, total?: ?string, rate_plan_id?: ?string, override_restrictions?: bool}  $data
+     * @param  array{unit_id: string, arrival: string, departure: string, holder_name: string, holder_email?: ?string, holder_phone?: ?string, adults?: int, children?: int, channel?: string, channel_ref?: ?string, notes?: ?string, total?: ?string, rate_plan_id?: ?string, override_restrictions?: bool, customer_id?: ?string}  $data
      */
     public function handle(array $data): Reservation
     {
@@ -45,7 +46,7 @@ class CreateReservation
                 throw ValidationException::withMessages(['restrictions' => implode(' ', $quote['violations'])]);
             }
 
-            return Reservation::create([
+            $r = Reservation::create([
                 'property_id' => $unit->property_id,
                 'unit_id' => $unit->id,
                 'code' => $this->newCode(),
@@ -66,6 +67,10 @@ class CreateReservation
                 'notes' => $data['notes'] ?? null,
                 'locale' => $data['locale'] ?? null,
             ]);
+            // Ficha de cliente: la elegida en recepción o la que se reconozca por email o teléfono.
+            $this->customers->link($r, $data['customer_id'] ?? null);
+
+            return $r;
         }));
     }
 

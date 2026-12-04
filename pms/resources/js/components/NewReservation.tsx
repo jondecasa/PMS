@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
-import { CHANNELS, eur, fmtDay, fromIso, getJson, toIso, todayIso, type Channel, type PropertyRef, type Unit, type UnitType } from '../lib'
+import { CHANNELS, eur, fmtDay, fromIso, getJson, toIso, todayIso, type Channel, type CustomerSummary, type PropertyRef, type Unit, type UnitType } from '../lib'
 import { BOARDS } from './RatesSettings'
 import { getLocale, t } from '../i18n'
 
@@ -31,6 +31,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
     notes: '',
     rate_plan_id: '' as string,
     override_restrictions: false,
+    customer_id: '' as string,
   })
   const { data, setData, processing } = form
   const errors = form.errors as Record<string, string | undefined>
@@ -40,6 +41,27 @@ export default function NewReservation({ prefill, units, types, properties, onCl
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [onClose])
+
+  // Buscador de clientes: al escribir el titular se proponen fichas existentes (nombre, email o teléfono).
+  type Found = CustomerSummary & { stays: number; preferences: string | null }
+  const [found, setFound] = useState<Found[]>([])
+  const [picked, setPicked] = useState<Found | null>(null)
+  useEffect(() => {
+    const q = data.holder_name.trim()
+    if (picked || q.length < 2) { setFound([]); return }
+    let live = true
+    const timer = setTimeout(() => {
+      getJson<Found[]>(`/clientes/buscar?${new URLSearchParams({ q })}`).then(r => live && setFound(r)).catch(() => live && setFound([]))
+    }, 200)
+    return () => { live = false; clearTimeout(timer) }
+  }, [data.holder_name, picked])
+  const pick = (c: Found) => {
+    setPicked(c); setFound([])
+    form.setData(d => ({ ...d, customer_id: c.id, holder_name: c.name, holder_email: c.email ?? d.holder_email, holder_phone: c.phone ?? d.holder_phone, locale: c.locale ?? d.locale }))
+  }
+  const typeName = (v: string) => {
+    if (picked) { setPicked(null); form.setData(d => ({ ...d, holder_name: v, customer_id: '' })) } else setData('holder_name', v)
+  }
 
   const unit = units.find(u => u.id === data.unit_id)
   const type = types.find(t => t.id === unit?.unit_type_id)
@@ -101,10 +123,31 @@ export default function NewReservation({ prefill, units, types, properties, onCl
                   ))}
                 </select>
               </label>
-              <label className="span2">{t('Titular')}
-                <input value={data.holder_name} onChange={e => setData('holder_name', e.target.value)} placeholder={t('Nombre y apellidos')} autoFocus />
+              <div className="span2 holder-field">
+                <label>{t('Titular')}
+                  <input value={data.holder_name} onChange={e => typeName(e.target.value)} placeholder={t('Nombre, email o teléfono de un cliente')} autoFocus autoComplete="off"
+                    role="combobox" aria-expanded={found.length > 0} aria-controls="customer-results" />
+                </label>
                 {errors.holder_name && <span className="err">{errors.holder_name}</span>}
-              </label>
+                {found.length > 0 && (
+                  <ul className="customer-results" id="customer-results" role="listbox">
+                    {found.map(c => (
+                      <li key={c.id} role="option" aria-selected={false}>
+                        <button type="button" onClick={() => pick(c)}>
+                          <span><b>{c.name}</b>{c.vip && <span className="vip-tag">VIP</span>}{c.blocked && <span className="blocked-tag">{t('Lista negra')}</span>}</span>
+                          <small className="muted">{[c.email, c.phone].filter(Boolean).join(' · ')}{c.stays ? ` · ${t(':n estancias', { n: c.stays })}` : ''}</small>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {picked && (
+                  <p className={`small customer-picked ${picked.blocked ? 'err' : 'muted'}`}>
+                    {picked.blocked ? t('Cliente en la lista negra: :reason', { reason: picked.blocked_reason ?? '—' }) : t('Cliente existente: la reserva irá a su ficha.')}
+                    {picked.preferences && <> · <b>{t('Preferencias')}:</b> {picked.preferences}</>}
+                  </p>
+                )}
+              </div>
               <label>{t('Email')}
                 <input type="email" value={data.holder_email} onChange={e => setData('holder_email', e.target.value)} />
                 {errors.holder_email && <span className="err">{errors.holder_email}</span>}

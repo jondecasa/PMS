@@ -966,3 +966,34 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px }
 @media (max-width: 640px) { .product-form { grid-template-columns: 1fr } .product-form .span2, .product-form .checks { grid-column: auto } }
 .products-table .ok-tag, .products-table th { white-space: nowrap }
 .products-table td:nth-child(3), .products-table td:nth-child(4) { white-space: nowrap }
+
+/* ---------- clientes ---------- */
+.vip-tag, .blocked-tag { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: .03em; padding: 1px 7px; border-radius: 99px; margin-left: 6px; vertical-align: middle }
+.vip-tag { background: #f5e6b8; color: #7a5a00 }
+.blocked-tag { background: var(--danger, #b42318); color: #fff }
+.dr-head .vip-tag, .dr-head .blocked-tag { margin: 0 6px 0 0 }
+h2 .vip-tag { margin-left: 8px; font-size: 12px }
+.customer-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; display: grid; gap: 4px; margin-bottom: 12px; background: var(--panel) }
+.customer-box p { margin: 0 }
+.customer-box.blocked { border-color: var(--danger, #b42318) }
+.customer-alert { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #fde8e6; color: #8a1c12 }
+.holder-field { position: relative; display: grid; gap: 4px }
+.customer-results { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; margin: 2px 0 0; padding: 4px; list-style: none; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.15); max-height: 280px; overflow: auto }
+.customer-results button { width: 100%; text-align: left; background: none; border: 0; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: inherit; display: grid; gap: 2px }
+.customer-results button:hover, .customer-results button:focus-visible { background: var(--panel) }
+.customer-picked { margin: 0 }
+.customers-table tr.clickable { cursor: pointer }
+.customers-table tr.blocked-row td:first-child { box-shadow: inset 3px 0 0 var(--danger, #b42318) }
+.link-btn.strong { display: inline; margin: 0; font-weight: 700; font-size: inherit; color: inherit; padding: 0; text-decoration: none }
+.kpis-mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px }
+.kpis-mini div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; display: grid }
+.kpis-mini b { font-size: 18px }
+.kpis-mini small { color: var(--muted) }
+.customer-form { grid-template-columns: 1fr 1fr; margin-bottom: 10px }
+.customer-form .span2 { grid-column: span 2 }
+.customer-form .checks { display: flex; gap: 18px; flex-wrap: wrap }
+.merge-box { border: 1px dashed var(--line); border-radius: 10px; padding: 10px; display: grid; gap: 6px; margin-top: 10px }
+.merge-row { align-items: center; gap: 8px }
+.data.compact td { padding: 6px 8px }
+tr.clickable { cursor: pointer }
+@media (max-width: 640px) { .kpis-mini { grid-template-columns: 1fr 1fr } .customer-form { grid-template-columns: 1fr } .customer-form .span2 { grid-column: auto } }

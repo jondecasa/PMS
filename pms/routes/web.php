@@ -79,6 +79,10 @@ Route::middleware('tenant')->group(function () {
             Route::get('hoy', [FrontDeskController::class, 'today'])->name('today');
             Route::get('planning', [FrontDeskController::class, 'planning'])->name('planning');
             Route::get('reservas/{reservation}', [FrontDeskController::class, 'show'])->name('reservations.show');
+            // Fichas de cliente: lista, buscador del alta de reservas y ficha con historial.
+            Route::get('clientes', [\App\Http\Controllers\Web\CustomersController::class, 'index'])->name('customers');
+            Route::get('clientes/buscar', [\App\Http\Controllers\Web\CustomersController::class, 'lookup'])->middleware('throttle:120,1');
+            Route::get('clientes/{customer}', [\App\Http\Controllers\Web\CustomersController::class, 'show'])->whereUuid('customer');
         });
 
         // Recepción: operar reservas.
@@ -94,6 +98,8 @@ Route::middleware('tenant')->group(function () {
             Route::post('reservas/{reservation}/parte-ses', [FrontDeskController::class, 'resendTravellerReport'])->name('reservations.ses');
             Route::post('reservas/{reservation}/emails', [\App\Http\Controllers\Web\GuestEmailsController::class, 'send'])->middleware('throttle:20,1');
             Route::patch('reservas/{reservation}/idioma', [\App\Http\Controllers\Web\GuestEmailsController::class, 'locale']);
+            Route::put('clientes/{customer}', [\App\Http\Controllers\Web\CustomersController::class, 'update']);
+            Route::post('clientes/{customer}/fusionar', [\App\Http\Controllers\Web\CustomersController::class, 'merge']);
         });
 
         // Calendario de precios: precio por noche de cada tipología y fecha.
