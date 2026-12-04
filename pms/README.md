@@ -379,7 +379,16 @@ En `/` del dominio central está la portada que explica Kaku a quien todavía no
 - **Contenido:** solo funciones que existen en el producto, sin cifras de clientes inventadas. El planning de ejemplo es HTML (no capturas que caduquen). Español e inglés, modo claro y oscuro, adaptada al móvil.
 - **Secciones:** portada, garantías, para quién, qué es, funciones (pestañas), cómo funciona, calculadora de comisiones de las OTAs, normativa (Verifactu, TicketBAI, SES.Hospedajes), precios, preguntas frecuentes y petición de demo.
 - **Precios y calculadora:** salen de la tarifa vigente (`PriceList::current()`), la misma con la que se cobra.
-- **Petición de demo:** `POST /demo` (5 por minuto) envía un email a `SALES_EMAIL` (si está vacío, a `MAIL_FROM_ADDRESS`), con «responder» al interesado. Pide permiso explícito para contestar y lleva un campo trampa contra robots.
+- **Petición de demo:** `POST /demo` (5 por minuto) envía un email a `SALES_EMAIL` (si está vacío, a `MAIL_FROM_ADDRESS`), con «responder» al interesado. Pide permiso explícito para contestar y lleva un campo trampa contra robots. Bajo el formulario va la información básica de protección de datos (responsable, finalidad, derechos y enlace a la política).
+
+### Aviso legal y privacidad
+
+`/aviso-legal` (LSSI-CE, art. 10) y `/privacidad` (RGPD, art. 13, con la tabla de cookies técnicas) se enlazan desde el pie de la web pública.
+
+- **Datos del titular:** `LEGAL_NAME`, `LEGAL_TAX_ID`, `LEGAL_ADDRESS`, `LEGAL_EMAIL` y, opcional, `LEGAL_REGISTRY` (`config/legal.php`). Lo que quede vacío se toma de la sociedad emisora de la cuenta de la plataforma. Los valores de relleno de la demo («PENDIENTE…», `B00000000`) cuentan como vacíos.
+- **Si falta algún dato** obligatorio, las dos páginas lo avisan arriba en amarillo. Hay que completarlo antes de publicar la web.
+- **Al cambiar los textos**, actualiza `legal.updated_at`. El plazo de conservación de las peticiones de demo es `legal.lead_retention_months` (12 meses).
+- **Los textos son una plantilla razonable, no asesoría jurídica:** que los revise un abogado antes de publicar.
 
 ## Suscripción (lo que paga cada cliente por el PMS)
 
