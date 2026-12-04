@@ -11,7 +11,7 @@ export default function CentralLogin({ domain, demo }: { domain: string; demo: b
     <div className="auth">
       <Head title={t('Entrar')} />
       <LangSwitch className="lang-corner" />
-      <form className="auth-card" onSubmit={e => { e.preventDefault(); form.post('/') }}>
+      <form className="auth-card" onSubmit={e => { e.preventDefault(); form.post('/entrar') }}>
         <div className="auth-brand"><Logo className="logo big" /><b>{BRAND}</b></div>
         <h1>{t('Entra en tu recepción')}</h1>
         <p className="muted">{t('Escribe el identificador de tu alojamiento.')}</p>

@@ -53,13 +53,13 @@ class FrontDeskWebTest extends TestCase
         Cell::create(['id' => config('cells.id'), 'name' => 'local', 'region' => 'eu', 'base_url' => 'http://x', 'capacity' => 10]);
         DirectoryTenant::create(['id' => $this->a['tenant']->id, 'slug' => 'a', 'name' => 'A', 'cell_id' => config('cells.id')]);
 
-        $this->post('http://pms.test/', ['slug' => 'a'])->assertRedirect('http://a.pms.test/login');
-        $this->post('http://pms.test/', ['slug' => 'no-existe'])->assertSessionHasErrors('slug');
+        $this->post('http://pms.test/entrar', ['slug' => 'a'])->assertRedirect('http://a.pms.test/login');
+        $this->post('http://pms.test/entrar', ['slug' => 'no-existe'])->assertSessionHasErrors('slug');
     }
 
     public function test_sin_cliente_en_el_navegador_se_vuelve_al_login_central(): void
     {
-        $this->get('http://pms.test/hoy')->assertRedirect('http://pms.test/');
+        $this->get('http://pms.test/hoy')->assertRedirect('http://pms.test/entrar');
     }
 
     public function test_inicio_de_sesion_en_el_subdominio(): void

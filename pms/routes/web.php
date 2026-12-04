@@ -14,8 +14,12 @@ use Inertia\Inertia;
 | Dominio central (p. ej. pms.example): elegir alojamiento y saltar a su subdominio.
 */
 Route::domain(config('cells.central_domain'))->group(function () {
-    Route::get('/', [CentralLoginController::class, 'show'])->name('central');
-    Route::post('/', [CentralLoginController::class, 'go'])->middleware('throttle:20,1');
+    // Portada de ventas y petición de demo.
+    Route::get('/', [\App\Http\Controllers\Web\LandingController::class, 'show'])->name('landing');
+    Route::post('demo', [\App\Http\Controllers\Web\LandingController::class, 'demo'])->middleware('throttle:5,1');
+    // Entrada común: elegir alojamiento y saltar a su subdominio.
+    Route::get('entrar', [CentralLoginController::class, 'show'])->name('central');
+    Route::post('entrar', [CentralLoginController::class, 'go'])->middleware('throttle:20,1');
     Route::get('precios', \App\Http\Controllers\Web\PricingController::class)->name('pricing');
 });
 

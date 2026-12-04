@@ -77,7 +77,7 @@ class IdentifyTenant
     {
         $port = in_array($request->getPort(), [80, 443], true) ? '' : ':'.$request->getPort();
 
-        return $request->getScheme().'://'.config('cells.central_domain').$port.'/';
+        return $request->getScheme().'://'.config('cells.central_domain').$port.'/entrar';
     }
 
     /** El cliente no está aquí: si existe en otra celda se indica cuál (421). */

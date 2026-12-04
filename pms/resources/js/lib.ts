@@ -126,6 +126,7 @@ export interface Shared {
     invoice: string | null
     payment_link: string | null
     credentials: { email: string; password: string; slug: string } | null
+    demo_sent: boolean | null
   }
   errors: Record<string, string>
   [key: string]: unknown
