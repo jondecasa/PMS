@@ -74,6 +74,8 @@ class BookingEngineController extends Controller
             'offers' => $offers,
             'search_error' => $error,
             'payable' => $this->engine->payable($p),
+            // Extras del catálogo que el huésped puede añadir (desayuno, parking, cuna...).
+            'extras' => $this->engine->extras($p)->map(fn ($x) => $x->only('id', 'name', 'description', 'price', 'pricing'))->values(),
             'today' => $this->engine->today($p),
             'hold_minutes' => BookingEngine::HOLD_MINUTES,
             'css' => $this->css(),
@@ -93,6 +95,8 @@ class BookingEngineController extends Controller
             'holder_email' => ['required', 'email', 'max:160'],
             'holder_phone' => ['nullable', 'string', 'max:30'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'extras' => ['nullable', 'array', 'max:30'],
+            'extras.*' => ['uuid'],
             'accept' => $p->booking_terms ? ['accepted'] : ['nullable'],
         ], [
             'accept.accepted' => __('Tienes que aceptar las condiciones de la reserva.'),

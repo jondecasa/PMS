@@ -1,11 +1,12 @@
 import { Head, router, usePage } from '@inertiajs/react'
 import { useState } from 'react'
 import { eur, fmtDay, fromIso, toIso } from '../lib'
-import { t, tn } from '../i18n'
+import { lazy, t, tn } from '../i18n'
 import LangSwitch from '../components/LangSwitch'
 import { PhotoCover, type Photo } from '../components/UnitPhotos'
 
 interface Offer { unit_type_id: string; name: string; capacity: number; available: number; total: string; nightly: string; deposit: string; violations: string[]; photos: Photo[] }
+interface Extra { id: string; name: string; description: string | null; price: string; pricing: 'unit' | 'night' | 'person_night' }
 interface Search { arrival: string | null; departure: string | null; adults: number; children: number }
 interface Props {
   property?: { name: string; city: string | null; address: string | null; path: string; terms: string | null; deposit_percent: number }
@@ -15,12 +16,17 @@ interface Props {
   payable?: boolean
   today?: string
   hold_minutes?: number
+  extras?: Extra[]
   list?: { name: string; city: string | null; path: string }[]
   css: string | null
 }
 
 const addDays = (iso: string, n: number) => toIso(fromIso(iso) + n)
 const nightsBetween = (a: string, b: string) => fromIso(b) - fromIso(a)
+
+/** Cantidad de un extra en la estancia (igual que Product::quantityFor en el servidor). */
+const extraQty = (x: Extra, nights: number, guests: number) => x.pricing === 'night' ? nights : x.pricing === 'person_night' ? nights * guests : 1
+const PRICING_SUFFIX: Record<Extra['pricing'], string> = lazy({ unit: '', night: ' / noche', person_night: ' / persona y noche' })
 
 /**
  * Motor de reservas público del alojamiento: buscar fechas, elegir, dejar los
@@ -55,7 +61,7 @@ function PropertyList({ list }: { list: NonNullable<Props['list']> }) {
   )
 }
 
-function Engine({ property: p, search, offers, search_error, payable, today, hold_minutes }: Required<Props>) {
+function Engine({ property: p, search, offers, search_error, payable, today, hold_minutes, extras }: Required<Props>) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props
   const [q, setQ] = useState({
     arrival: search.arrival ?? today,
@@ -65,9 +71,19 @@ function Engine({ property: p, search, offers, search_error, payable, today, hol
   })
   const [chosen, setChosen] = useState<Offer | null>(null)
   const [guest, setGuest] = useState({ holder_name: '', holder_email: '', holder_phone: '', notes: '', accept: false })
+  const [picked, setPicked] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const searched = !!(search.arrival && search.departure)
   const nights = searched ? nightsBetween(search.arrival!, search.departure!) : 0
+  const guests = search.adults + search.children
+  const extraLines = (extras ?? []).filter(x => picked.includes(x.id)).map(x => {
+    const qty = extraQty(x, nights, guests)
+    return { ...x, qty, amount: Math.round(qty * parseFloat(x.price) * 100) / 100 }
+  })
+  const extrasTotal = extraLines.reduce((s, x) => s + x.amount, 0)
+  const grand = chosen ? Math.round((parseFloat(chosen.total) + extrasTotal) * 100) / 100 : 0
+  // Pago al reservar: el % del alojamiento sobre estancia y extras (como BookingEngine::deposit).
+  const deposit = Math.min(grand, Math.max(0.5, Math.round(grand * Math.max(1, Math.min(100, p.deposit_percent)) / 100 * 100) / 100))
 
   const find = (e: React.FormEvent) => {
     e.preventDefault()
@@ -82,7 +98,7 @@ function Engine({ property: p, search, offers, search_error, payable, today, hol
     setBusy(true)
     router.post(p.path, {
       unit_type_id: chosen.unit_type_id, arrival: search.arrival!, departure: search.departure!,
-      adults: search.adults, children: search.children, ...guest,
+      adults: search.adults, children: search.children, ...guest, extras: picked,
     }, { onFinish: () => setBusy(false), preserveScroll: true })
   }
 
@@ -148,6 +164,25 @@ function Engine({ property: p, search, offers, search_error, payable, today, hol
             </div>
             <label>{t('Comentarios (hora de llegada, peticiones…)')}<textarea rows={3} value={guest.notes} onChange={e => setGuest({ ...guest, notes: e.target.value })} /></label>
 
+            {extras && extras.length > 0 && (
+              <fieldset className="booking-extras">
+                <legend>{t('Añade a tu estancia')}</legend>
+                {extras.map(x => {
+                  const qty = extraQty(x, nights, guests)
+                  return (
+                    <label key={x.id} className="check booking-extra">
+                      <input type="checkbox" checked={picked.includes(x.id)} onChange={e => setPicked(e.target.checked ? [...picked, x.id] : picked.filter(id => id !== x.id))} />
+                      <span className="grow">
+                        <b>{x.name}</b> <span className="muted">· {eur(x.price)}{PRICING_SUFFIX[x.pricing]}</span>
+                        {x.description && <small className="muted block">{x.description}</small>}
+                      </span>
+                      <span className="num">{eur(Math.round(qty * parseFloat(x.price) * 100) / 100)}</span>
+                    </label>
+                  )
+                })}
+              </fieldset>
+            )}
+
             {p.terms && (
               <div className="booking-terms">
                 <b>{t('Condiciones de la reserva')}</b>
@@ -160,9 +195,11 @@ function Engine({ property: p, search, offers, search_error, payable, today, hol
             <table className="folio booking-summary">
               <tbody>
                 <tr><td>{chosen.name} · {tn(nights, ':n noche', ':n noches')}</td><td className="num">{eur(chosen.total)}</td></tr>
-                <tr className="tot"><td>{t('A pagar ahora')}</td><td className="num">{eur(chosen.deposit)}</td></tr>
-                {parseFloat(chosen.deposit) < parseFloat(chosen.total) && (
-                  <tr><td className="muted">{t('En el alojamiento')}</td><td className="num muted">{eur(parseFloat(chosen.total) - parseFloat(chosen.deposit))}</td></tr>
+                {extraLines.map(x => <tr key={x.id}><td>{x.name}{x.qty !== 1 ? ` × ${x.qty}` : ''}</td><td className="num">{eur(x.amount)}</td></tr>)}
+                {extraLines.length > 0 && <tr className="sub"><td>{t('Total')}</td><td className="num">{eur(grand)}</td></tr>}
+                <tr className="tot"><td>{t('A pagar ahora')}</td><td className="num">{eur(deposit)}</td></tr>
+                {deposit < grand && (
+                  <tr><td className="muted">{t('En el alojamiento')}</td><td className="num muted">{eur(Math.round((grand - deposit) * 100) / 100)}</td></tr>
                 )}
               </tbody>
             </table>

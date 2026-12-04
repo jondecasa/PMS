@@ -8,6 +8,13 @@
 {{ trans_choice(':n noche|:n noches', $nights, ['n' => $nights]) }} · {{ $room }}
 {{ __('Personas') }}: {{ $adults }}@if ($children) + {{ trans_choice(':n niño|:n niños', $children, ['n' => $children]) }}@endif
 
+@if (count($extras))
+{{ __('Extras') }}:
+@foreach ($extras as $e)
+- {{ $e }}
+@endforeach
+
+@endif
 {{ __('Total de la estancia') }}: {{ $total }}
 {{ __('Pagado') }}: {{ $paid }}
 @if ($pending)

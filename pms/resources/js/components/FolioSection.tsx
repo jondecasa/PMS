@@ -1,15 +1,6 @@
 import { useState } from 'react'
 import { CHARGE_CATEGORIES, eur, type ChargeCategory, type ReservationDetail } from '../lib'
-import { intlLocale, lazy, t, tn } from '../i18n'
-
-// Atajos frecuentes; el catálogo de productos por alojamiento llegará más adelante.
-const PRESETS: { concept: string; category: ChargeCategory; price: number }[] = lazy([
-  { concept: 'Desayuno', category: 'restauracion', price: 9 },
-  { concept: 'Cena', category: 'restauracion', price: 22 },
-  { concept: 'Minibar', category: 'minibar', price: 4.5 },
-  { concept: 'Parking', category: 'parking', price: 12 },
-  { concept: 'Lavandería', category: 'lavanderia', price: 8 },
-])
+import { intlLocale, t, tn } from '../i18n'
 
 type Act = (url: string, data?: Record<string, string>, close?: boolean, onDone?: () => void) => void
 
@@ -26,9 +17,6 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
   const balance = parseFloat(r.balance)
   const lineTotal = (parseFloat(quantity.replace(',', '.')) || 0) * (parseFloat(price.replace(',', '.')) || 0)
 
-  const preset = (p: (typeof PRESETS)[number]) => {
-    setConcept(p.concept); setCategory(p.category); setPrice(String(p.price)); setQuantity('1'); setAdding(true)
-  }
   const reset = () => { setConcept(''); setPrice(''); setQuantity('1'); setAdding(false) }
 
   const submit = (e: React.FormEvent) => {
@@ -84,8 +72,13 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
       {r.folio_open && (
         <>
           <div className="presets" role="group" aria-label={t('Cargos frecuentes')}>
-            {PRESETS.map(p => (
-              <button key={p.concept} type="button" className="btn sm ghost" onClick={() => preset(p)}>{p.concept} · {eur(p.price)}</button>
+            {/* Catálogo del alojamiento: un clic carga el producto con la cantidad que toca a la estancia. */}
+            {r.products.map(p => (
+              <button key={p.id} type="button" className="btn sm ghost" disabled={busy}
+                title={p.description ?? undefined}
+                onClick={() => act(`/reservas/${r.id}/productos`, { product_id: p.id }, false)}>
+                {p.name}{p.quantity !== 1 ? ` × ${p.quantity}` : ''} · {eur(Math.round(parseFloat(p.price) * p.quantity * 100) / 100)}
+              </button>
             ))}
             {!adding && <button type="button" className="btn sm ghost" onClick={() => setAdding(true)}>{t('Otro cargo…')}</button>}
           </div>

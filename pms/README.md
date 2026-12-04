@@ -158,6 +158,16 @@ En **Configuración → Emails**, por alojamiento, se activan y se redactan los 
 - **Demo:** al regenerar las cuentas de demostración no se envía nada.
 - **Correo de verdad:** hay que configurar `MAIL_MAILER` (SMTP, SES, Postmark…) y `MAIL_FROM_ADDRESS`. Con `MAIL_MAILER=log` los emails solo se escriben en el registro, y la pantalla lo avisa.
 
+## Catálogo de productos y extras
+
+En **Configuración → Productos**, por alojamiento: desayuno, parking, cuna, salida tardía… (tabla `products`, `app/Modules/Products`).
+
+- **Cada producto** tiene nombre, descripción, categoría de cargo (marca el IVA), precio con IVA y forma de cobro: por unidad, por noche o por persona y noche. Se puede desactivar o reordenar. Como mucho 60 por alojamiento.
+- **En la ficha** de la reserva, cada producto activo es un botón de cargo rápido con la cantidad que toca a la estancia (desayuno para 2 adultos y 3 noches = × 6). Sustituye a los atajos fijos de antes; «Otro cargo…» sigue para lo que no está en el catálogo.
+- **En el motor de reservas**, los marcados «Ofrecer al reservar en la web» aparecen como «Añade a tu estancia». Se cargan en la ficha al crear la reserva, el % de pago al reservar se aplica a estancia + extras y salen en el email de confirmación. El servidor ignora cualquier extra que no sea de ese alojamiento, activo y de la web.
+- **Lo cargado copia nombre y precio** (`charges.product_id` guarda el origen): cambiar o borrar un producto no toca cargos ni facturas.
+- **Demo:** las cuentas de demostración traen un catálogo de ejemplo.
+
 ## Informes
 
 En **Informes** (permiso `reports.view`: propietario y gerente) aparecen, para el alojamiento elegido en la barra lateral o para todos, y para cualquier rango de fechas (con atajos de mes, trimestre y año):

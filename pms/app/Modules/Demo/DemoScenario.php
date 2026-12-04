@@ -2,6 +2,8 @@
 
 namespace App\Modules\Demo;
 
+use App\Modules\Products\Models\Product;
+use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\Unit;
 use App\Modules\Reservations\Actions\CreateReservation;
 use App\Modules\Reservations\Models\Reservation;
@@ -92,9 +94,35 @@ class DemoScenario
             ]);
         }
 
+        $this->seedProducts();
         $this->enableBookingEngine();
 
         return $i;
+    }
+
+    /** Catálogo de ejemplo en los alojamientos que aún no tienen productos. */
+    private function seedProducts(): void
+    {
+        $catalog = [
+            ['Desayuno', 'Buffet de 8:00 a 10:30.', 'restauracion', '9.00', 'person_night', true],
+            ['Parking', 'Plaza cubierta junto al alojamiento.', 'parking', '12.00', 'night', true],
+            ['Cuna', 'Para bebés de hasta 2 años, con ropa de cuna.', 'otros', '10.00', 'unit', true],
+            ['Salida tardía (14:00)', 'Deja la habitación hasta las 14:00, según disponibilidad.', 'otros', '25.00', 'unit', true],
+            ['Cena', null, 'restauracion', '22.00', 'unit', false],
+            ['Minibar', null, 'minibar', '4.50', 'unit', false],
+            ['Lavandería', null, 'lavanderia', '8.00', 'unit', false],
+        ];
+        foreach (Property::all() as $p) {
+            if (Product::where('property_id', $p->id)->exists()) {
+                continue;
+            }
+            foreach ($catalog as $n => [$name, $desc, $cat, $price, $pricing, $online]) {
+                Product::create([
+                    'property_id' => $p->id, 'name' => $name, 'description' => $desc, 'category' => $cat,
+                    'price' => $price, 'pricing' => $pricing, 'online' => $online, 'sort' => $n,
+                ]);
+            }
+        }
     }
 
     /**
