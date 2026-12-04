@@ -52,6 +52,7 @@ class GuestCheckinTest extends TestCase
         $g = fn (string $n) => [
             'first_name' => $n, 'last_name' => 'Schneider', 'document_type' => 'PASAPORTE', 'document_number' => 'C4K7M2P91',
             'nationality' => 'DE', 'birth_date' => '1992-08-21', 'document_issued_at' => '2022-09-14', 'sex' => 'F',
+            'address' => 'Hauptstraße 5', 'postal_code' => '10115', 'country' => 'DE', 'municipality_name' => 'Berlin', 'email' => 'emma@example.com',
         ];
 
         return $override + ['guests' => [$g('Emma'), $g('Lena')], 'eta' => '18:00-20:00', 'signed' => true, 'consent' => true];

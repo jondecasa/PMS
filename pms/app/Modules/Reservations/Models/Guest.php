@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Huésped registrado para el parte de viajeros (RD 933/2021).
- * Número de documento y fecha de nacimiento cifrados con la clave del cliente.
+ * Documento, soporte, fecha de nacimiento, domicilio y contacto, cifrados con
+ * la clave del cliente.
  */
 class Guest extends Model
 {
@@ -22,10 +23,14 @@ class Guest extends Model
         'is_holder' => 'boolean',
         'document_number' => TenantEncrypted::class,
         'birth_date' => TenantEncrypted::class,
+        'document_support' => TenantEncrypted::class,
+        'address' => TenantEncrypted::class,
+        'phone' => TenantEncrypted::class,
+        'email' => TenantEncrypted::class,
         'document_issued_at' => 'date:Y-m-d',
     ];
 
-    protected $hidden = ['document_number', 'birth_date'];
+    protected $hidden = ['document_number', 'birth_date', 'document_support', 'address', 'phone', 'email'];
 
     public function reservation(): BelongsTo
     {

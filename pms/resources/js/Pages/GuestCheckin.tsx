@@ -82,10 +82,10 @@ export default function GuestCheckin({ token, property, reservation: r, etas, er
             <>
               <h1>{guests.length > 1 ? t('Huésped :p0 de :length', { p0: current + 1, length: guests.length }) : t('Tu documento')}</h1>
               {!g.document_number && <DocScanner onScan={() => { const s = sampleGuest(current); if (current === 0) s.first_name = r.first_name; setGuest(s) }} />}
-              <GuestFields g={g} onChange={setGuest} errors={guestErrors} />
+              <GuestFields g={g} onChange={setGuest} errors={guestErrors} arrival={r.arrival} first={guests[0]} contactRequired={current === 0} />
               <div className="row gap">
                 {current > 0 && <button className="btn ghost" onClick={() => setCurrent(c => c - 1)}>{t('Anterior')}</button>}
-                <button className="btn primary grow" disabled={!guestOk(g)} onClick={nextGuest}>{t('Continuar')}</button>
+                <button className="btn primary grow" disabled={!guestOk(g, r.arrival, current === 0)} onClick={nextGuest}>{t('Continuar')}</button>
               </div>
             </>
           )}
