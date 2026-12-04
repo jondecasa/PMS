@@ -116,6 +116,11 @@ class InvoiceController extends Controller
             'customer_tax_id' => ['required_if:type,F1', 'nullable', 'string', 'max:20', 'regex:/^[A-Z0-9]{5,20}$/i'],
             'customer_address' => ['nullable', 'string', 'max:200'],
             'customer_country' => ['nullable', 'string', 'size:2'],
+            // Dividir la cuenta: solo la estancia y/o unos cargos. Sin «split», todo lo pendiente.
+            'split' => ['nullable', 'boolean'],
+            'stay' => ['nullable', 'boolean'],
+            'charges' => ['nullable', 'array', 'max:500'],
+            'charges.*' => ['uuid'],
         ], [
             'customer_name.required_if' => 'La factura completa necesita el nombre o razón social.',
             'customer_tax_id.required_if' => 'La factura completa necesita el NIF del cliente.',
@@ -127,7 +132,7 @@ class InvoiceController extends Controller
             'tax_id' => $data['customer_tax_id'] ?? null,
             'address' => $data['customer_address'] ?? null,
             'country' => isset($data['customer_country']) ? strtoupper($data['customer_country']) : null,
-        ], $request->user()->id);
+        ], $request->user()->id, $request->boolean('split') ? ['stay' => $request->boolean('stay'), 'charges' => $data['charges'] ?? []] : null);
 
         return back()->with('success', __('Factura :number emitida (:total).', ['number' => $invoice->number, 'total' => \App\Support\Money::format($invoice->total)]))->with('invoice', $invoice->id);
     }

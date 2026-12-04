@@ -28,46 +28,70 @@ class Invoicing
     public function __construct(private Chain $chain, private TicketBaiChain $tbai) {}
 
     /**
-     * Factura la ficha completa de una reserva (alojamiento + extras no anulados).
+     * Lo que queda por facturar de una reserva: la estancia (si aún no está en
+     * ninguna factura y tiene importe) y los cargos vigentes sin factura.
+     *
+     * @return array{stay: bool, charges: \Illuminate\Support\Collection<int, Charge>}
+     */
+    public function pending(Reservation $r): array
+    {
+        return [
+            'stay' => ! $r->stay_invoice_id && bccomp((string) $r->total, '0', 2) > 0,
+            'charges' => Charge::where('reservation_id', $r->id)->active()->whereNull('invoice_id')->orderBy('service_date')->orderBy('created_at')->get(),
+        ];
+    }
+
+    /**
+     * Factura una reserva: todo lo pendiente o, para dividir la cuenta, solo
+     * una parte (la estancia y/o unos cargos concretos). Cada línea queda
+     * marcada con su factura; cuando ya no queda nada por facturar, la ficha
+     * se cierra (reservations.invoice_id).
      *
      * @param  'F1'|'F2'  $type
      * @param  array{name?: ?string, tax_id?: ?string, address?: ?string, country?: ?string}  $customer
+     * @param  array{stay: bool, charges: array<int, string>}|null  $pick  null = todo lo pendiente
      */
-    public function issueForReservation(Reservation $r, string $type, array $customer, ?int $userId): Invoice
+    public function issueForReservation(Reservation $r, string $type, array $customer, ?int $userId, ?array $pick = null): Invoice
     {
-        $r->loadMissing('property.legalEntity', 'unit');
+        $r->loadMissing('property.legalEntity', 'unit', 'ratePlan');
         $entity = $r->property->legalEntity ?? throw new InvoicingError(__('El alojamiento no tiene sociedad fiscal asignada.'));
 
         if (! in_array($r->status, [Reservation::CONFIRMED, Reservation::CHECKED_IN, Reservation::CHECKED_OUT], true)) {
             throw new InvoicingError(__('Solo se facturan reservas confirmadas, en casa o con la salida hecha.'));
         }
         if ($r->invoice_id) {
-            throw new InvoicingError(__('La reserva ya tiene factura. Para cambiarla, emite una rectificativa.'));
+            throw new InvoicingError(__('La reserva ya está facturada entera. Para cambiarla, emite una rectificativa.'));
         }
 
-        $lines = $this->linesFor($r);
-        $total = array_reduce($lines, fn ($s, $l) => bcadd($s, $l['amount'], 2), '0');
-        if (bccomp($total, '0', 2) <= 0) {
-            throw new InvoicingError(__('No hay importe que facturar.'));
-        }
-        if ($type === 'F2' && bccomp($total, (string) Invoice::SIMPLIFIED_LIMIT, 2) > 0) {
-            throw new InvoicingError(__('La factura simplificada no puede superar 3.000 €: emite una factura completa.'));
-        }
-        if ($type === 'F1' && (empty($customer['name']) || empty($customer['tax_id']))) {
-            throw new InvoicingError(__('La factura completa necesita el nombre y el NIF del cliente.'));
-        }
+        [$stay, $charges] = $this->picked($r, $pick);
+        $lines = $this->linesFor($r, $stay, $charges);
+        $this->assertInvoiceable($lines, $type, $customer);
 
-        $description = sprintf('Alojamiento en %s del %s al %s', $r->property->name, $r->arrival->format('d/m/Y'), $r->departure->format('d/m/Y'));
+        $dates = sprintf('%s del %s al %s', $r->property->name, $r->arrival->format('d/m/Y'), $r->departure->format('d/m/Y'));
+        $description = $stay ? "Alojamiento en {$dates}" : "Consumos y servicios de la estancia en {$dates}";
 
-        $invoice = DB::transaction(function () use ($r, $entity, $type, $customer, $userId, $lines, $description) {
+        $invoice = DB::transaction(function () use ($r, $entity, $type, $customer, $userId, $lines, $description, $stay, $charges) {
             $locked = LegalEntity::lockForUpdate()->findOrFail($entity->id); // serializa la numeración y la cadena
             // Revalidar dentro del bloqueo: otra petición pudo facturar mientras tanto.
-            if (Reservation::whereKey($r->id)->lockForUpdate()->value('invoice_id')) {
-                throw new InvoicingError(__('La reserva acaba de facturarse.'));
+            $fresh = Reservation::whereKey($r->id)->lockForUpdate()->firstOrFail();
+            $taken = $fresh->invoice_id || ($stay && $fresh->stay_invoice_id)
+                || Charge::whereIn('id', $charges->pluck('id'))->where(fn ($q) => $q->whereNotNull('invoice_id')->orWhereNotNull('voided_at'))->exists();
+            if ($taken) {
+                throw new InvoicingError(__('Esa parte de la cuenta acaba de facturarse o ha cambiado. Vuelve a abrir la ficha.'));
             }
 
             $invoice = $this->create($locked, $r, $type, $customer, $description, $lines, $userId);
-            $r->forceFill(['invoice_id' => $invoice->id])->save();
+            if ($stay) {
+                $fresh->stay_invoice_id = $invoice->id;
+            }
+            Charge::whereIn('id', $charges->pluck('id'))->update(['invoice_id' => $invoice->id]);
+            // Sin nada más por facturar, la ficha queda cerrada.
+            $left = $this->pending($fresh);
+            if (! $left['stay'] && $left['charges']->isEmpty()) {
+                $fresh->invoice_id = $invoice->id;
+            }
+            $fresh->save();
+            $r->setRawAttributes($fresh->getAttributes(), true);
 
             return $invoice;
         });
@@ -75,6 +99,33 @@ class Invoicing
         $this->dispatchSend($invoice);
 
         return $invoice;
+    }
+
+    /**
+     * Qué se factura: todo lo pendiente o lo elegido (que tiene que estar pendiente).
+     *
+     * @return array{0: bool, 1: \Illuminate\Support\Collection<int, Charge>}
+     */
+    private function picked(Reservation $r, ?array $pick): array
+    {
+        $pending = $this->pending($r);
+        if ($pick === null) {
+            return [$pending['stay'], $pending['charges']];
+        }
+        $stay = (bool) ($pick['stay'] ?? false);
+        if ($stay && ! $pending['stay']) {
+            throw new InvoicingError(__('El alojamiento ya está en otra factura.'));
+        }
+        $ids = array_values(array_unique($pick['charges'] ?? []));
+        $charges = $pending['charges']->whereIn('id', $ids)->values();
+        if ($charges->count() !== count($ids)) {
+            throw new InvoicingError(__('Algún cargo elegido ya está facturado, anulado o no es de esta reserva.'));
+        }
+        if (! $stay && $charges->isEmpty()) {
+            throw new InvoicingError(__('Elige qué quieres facturar.'));
+        }
+
+        return [$stay, $charges];
     }
 
     /**
@@ -99,7 +150,10 @@ class Invoicing
             throw new InvoicingError(__('Solo se facturan reservas confirmadas, en casa o con la salida hecha.'));
         }
 
-        $lines = $rooms->flatMap(fn (Reservation $r) => $this->linesFor($r))->values()->all();
+        if ($rooms->contains(fn ($r) => $r->stay_invoice_id || Charge::where('reservation_id', $r->id)->whereNotNull('invoice_id')->exists())) {
+            throw new InvoicingError(__('Alguna habitación del grupo ya tiene una parte facturada. Factúrala por separado o rectifica antes esa factura.'));
+        }
+        $lines = $rooms->flatMap(fn (Reservation $r) => $this->linesFor($r, true, $this->pending($r)['charges']))->values()->all();
         $this->assertInvoiceable($lines, $type, $customer);
         $first = $rooms->first();
         $description = sprintf('Grupo %s (%d hab.) en %s del %s al %s', $group->name, $rooms->count(), $group->property->name, $first->arrival->format('d/m/Y'), $first->departure->format('d/m/Y'));
@@ -110,7 +164,8 @@ class Invoicing
                 throw new InvoicingError(__('El grupo acaba de facturarse.'));
             }
             $invoice = $this->create($locked, $first, $type, $customer, $description, $lines, $userId);
-            Reservation::whereIn('id', $rooms->pluck('id'))->update(['invoice_id' => $invoice->id]);
+            Reservation::whereIn('id', $rooms->pluck('id'))->update(['invoice_id' => $invoice->id, 'stay_invoice_id' => $invoice->id]);
+            Charge::whereIn('reservation_id', $rooms->pluck('id'))->active()->whereNull('invoice_id')->update(['invoice_id' => $invoice->id]);
 
             return $invoice;
         });
@@ -169,8 +224,8 @@ class Invoicing
             $invoice = $this->create($locked, $orig->reservation, $type, $customer, "Rectificación de {$orig->number}: {$reason}", $lines, $userId, $orig, $reason);
 
             $orig->update(['status' => 'rectified']);
-            // Todas las reservas que cubría (una, o las habitaciones de un grupo) pueden volver a facturarse.
-            Reservation::where('invoice_id', $orig->id)->update(['invoice_id' => null]);
+            // Lo que cubría (una reserva entera, una parte o las habitaciones de un grupo) puede volver a facturarse.
+            $this->release($orig);
 
             return $invoice;
         });
@@ -198,7 +253,7 @@ class Invoicing
 
             $record = $inv->legalEntity->usesTicketBai() ? $this->tbai->appendAnulacion($inv) : $this->chain->appendAnulacion($inv);
             $inv->update(['status' => 'voided', 'voided_at' => now(), 'void_reason' => $reason]);
-            Reservation::whereKey($inv->reservation_id)->where('invoice_id', $inv->id)->update(['invoice_id' => null]);
+            $this->release($inv);
 
             return $record;
         });
@@ -208,19 +263,36 @@ class Invoicing
         return $record;
     }
 
-    /** @return array<int, array{description: string, quantity: string, unit_price: string, amount: string, vat_rate: string}> */
-    private function linesFor(Reservation $r): array
+    /**
+     * Una factura deja de estar vigente (rectificada o anulada): su estancia y
+     * sus cargos vuelven a estar pendientes y las fichas que cerraba se abren.
+     */
+    private function release(Invoice $invoice): void
     {
+        $ids = Reservation::where(fn ($q) => $q->where('invoice_id', $invoice->id)->orWhere('stay_invoice_id', $invoice->id))->pluck('id')
+            ->merge(Charge::where('invoice_id', $invoice->id)->pluck('reservation_id'))->unique()->values();
+        Reservation::whereIn('id', $ids)->update(['invoice_id' => null]);
+        Reservation::where('stay_invoice_id', $invoice->id)->update(['stay_invoice_id' => null]);
+        Charge::where('invoice_id', $invoice->id)->update(['invoice_id' => null]);
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, Charge>  $charges
+     * @return array<int, array{description: string, quantity: string, unit_price: string, amount: string, vat_rate: string}>
+     */
+    private function linesFor(Reservation $r, bool $stay, $charges): array
+    {
+        $r->loadMissing('unit', 'ratePlan');
         $nights = $r->nights();
-        $lines = [[
+        $lines = $stay ? [[
             'description' => sprintf('Alojamiento %s · %d %s (%s–%s)', $r->unit->name, $nights, $nights === 1 ? 'noche' : 'noches', $r->arrival->format('d/m'), $r->departure->format('d/m'))
                 .($r->ratePlan ? ' · '.$r->ratePlan->name : ''),
             'quantity' => '1.00',
             'unit_price' => (string) $r->total,
             'amount' => (string) $r->total,
             'vat_rate' => '10.00', // alojamiento: tipo reducido
-        ]];
-        foreach (Charge::where('reservation_id', $r->id)->active()->orderBy('service_date')->get() as $c) {
+        ]] : [];
+        foreach ($charges as $c) {
             $lines[] = [
                 'description' => $c->concept,
                 'quantity' => (string) $c->quantity,

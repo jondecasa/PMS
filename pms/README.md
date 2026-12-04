@@ -582,6 +582,11 @@ Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.0
 - **Serie por alojamiento:** con un prefijo de facturas en la ficha del alojamiento (`OLI`), sus facturas llevan su propia serie (`OLI-S2026-000001`, `OLI-R2026-…`). La **cadena Verifactu sigue siendo una por sociedad (NIF)**, como exige la AEAT: las series son de cada alojamiento, pero las huellas se encadenan por NIF.
 - **Registros Verifactu:** cada factura genera un registro de alta (o de anulación). Cada registro lleva la huella SHA-256 encadenada con el anterior **de la misma sociedad**. La huella está verificada con los ejemplos oficiales de la AEAT (`tests/Unit/VerifactuHasherTest.php`). Se guardan la cadena exacta de entrada y el XML del registro.
 - **Inmutabilidad:** facturas, líneas y registros no se modifican ni se borran. Para devolver o corregir importes se emite una rectificativa por diferencias (R4/R5), y una factura emitida por error se anula con un registro de anulación. Una vez facturada la reserva, la ficha queda cerrada.
+- **Dividir la cuenta:** una reserva puede llevar varias facturas, cada una con una parte de la ficha. El caso típico: la empresa paga el alojamiento (factura completa con su NIF) y el huésped, los extras.
+  - En la ficha: «Dividir la cuenta» → se marcan el alojamiento y/o los cargos que van en esta factura (atajos «Solo el alojamiento» y «Solo los extras»). El resto queda pendiente; «Facturar lo pendiente» lo factura después, a nombre de quien sea.
+  - Cada línea guarda su factura (`reservations.stay_invoice_id`, `charges.invoice_id`) y en la ficha se ve «en factura S2026-…». Mientras quede algo sin facturar, la ficha sigue abierta y se pueden cargar extras. Cuando no queda nada, se cierra (`reservations.invoice_id`).
+  - Un cargo facturado no se anula: hay que rectificar su factura. Al rectificar o anular una factura, solo su parte vuelve a estar pendiente y la ficha se reabre.
+  - Sin dividir, «Facturar» sigue haciendo una sola factura con todo lo pendiente.
 - **Cadena verificable:** en «Facturas» se recalculan todas las huellas de cada sociedad. Cualquier manipulación directa en la base de datos se detecta.
 - **Factura imprimible:** incluye el QR tributario (cotejo en la sede de la AEAT) y la leyenda VERI*FACTU.
 

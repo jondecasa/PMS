@@ -55,6 +55,7 @@ export interface Charge {
   voided_at: string | null
   voided_by: string | null
   void_reason: string | null
+  invoice_id: string | null
 }
 
 /** Ficha de cliente: lo que se ve en buscador, listas y ficha de reserva. */
@@ -82,6 +83,8 @@ export interface ReservationDetail extends Reservation {
   invoice: { id: string; number: string; type: string; total: string; status: string } | null
   invoices: { id: string; number: string; type: string; total: string; status: string; issue_date: string }[]
   can_invoice: boolean
+  stay_invoice_id: string | null
+  pending_total: string
   payment_account: { provider: 'stripe' | 'redsys'; summary: string } | null
   card_payments: {
     id: string; kind: 'charge' | 'preauth'; amount: string; captured_amount: string; refunded_amount: string
