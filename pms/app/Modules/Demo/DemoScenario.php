@@ -98,6 +98,7 @@ class DemoScenario
 
         $this->seedProducts();
         $this->enableBookingEngine();
+        $this->seedBookingDemo();
 
         // Fichas de cliente con ejemplos de preferencias, VIP y lista negra.
         \App\Modules\Customers\Models\Customer::where('name', 'Pierre Lefèvre')->update(['vip' => true, 'preferences' => 'Almohada firme. Habitación alejada del ascensor. Desayuno sin gluten.']);
@@ -149,5 +150,50 @@ class DemoScenario
             );
         }
         \App\Modules\Properties\Models\Property::whereNotNull('legal_entity_id')->update(['booking_enabled' => true]);
+    }
+
+    /**
+     * Motor de reservas con contenido para enseñar: m² y servicios en las
+     * tipologías, tarifas con su cancelación, textos de portada y un código
+     * promocional. Solo rellena lo que falta: no pisa lo configurado.
+     */
+    private function seedBookingDemo(): void
+    {
+        $amenities = [
+            1 => ['wifi', 'ac', 'heating', 'tv', 'shower', 'non_smoking'],
+            2 => ['wifi', 'ac', 'heating', 'tv', 'bathtub', 'minibar', 'safe', 'non_smoking'],
+            4 => ['wifi', 'ac', 'heating', 'tv', 'kitchen', 'coffee', 'terrace', 'non_smoking'],
+        ];
+        foreach (\App\Modules\Properties\Models\UnitType::whereNull('size_m2')->get() as $type) {
+            $type->forceFill([
+                'size_m2' => 10 + 8 * $type->capacity,
+                'amenities' => $type->amenities ?: $amenities[$type->capacity >= 4 ? 4 : ($type->capacity >= 2 ? 2 : 1)],
+            ])->save();
+        }
+        foreach (Property::all() as $p) {
+            if (! \App\Modules\Rates\Models\RatePlan::where('property_id', $p->id)->exists()) {
+                foreach ([
+                    ['Estándar', 'none', true, 0, 0, 3, true, null],
+                    ['No reembolsable', 'none', false, -10, 0, null, false, 'Precio más bajo. No se devuelve el importe si cancelas.'],
+                    ['Con desayuno', 'breakfast', true, 0, 9, 7, false, 'Desayuno buffet de 8:00 a 10:30 incluido.'],
+                ] as $n => [$name, $board, $refundable, $percent, $perGuest, $days, $default, $desc]) {
+                    \App\Modules\Rates\Models\RatePlan::create([
+                        'property_id' => $p->id, 'name' => $name, 'board' => $board, 'refundable' => $refundable, 'percent' => $percent,
+                        'per_guest' => $perGuest, 'cancel_days' => $days, 'is_default' => $default, 'active' => true, 'online' => true, 'sort' => $n, 'description' => $desc,
+                    ]);
+                }
+            }
+            if (! $p->booking_design) {
+                $p->forceFill(['booking_design' => [
+                    'subtitle' => 'Descanso y buena mesa a un paso de todo',
+                    'phone' => '+34 947 000 000',
+                    'email' => 'reservas@example.com',
+                ]])->save();
+            }
+            \App\Modules\BookingEngine\Models\PromoCode::firstOrCreate(
+                ['property_id' => $p->id, 'code' => 'BIENVENIDA'],
+                ['percent' => 10, 'min_nights' => 2, 'active' => true],
+            );
+        }
     }
 }

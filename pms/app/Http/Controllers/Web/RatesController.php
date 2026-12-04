@@ -132,7 +132,12 @@ class RatesController extends Controller
             'per_guest' => ['required', 'numeric', 'min:0', 'max:9999'],
             'is_default' => ['sometimes', 'nullable', 'boolean'],
             'active' => ['sometimes', 'nullable', 'boolean'],
+            // Motor de reservas: si se vende en la web, texto para el huésped y días de cancelación gratuita.
+            'online' => ['sometimes', 'nullable', 'boolean'],
+            'description' => ['nullable', 'string', 'max:300'],
+            'cancel_days' => ['nullable', 'integer', 'min:0', 'max:365'],
         ]);
+        $data['online'] = $request->has('online') ? $request->boolean('online') : true;
         $data['refundable'] = $request->has('refundable') ? $request->boolean('refundable') : true;
         $data['is_default'] = $request->boolean('is_default');
         $data['active'] = $request->has('active') ? $request->boolean('active') : true;

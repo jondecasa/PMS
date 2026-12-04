@@ -106,13 +106,15 @@ Las reservas de Booking.com, Airbnb, Expedia y demás canales entran solas en el
 
 Cada alojamiento tiene su página pública de reservas, sin login ni comisiones. La dirección es `{cliente}.dominio/booking-{alojamiento}`, por ejemplo `olivar.kaku.com/booking-apartamentos-el-pajar`. Si el cliente tiene varios alojamientos, `/booking` muestra la lista.
 
-1. **Búsqueda:** el huésped elige fechas y personas. Ve las tipologías con alguna unidad libre, al precio de la más barata.
-   - El precio es el de la tarifa por defecto, con temporadas y fin de semana.
-   - Si una restricción no se cumple (estancia mínima, cerrado a llegadas), la tipología aparece con el motivo y no se puede reservar.
-2. **Reserva:** deja sus datos y acepta las condiciones. La reserva nace **pendiente de pago** (canal «Web propia»).
+1. **Búsqueda:** portada con el buscador (fechas, personas y, si el alojamiento tiene, código promocional).
+   - Resultados con columna lateral: logo, contacto, resumen de la búsqueda («Modificar la búsqueda») y sello de pago seguro.
+   - Cada tipología con alguna unidad libre sale con sus fotos, capacidad, m², servicios, «desde X € / noche» y cuántas quedan.
+   - «Información y reserva» despliega sus **tarifas**: cada plan activo marcado «Se vende en el motor de reservas», con su régimen, su texto y su cancelación («No reembolsable» en rojo, «Cancelación gratuita hasta el sábado 9 de enero inclusive» en verde, o fuera de plazo). Si ningún plan va a la web, se ofrece el de por defecto; sin planes, el precio de la noche tal cual.
+   - El precio lleva temporadas y fin de semana. Si una restricción no se cumple (estancia mínima, cerrado a llegadas), la tipología aparece con el motivo y no se puede reservar.
+2. **Reserva:** elige tarifa, deja sus datos, añade extras y acepta las condiciones. La reserva nace **pendiente de pago** (canal «Web propia») con el plan elegido.
    - Ocupa la unidad 30 minutos: no se ofrece a nadie más, recepción no puede usarla y se descuenta de la disponibilidad que va a Channex.
    - En PostgreSQL, la restricción de solapamiento incluye `pending`.
-3. **Pago:** con tarjeta, en Stripe o Redsys, por el % que fije el alojamiento. El resto se cobra en el alojamiento.
+3. **Pago:** con tarjeta, en Stripe o Redsys, por el % que fije el alojamiento. El resto se cobra en el alojamiento. Las tarifas no reembolsables se pagan enteras.
    - Si se rechaza, puede reintentarlo mientras dure el plazo.
    - Al confirmarse el pago, la reserva pasa a confirmada y aparece en el planning. El huésped recibe un email con localizador, fechas, tipología, importes y sus comentarios.
 4. **Sin pagar a tiempo:** `booking:expire` (cada minuto) cancela la reserva y libera la unidad.
@@ -122,14 +124,20 @@ Cada alojamiento tiene su página pública de reservas, sin login ni comisiones.
 **Configuración → Motor de reservas**, por alojamiento:
 - **Activación:** solo se puede activar con una cuenta de cobro activa.
 - **Opciones:** el final de la dirección, el % que se paga al reservar y las condiciones. Si hay condiciones, el huésped tiene que aceptarlas.
-- **Para la web:** enlace y botón HTML listos para copiar.
+- **Para la web:** enlace, botón HTML y un buscador HTML (fechas y adultos) que abre los resultados, listos para copiar.
+- **Aspecto de la página** (`properties.booking_design`, `BookingDesign`), con vista previa al momento:
+  - logo y imagen de portada, que se suben, se pasan a WebP sin metadatos y se sirven en `/booking-media/{alojamiento}/{fichero}`;
+  - color principal, de los botones y de fondo; letra moderna o clásica; resultados en lista o en cuadrícula;
+  - titular y subtítulo de la portada, teléfono, email, web y si se ve el sello de pago seguro.
+- **Códigos promocionales** (`promo_codes`): % de descuento sobre la estancia (no sobre los extras), opcionalmente para estancias entre dos fechas y con noches mínimas. El huésped ve el precio tachado y el rebajado. Si el código no vale, se busca igualmente sin descuento y se le dice por qué. La reserva guarda el código (`reservations.promo_code`) y se cuentan los usos.
+- En **Tarifas**, cada plan dice si se vende en la web, su texto para el huésped y hasta cuántos días antes de la llegada se cancela gratis. En **Alojamientos**, cada tipología lleva sus m² y sus servicios (wifi, bañera de hidromasaje, terraza…).
 
 **Estilo por cliente:** desde **Plataforma → ficha del cliente → Estilo del motor de reservas** se pone CSS propio para sus páginas de reserva.
 - Se guarda en el directorio (`tenants.booking_css`).
-- La página usa las variables `--brand`, `--bg` y `--ink` y la clase `.booking-page`.
+- La página usa las variables `--bk-primary`, `--bk-accent`, `--bk-bg`, `--brand`, `--bg` y `--ink` y las clases `.booking-page` y `.bk`.
 - Se neutraliza cualquier `</style` para que el CSS no pueda cerrar la etiqueta.
 
-En la demo, el motor está activo en los dos alojamientos de `olivar` con una cuenta de cobro simulada (solo si no hay `STRIPE_SECRET`).
+En la demo, el motor está activo en los dos alojamientos de `olivar` con una cuenta de cobro simulada (solo si no hay `STRIPE_SECRET`). Trae tres tarifas (Estándar, No reembolsable y Con desayuno), m² y servicios en las tipologías y el código `BIENVENIDA` (−10 %, desde 2 noches).
 
 ## Emails al huésped
 

@@ -4,13 +4,19 @@ namespace App\Http\Controllers\Web;
 
 use App\Directory\Models\DirectoryTenant;
 use App\Http\Controllers\Controller;
+use App\Modules\BookingEngine\BookingDesign;
 use App\Modules\BookingEngine\BookingEngine;
+use App\Modules\BookingEngine\Models\PromoCode;
 use App\Modules\Properties\Models\Property;
+use App\Modules\Properties\Models\UnitType;
+use App\Modules\Rates\Models\RatePlan;
 use App\Modules\Reservations\Exceptions\UnitNotAvailable;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,7 +29,21 @@ use Inertia\Response;
  */
 class BookingEngineController extends Controller
 {
-    public function __construct(private BookingEngine $engine, private TenantContext $context) {}
+    public function __construct(private BookingEngine $engine, private TenantContext $context, private BookingDesign $design) {}
+
+    /** Logo y portada de la página de reservas (públicos, como las fotos de las unidades). */
+    public function media(string $property, string $file): HttpResponse
+    {
+        abort_unless(Str::isUuid($property), 404);
+        $p = Property::find($property) ?? abort(404);
+        $bytes = $this->design->read($p, $file) ?? abort(404);
+
+        return response($bytes, 200, [
+            'Content-Type' => 'image/webp',
+            'Cache-Control' => 'public, max-age=31536000, immutable', // otra imagen es otro nombre de fichero
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
 
     /** /booking: si hay un solo alojamiento, directo a él; si hay varios, la lista. */
     public function index(): Response|RedirectResponse
@@ -48,14 +68,23 @@ class BookingEngineController extends Controller
             'departure' => ['nullable', 'date_format:Y-m-d'],
             'adults' => ['nullable', 'integer', 'between:1,20'],
             'children' => ['nullable', 'integer', 'between:0,10'],
+            'promo' => ['nullable', 'string', 'max:30'],
         ]);
-        $search = ['arrival' => $q['arrival'] ?? null, 'departure' => $q['departure'] ?? null, 'adults' => (int) ($q['adults'] ?? 2), 'children' => (int) ($q['children'] ?? 0)];
+        $search = ['arrival' => $q['arrival'] ?? null, 'departure' => $q['departure'] ?? null, 'adults' => (int) ($q['adults'] ?? 2), 'children' => (int) ($q['children'] ?? 0), 'promo' => PromoCode::normalize($q['promo'] ?? null) ?: null];
 
         $offers = null;
         $error = null;
+        $promoError = null;
+        $promo = null;
         if ($search['arrival'] && $search['departure']) {
             try {
-                $offers = $this->engine->search($p, $search['arrival'], $search['departure'], $search['adults'], $search['children']);
+                $promo = null;
+                try {
+                    $promo = $this->engine->promo($p, $search['promo'], $search['arrival'], $search['departure']);
+                } catch (ValidationException $e) {
+                    $promoError = collect($e->errors())->flatten()->first(); // se busca igualmente, sin descuento
+                }
+                $offers = $this->engine->search($p, $search['arrival'], $search['departure'], $search['adults'], $search['children'], $promo);
             } catch (ValidationException $e) {
                 $error = collect($e->errors())->flatten()->first();
             }
@@ -69,7 +98,15 @@ class BookingEngineController extends Controller
                 'path' => $p->bookingPath(),
                 'terms' => $p->booking_terms,
                 'deposit_percent' => $p->booking_deposit_percent,
+                'province' => $p->province,
+                'country' => $p->country,
             ],
+            'design' => $this->design->public($p),
+            'promo' => $promo ? ['code' => $promo->code, 'percent' => (string) $promo->percent] : null,
+            'promo_error' => $promoError,
+            'has_promos' => $this->engine->hasPromos($p),
+            'amenities' => collect(UnitType::AMENITIES)->map(fn ($l) => __($l)),
+            'boards' => collect(RatePlan::BOARDS)->map(fn ($l) => __($l)),
             'search' => $search,
             'offers' => $offers,
             'search_error' => $error,
@@ -97,6 +134,8 @@ class BookingEngineController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
             'extras' => ['nullable', 'array', 'max:30'],
             'extras.*' => ['uuid'],
+            'rate_plan_id' => ['nullable', 'uuid'],
+            'promo_code' => ['nullable', 'string', 'max:30'],
             'accept' => $p->booking_terms ? ['accepted'] : ['nullable'],
         ], [
             'accept.accepted' => __('Tienes que aceptar las condiciones de la reserva.'),

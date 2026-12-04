@@ -61,6 +61,10 @@ foreach (App\\Modules\\Reservations\\Models\\Payment::METHODS as $v) $out[] = $v
 foreach (App\\Modules\\Payments\\Models\\GuestPayment::STATUS as $v) $out[] = $v;
 foreach (App\\Modules\\Billing\\SubscriptionCharge::STATUS as $v) $out[] = $v;
 foreach (App\\Modules\\Products\\Models\\Product::PRICING as $v) $out[] = $v;
+foreach (App\\Modules\\Properties\\Models\\UnitType::AMENITIES as $v) $out[] = $v;
+foreach (App\\Modules\\BookingEngine\\BookingDesign::FONTS as $v) $out[] = $v;
+foreach (App\\Modules\\BookingEngine\\BookingDesign::LAYOUTS as $v) $out[] = $v;
+foreach (App\\Modules\\Rates\\Models\\RatePlan::BOARDS as $v) $out[] = $v;
 foreach (App\\Modules\\GuestEmails\\GuestEmails::KINDS as $k) foreach (App\\Modules\\GuestEmails\\GuestEmails::defaultText($k) as $v) $out[] = $v;
 echo json_encode($out);`
 const tmp = path.join(require('os').tmpdir(), 'i18n-consts.php')

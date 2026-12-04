@@ -37,6 +37,8 @@ class RatePlan extends Model
         'is_default' => 'boolean',
         'active' => 'boolean',
         'sort' => 'integer',
+        'online' => 'boolean',
+        'cancel_days' => 'integer',
     ];
 
     public function property(): BelongsTo
