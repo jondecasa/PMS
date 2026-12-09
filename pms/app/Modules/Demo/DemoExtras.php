@@ -3,6 +3,7 @@
 namespace App\Modules\Demo;
 
 use App\Models\User;
+use App\Modules\Access\Roles;
 use App\Modules\Cash\CashDrawer;
 use App\Modules\Groups\Groups;
 use App\Modules\GuestEmails\Models\GuestEmailLog;
@@ -24,6 +25,7 @@ use App\Modules\Reservations\Models\Reservation;
 use App\Modules\Surveys\Models\Survey;
 use App\Modules\Surveys\Surveys;
 use App\Tenancy\Support\TenantStorage;
+use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -53,6 +55,7 @@ class DemoExtras
     public function run(): void
     {
         $this->owner = User::where('role', 'propietario')->orderBy('id')->first() ?? User::orderBy('id')->first();
+        $this->team();
         $this->statuses();
         $this->guests();
         $this->charges();
@@ -65,6 +68,17 @@ class DemoExtras
         $this->emailLog();
         $this->settings();
         $this->photos();
+    }
+
+    /** Un usuario de cada perfil (gerente, recepción, limpieza…), para verlos con el desplegable de la demo. */
+    private function team(): void
+    {
+        $slug = app(TenantContext::class)->require()->slug;
+        foreach (Roles::ROLES as $role => $def) {
+            if (! User::where('role', $role)->exists()) {
+                User::create(['name' => __($def['label']).' (demo)', 'email' => "demo-{$role}@{$slug}.test", 'password' => 'password', 'role' => $role, 'all_properties' => true]);
+            }
+        }
     }
 
     /** Pendiente de pago (web), cancelada, no presentado y salida ya hecha hoy. */

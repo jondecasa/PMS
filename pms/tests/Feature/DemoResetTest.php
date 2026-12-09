@@ -3,12 +3,17 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Access\Roles;
 use App\Modules\Cash\Models\CashShift;
 use App\Modules\Demo\DemoScenario;
 use App\Modules\GuestEmails\Models\GuestEmailLog;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Properties\Models\Unit;
 use App\Modules\Properties\Models\UnitPhoto;
+use App\Modules\Rates\Models\ChannelTariff;
+use App\Modules\Rates\Models\PriceSeason;
+use App\Modules\Rates\Models\PriceSeasonDay;
+use App\Modules\Rates\Models\TariffPrice;
 use App\Modules\Reservations\Models\Guest;
 use App\Modules\Reservations\Models\Reservation;
 use App\Modules\Surveys\Models\Survey;
@@ -112,5 +117,49 @@ class DemoResetTest extends TestCase
         $this->actingAs($staff)->post($this->url('/configuracion/demo/regenerar'))->assertForbidden();
         $this->actingAs($staff)->get($this->url('/hoy'))->assertInertia(fn ($p) => $p->where('demo', false));
         $this->actingAs($this->a['user'])->get($this->url('/hoy'))->assertInertia(fn ($p) => $p->where('demo', true));
+    }
+
+    public function test_en_la_demo_se_cambia_de_usuario_con_el_desplegable(): void
+    {
+        $cleaner = $this->ctx()->run($this->a['tenant'], fn () => User::create([
+            'name' => 'Limpieza', 'email' => 'l@a.test', 'password' => 'secret-pass', 'role' => 'limpieza', 'all_properties' => true,
+        ]));
+        $this->actingAs($this->a['user'])->get($this->url('/hoy'))
+            ->assertInertia(fn ($p) => $p->has('demo_users', 2)->where('demo_users.1.role', 'Limpieza'));
+
+        // El propietario pasa a ser la limpiadora, y ella puede volver.
+        $this->post($this->url('/demo/usuario'), ['user_id' => $cleaner->id])->assertRedirect('/limpieza');
+        $this->assertAuthenticatedAs($cleaner);
+        $this->post($this->url('/demo/usuario'), ['user_id' => $this->a['user']->id])->assertRedirect('/hoy');
+        $this->assertAuthenticatedAs($this->a['user']);
+
+        // Un usuario de otra cuenta no se encuentra.
+        $this->post($this->url('/demo/usuario'), ['user_id' => $this->b['user']->id])->assertNotFound();
+        $this->assertAuthenticatedAs($this->a['user']);
+    }
+
+    public function test_fuera_de_la_demo_no_se_cambia_de_usuario(): void
+    {
+        $other = $this->ctx()->run($this->b['tenant'], fn () => User::create([
+            'name' => 'Recepción', 'email' => 'r@b.test', 'password' => 'secret-pass', 'role' => 'recepcion', 'all_properties' => true,
+        ]));
+        $this->actingAs($this->b['user'])->get($this->url('/hoy', 'b'))->assertInertia(fn ($p) => $p->where('demo_users', []));
+        $this->post($this->url('/demo/usuario', 'b'), ['user_id' => $other->id])->assertNotFound();
+        $this->assertAuthenticatedAs($this->b['user']);
+    }
+
+    public function test_la_demo_trae_temporadas_y_tarifas_de_ejemplo_y_un_usuario_de_cada_perfil(): void
+    {
+        app(DemoScenario::class)->regenerate($this->a['tenant']);
+
+        $this->ctx()->run($this->a['tenant'], function () {
+            $this->assertSame(['Alta', 'Media', 'Baja'], PriceSeason::orderBy('sort')->pluck('name')->all());
+            $this->assertGreaterThan(365, PriceSeasonDay::count());
+            $this->assertSame(3, TariffPrice::count()); // una tipología × tres temporadas
+            $this->assertTrue(ChannelTariff::where('channel', 'booking')->exists());
+            foreach (array_keys(Roles::ROLES) as $role) {
+                $this->assertTrue(User::where('role', $role)->exists(), $role);
+            }
+        });
     }
 }

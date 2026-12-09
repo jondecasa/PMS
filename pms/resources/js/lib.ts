@@ -160,6 +160,8 @@ export interface Shared {
   billing_alert: boolean
   demo: boolean
   demo_account: boolean
+  /** Cuenta demo: el equipo, para cambiar de usuario desde la barra lateral. */
+  demo_users: { id: number; name: string; role: string }[]
   /** Mensajes de huéspedes sin leer. */
   messages_unread: number
   flash: {

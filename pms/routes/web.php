@@ -83,6 +83,8 @@ Route::middleware('tenant')->group(function () {
         Route::post('logout', [SessionController::class, 'destroy'])->name('logout');
         Route::post('idioma', [SessionController::class, 'locale'])->name('locale');
         // Perfil propio: nombre, idioma, contraseña y doble factor.
+        // Cuentas demo: cambiar de usuario para ver cada perfil (fuera de la demo, 404).
+        Route::post('demo/usuario', [\App\Http\Controllers\Web\DemoController::class, 'switchUser'])->middleware('throttle:30,1');
         Route::get('perfil', [\App\Http\Controllers\Web\ProfileController::class, 'show'])->name('profile');
         Route::put('perfil', [\App\Http\Controllers\Web\ProfileController::class, 'update']);
         Route::put('perfil/contrasena', [\App\Http\Controllers\Web\ProfileController::class, 'password'])->middleware('throttle:6,1');
