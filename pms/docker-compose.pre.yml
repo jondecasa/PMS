@@ -9,13 +9,18 @@ name: kaku-pre
 
 x-app: &app
   image: kaku-pms:pre
-  env_file: .env
+  # Normalmente pms/.env. Para probar en una máquina de desarrollo sin pisar su .env:
+  # docker compose --env-file otro.env -f docker-compose.pre.yml … (con KAKU_ENV_FILE=otro.env dentro).
+  env_file: ${KAKU_ENV_FILE:-.env}
   restart: unless-stopped
   volumes:
     - storage:/app/storage   # fotos, documentos y logs: sobreviven a cada despliegue
   depends_on:
     db:
       condition: service_healthy
+  # La imagen base trae un healthcheck del servidor web; la cola y el planificador no lo tienen.
+  healthcheck:
+    disable: true
 
 services:
   db:
