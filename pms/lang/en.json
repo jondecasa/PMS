@@ -2620,5 +2620,20 @@
     "Fotos del alojamiento": "Property photos",
     "Motor de reservas activo (a él llegan las reservas desde Google)": "Booking engine active (bookings from Google arrive there)",
     "Condiciones de la reserva y política de cancelación": "Booking terms and cancellation policy",
-    "Para Google falta: :missing.": "Google still needs: :missing."
+    "Para Google falta: :missing.": "Google still needs: :missing.",
+    "Comparador": "Comparison",
+    "Sin plan": "No plan",
+    "Comparador de precios": "Price comparison",
+    "Lo que paga el cliente por la misma estancia en cada tarifa y canal, calculado igual que en el motor de reservas y en Channex. Debajo, lo que te queda tras la comisión.": "What the guest pays for the same stay on each rate and channel, calculated just like the booking engine and Channex. Below, what you keep after commission.",
+    "Paridad: en :n combinaciones algún canal sale más barato que tu motor de reservas, y el cliente reservará allí pagando tú la comisión. Sube su % en Tarifas o baja el de la web.": "Parity: in :n combinations a channel is cheaper than your booking engine, so guests will book there and you pay the commission. Raise its % in Rates or lower the website's.",
+    "Ninguna tipología admite :n personas.": "No room type fits :n guests.",
+    "Más barato que tu motor de reservas": "Cheaper than your booking engine",
+    ":p/noche": ":p/night",
+    "Te quedan :n": "You keep :n",
+    "No se puede reservar": "Not bookable",
+    "Precio total de la estancia, con fin de semana, suplementos por persona y precios manuales del calendario. En verde, lo más barato para el cliente; «Te quedan» en verde, lo que más te deja a ti.": "Total stay price, with weekend, per-guest supplements and manual calendar prices. In green, the cheapest for the guest; “You keep” in green, what earns you most.",
+    "Día a día": "Day by day",
+    "Precio de una noche para :n persona, desde la llegada.": "Price of one night for :n guest, from arrival.",
+    "Precio de una noche para :n personas, desde la llegada.": "Price of one night for :n guests, from arrival.",
+    "Recepción y directas": "Front desk and direct"
 }
