@@ -48,7 +48,7 @@ class RatesCalendarTest extends TestCase
     /** @param array<string, mixed> $extra */
     private function setRates(string $from, string $to, ?float $price, array $extra = []): \Illuminate\Testing\TestResponse
     {
-        return $this->post($this->url('/tarifas'), [
+        return $this->post($this->url('/configuracion/precios'), [
             'property_id' => $this->a['property']->id,
             'unit_type_ids' => [$this->typeId()],
             'from' => $from,
@@ -196,7 +196,7 @@ class RatesCalendarTest extends TestCase
         $this->actingAs($this->a['user']);
         $this->setRates('2027-03-02', '2027-03-02', 99)->assertSessionHasNoErrors();
 
-        $this->get($this->url('/tarifas?from=2027-03-01&days=14'))
+        $this->get($this->url('/configuracion/precios?from=2027-03-01&days=14'))
             ->assertOk()
             ->assertInertia(fn (Assert $p) => $p->component('Rates')
                 ->where('from', '2027-03-01')
@@ -217,15 +217,19 @@ class RatesCalendarTest extends TestCase
         ]);
 
         $this->actingAs($recepcion);
-        $this->get($this->url('/tarifas'))->assertForbidden();
+        $this->get($this->url('/configuracion/precios'))->assertForbidden();
         $this->setRates('2027-03-01', '2027-03-01', 50)->assertForbidden();
         // Recepción sí ve el presupuesto al crear una reserva.
         $this->getJson($this->quoteUrl('2027-03-01', '2027-03-02'))
             ->assertOk()->assertJsonPath('plans.0.total', '100.00');
 
         $this->actingAs($gerente);
-        $this->get($this->url('/tarifas'))->assertOk();
+        $this->get($this->url('/configuracion/precios'))->assertOk();
         $this->setRates('2027-03-01', '2027-03-01', 50)->assertSessionHasNoErrors();
+        // Sin acceso al resto de Configuración: solo a los precios.
+        $this->get($this->url('/configuracion'))->assertForbidden();
+        // La dirección antigua lleva a la nueva, con sus parámetros.
+        $this->get($this->url('/tarifas?from=2027-03-01&days=14'))->assertRedirect($this->url('/configuracion/precios?days=14&from=2027-03-01'));
     }
 
     public function test_no_se_tocan_las_tarifas_de_un_alojamiento_no_asignado(): void

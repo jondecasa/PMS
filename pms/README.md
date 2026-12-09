@@ -67,7 +67,7 @@ Se configuran en **Configuración → Tarifas**, por alojamiento. El precio de c
 
 ### Calendario de precios
 
-Pantalla **Tarifas** (`/tarifas`, permiso `rates.manage`: propietario y gerente, en sus alojamientos). Es la vista día a día del modelo ARI estándar de los PMS y channel managers:
+Pantalla **Configuración → Precios** (`/configuracion/precios`; la antigua `/tarifas` redirige aquí). Permiso `rates.manage`: propietario y gerente, en sus alojamientos. El gerente, sin acceso al resto de Configuración, entra directamente a los precios desde el menú. Es la vista día a día del modelo ARI estándar de los PMS y channel managers:
 
 - **Cuadrícula** de tipologías por días (14, 28 o 42) con el precio efectivo de cada noche para las personas que incluye la tipología, antes del plan de tarifa. Cada celda indica de dónde sale el precio (calendario, temporada o base) y marca las restricciones del día (estancia mínima, cerrado a llegadas o a salidas).
 - **Precio de un día concreto** (`daily_rates`: tipología × alojamiento × fecha). Se fija por rangos de fechas, eligiendo tipologías y días de la semana (por ejemplo, «agosto, solo viernes y sábado, 140 €»). Un clic en una celda prepara el formulario para esa noche. «Volver al precio calculado» quita esas noches del calendario.

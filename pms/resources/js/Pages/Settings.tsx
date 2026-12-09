@@ -1,6 +1,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
+import SettingsTabs, { SETTINGS_TABS, type SettingsTab } from '../components/SettingsTabs'
 import RatesSettings, { type PropertyRates } from '../components/RatesSettings'
 import ChannelsSettings, { type ChannelsData } from '../components/ChannelsSettings'
 import GuestEmailsSettings, { type GuestEmailsData } from '../components/GuestEmailsSettings'
@@ -338,20 +339,16 @@ interface Props {
   amenities: Record<string, string>
 }
 
-const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', tarifas: 'Tarifas', productos: 'Productos', tasa: 'Tasa turística', canales: 'Canales', emails: 'Emails', whatsapp: 'WhatsApp', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
-type Tab = keyof typeof TAB_LABEL
-const TABS = Object.keys(TAB_LABEL) as Tab[]
 
 /** Configuración del cliente: solo administradores. */
 export default function Settings(props: Props) {
-  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.search).get('tab') as Tab) || 'alojamientos')
+  const [tab, setTab] = useState<SettingsTab>(() => {
+    const asked = new URLSearchParams(location.search).get('tab') as SettingsTab
+    return SETTINGS_TABS.includes(asked) && asked !== 'precios' ? asked : 'alojamientos'
+  })
   return (
     <Layout title={t('Configuración')}>
-      <div className="seg tabs" role="tablist">
-        {TABS.map(k => (
-          <button key={k} role="tab" aria-selected={tab === k} className={`btn ghost ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}>{TAB_LABEL[k]}</button>
-        ))}
-      </div>
+      <SettingsTabs current={tab} onSelect={setTab} />
       {tab === 'alojamientos' && <Properties {...props} />}
       {tab === 'tarifas' && <RatesSettings rates={props.rates} types={props.unit_types} />}
       {tab === 'productos' && <ProductsSettings data={props.products} />}

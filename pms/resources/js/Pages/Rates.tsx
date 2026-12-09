@@ -1,6 +1,8 @@
 import { router, useForm } from '@inertiajs/react'
 import { useMemo, type FormEvent } from 'react'
 import Layout from '../components/Layout'
+import SettingsTabs from '../components/SettingsTabs'
+import { useCan } from '../components/useCan'
 import { PROPERTY_TYPES, dayOfMonth, eur, fmtRange, fromIso, isWeekend, monthShort, toIso, weekday, type PropertyRef } from '../lib'
 import { t, tn } from '../i18n'
 
@@ -34,6 +36,7 @@ const ISO_DAYS = [1, 2, 3, 4, 5, 6, 7]
  * temporada, fin de semana o precio fijado en el calendario) y restricciones.
  */
 export default function Rates({ today: todayIso, from: fromStr, days: span, properties, unit_types, cells }: Props) {
+  const can = useCan()
   const today = fromIso(todayIso)
   const from = fromIso(fromStr)
   const dayList = useMemo(() => Array.from({ length: span }, (_, i) => from + i), [from, span])
@@ -52,7 +55,7 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
   const formTypes = typesOf(data.property_id)
 
   const go = (params: { from?: number; days?: number }) =>
-    router.get('/tarifas', { from: toIso(params.from ?? from), days: params.days ?? span }, { preserveState: true, preserveScroll: true, replace: true })
+    router.get('/configuracion/precios', { from: toIso(params.from ?? from), days: params.days ?? span }, { preserveState: true, preserveScroll: true, replace: true })
 
   const cellOf = (ty: RateType, n: number): Cell | undefined => cells[`${ty.property_id}:${ty.id}`]?.[toIso(n)]
 
@@ -68,11 +71,13 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
     e?.preventDefault()
     if (clear && !confirm(t('Las noches elegidas volverán al precio calculado con la base, las temporadas y el fin de semana. ¿Continuar?'))) return
     form.transform(d => ({ ...d, price: clear ? null : d.price }))
-    form.post('/tarifas', { preserveScroll: true, preserveState: true })
+    form.post('/configuracion/precios', { preserveScroll: true, preserveState: true })
   }
 
   return (
     <Layout title={t('Calendario de precios')}>
+      {/* Dentro de Configuración; quien solo puede tocar precios (recepción) no ve el resto. */}
+      {can('settings') && <SettingsTabs current="precios" />}
       <form className="panel-form rates-form" onSubmit={submit(false)} noValidate>
         <div className="rates-fields">
           {many && (

@@ -16,17 +16,18 @@ const UiCtx = createContext<Ui | null>(null)
 export const useUi = () => useContext(UiCtx)!
 
 // Cada entrada se muestra solo si el rol tiene el permiso (el servidor lo vuelve a comprobar).
-const NAV: { href: string; label: string; hint: string; match: string; perm: Permission }[] = lazy([
+// Con varios permisos basta uno; `alt` es el destino para quien solo tiene el segundo.
+const NAV: { href: string; label: string; hint: string; match: string; perm: Permission | Permission[]; alt?: string }[] = lazy([
   { href: '/hoy', label: 'Hoy', hint: 'Llegadas, salidas y limpieza', match: '/hoy', perm: 'frontdesk.view' },
   { href: '/planning', label: 'Planning', hint: 'Calendario de ocupación', match: '/planning', perm: 'frontdesk.view' },
   { href: '/grupos', label: 'Grupos', hint: 'Varias habitaciones, un pagador', match: '/grupos', perm: 'frontdesk.view' },
   { href: '/clientes', label: 'Clientes', hint: 'Fichas, historial y lista negra', match: '/clientes', perm: 'frontdesk.view' },
   { href: '/caja', label: 'Caja', hint: 'Apertura, cierre y descuadre', match: '/caja', perm: 'folio.manage' },
-  { href: '/tarifas', label: 'Precios', hint: 'Calendario de precios por día', match: '/tarifas', perm: 'rates.manage' },
   { href: '/limpieza', label: 'Limpieza', hint: 'Estado de las unidades', match: '/limpieza', perm: 'housekeeping' },
   { href: '/facturas', label: 'Facturas', hint: 'Verifactu y TicketBAI', match: '/facturas', perm: 'invoices.view' },
   { href: '/informes', label: 'Informes', hint: 'Ocupación, ingresos y caja', match: '/informes', perm: 'reports.view' },
-  { href: '/configuracion', label: 'Configuración', hint: 'Sociedades, alojamientos y equipo', match: '/configuracion', perm: 'settings' },
+  // Los precios están dentro de Configuración: recepción (sin acceso al resto) entra directamente a ellos.
+  { href: '/configuracion', label: 'Configuración', hint: 'Precios, alojamientos y equipo', match: '/configuracion', perm: ['settings', 'rates.manage'], alt: '/configuracion/precios' },
 ])
 
 interface Toast { id: number; text: string; tone: 'ok' | 'error'; undo?: Shared['flash']['undo'] }
@@ -92,10 +93,11 @@ export default function Layout({ title, actions, children }: { title: string; ac
           )}
           {page.props.user_properties.length === 1 && <p className="prop-single">{page.props.user_properties[0].name}</p>}
           <nav>
-            {NAV.filter(n => auth.permissions.includes(n.perm)).map(n => {
+            {NAV.filter(n => [n.perm].flat().some(p => auth.permissions.includes(p))).map(n => {
               const on = page.url.startsWith(n.match)
+              const href = n.alt && !auth.permissions.includes([n.perm].flat()[0]) ? n.alt : n.href
               return (
-                <Link key={n.href} href={n.href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
+                <Link key={n.href} href={href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
                   <span>{n.label}</span>
                   <small>{n.hint}</small>
                 </Link>
