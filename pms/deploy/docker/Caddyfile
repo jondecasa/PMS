@@ -1,0 +1,34 @@
+# Kaku detrás de FrankenPHP, con HTTPS automático de Let's Encrypt.
+#
+# Cada cliente entra por su subdominio (olivar.tudominio.com). En vez de un
+# certificado comodín (que exige la API del DNS), se pide un certificado por
+# subdominio la primera vez que alguien entra ("on demand"), y solo si Kaku
+# confirma que es el dominio central o el de un cliente que existe.
+{
+	frankenphp
+	email {$ACME_EMAIL}
+	on_demand_tls {
+		ask http://127.0.0.1:8081/_tls/permitido
+	}
+}
+
+# Comprobación interna (y healthcheck): solo desde dentro del contenedor.
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	root * /app/public
+	php_server
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	root * /app/public
+	encode zstd gzip
+	php_server
+}
+
+# Todo lo que llegue por HTTP, a HTTPS (los retos de Let's Encrypt los atiende Caddy antes).
+http:// {
+	redir https://{host}{uri} permanent
+}

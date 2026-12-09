@@ -1,5 +1,9 @@
 # Despliegue en pre-producción
 
+> **Con Docker** (la forma más sencilla, en cualquier Linux con Docker, sin
+> instalar PHP, Node ni PostgreSQL): [docker/README.md](docker/README.md).
+> Lo que sigue es el montaje clásico con Forge o Ploi.
+
 Entorno de demostración conectado a GitHub: cada push a la rama `pre` pasa los
 tests en GitHub Actions y, si todo va bien, despliega solo.
 

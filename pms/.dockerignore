@@ -1,0 +1,24 @@
+# Lo que no entra en la imagen: secretos, dependencias (se instalan dentro),
+# compilados locales y cachés que romperían la configuración del contenedor.
+.env
+.env.*
+!.env.example
+!.env.pre.example
+.git
+node_modules
+vendor
+public/build
+public/ocr
+public/hot
+public/storage
+bootstrap/cache/*.php
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/app/*
+storage/pail
+.phpunit.result.cache
+.phpunit.cache
+TODO.md
+docker-compose*.yml

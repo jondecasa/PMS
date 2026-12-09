@@ -1,9 +1,16 @@
 <?php
 
+use App\Http\Controllers\Web\TlsCheckController;
+use App\Http\Middleware\EnsurePropertyAccess;
+use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\HideServerDetails;
+use App\Http\Middleware\RequireTwoFactor;
+use App\Http\Middleware\SetLocale;
 use App\Tenancy\Exceptions\CrossTenantAccess;
 use App\Tenancy\Exceptions\TenantContextMissing;
 use App\Tenancy\Middleware\EnsureUserBelongsToTenant;
 use App\Tenancy\Middleware\IdentifyTenant;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -16,6 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         then: function () {
+            // Certificados HTTPS bajo demanda (Docker): ¿es un dominio nuestro? Sin sesión ni cookies.
+            Route::get('_tls/permitido', TlsCheckController::class);
+
             // API interna entre directorio y celdas (alta de clientes).
             Route::prefix('internal')->middleware('api')->group(base_path('routes/internal.php'));
 
@@ -26,20 +36,24 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->append(\App\Http\Middleware\HideServerDetails::class);
-        $middleware->web(append: [\App\Http\Middleware\SetLocale::class, \App\Http\Middleware\HandleInertiaRequests::class]);
+        $middleware->append(HideServerDetails::class);
+        // Detrás de otro proxy (Docker con TLS_MODE=proxy): sus IPs, o * si solo él llega a la app.
+        if ($proxies = env('TRUSTED_PROXIES')) {
+            $middleware->trustProxies(at: $proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        }
+        $middleware->web(append: [SetLocale::class, HandleInertiaRequests::class]);
         // Notificación de Redsys: la envía su servidor (sin sesión ni token CSRF); la protege su firma.
         $middleware->validateCsrfTokens(except: ['pago/*/notificacion']);
         $middleware->alias([
             'tenant' => IdentifyTenant::class,
             'tenant.user' => EnsureUserBelongsToTenant::class,
-            'property.access' => \App\Http\Middleware\EnsurePropertyAccess::class,
-            'two.factor' => \App\Http\Middleware\RequireTwoFactor::class,
+            'property.access' => EnsurePropertyAccess::class,
+            'two.factor' => RequireTwoFactor::class,
         ]);
         // El cliente se identifica antes de autenticar: así el usuario y su
         // token se buscan ya filtrados por cliente.
         $middleware->prependToPriorityList(
-            \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
+            AuthenticatesRequests::class,
             IdentifyTenant::class,
         );
     })
