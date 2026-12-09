@@ -1226,3 +1226,18 @@ tr.clickable { cursor: pointer }
 @media (max-width: 700px) { .cash-lists { grid-template-columns: 1fr } .cash-result b { font-size: 16px } }
 @media print { .sidebar, .topbar { display: none !important } .cash-z { max-width: none } }
 .tax-note { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px; margin: 8px 0 }
+
+/* Doble factor */
+.tfa-setup { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start }
+.tfa-qr { background: #fff; padding: 8px; border-radius: 10px; border: 1px solid var(--line); line-height: 0 }
+.tfa-qr svg { width: 180px; height: 180px }
+.tfa-secret { font-size: 15px; letter-spacing: .5px; user-select: all; word-break: break-all }
+.recovery-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; margin: 8px 0 }
+.recovery-codes code { font-size: 14px; user-select: all }
+.grid1 { display: grid; gap: 10px; min-width: 240px; flex: 1 }
+
+/* Registro de actividad */
+.activity td { vertical-align: top }
+.activity .changes { display: grid; gap: 2px; font-size: 13px }
+.activity .changes s { color: var(--muted) }
+.tfa-code { width: 9em; font-size: 18px; letter-spacing: 2px }

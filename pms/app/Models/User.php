@@ -28,12 +28,14 @@ class User extends Authenticatable
     /** Los mismos valores por defecto que la tabla, también en el objeto recién creado. */
     protected $attributes = ['role' => 'recepcion', 'all_properties' => false];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
 
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
+            'two_factor_confirmed_at' => 'datetime',
+            'two_factor_required' => 'boolean',
             'password' => 'hashed',
             'all_properties' => 'boolean',
         ];

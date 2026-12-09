@@ -64,14 +64,21 @@ Route::middleware('tenant')->group(function () {
 
     Route::get('login', [SessionController::class, 'create'])->name('login');
     Route::post('login', [SessionController::class, 'store'])->middleware('throttle:10,1');
+    // Segundo paso con el doble factor: el código de la app o uno de recuperación.
+    Route::get('login/codigo', [SessionController::class, 'challenge'])->name('login.two-factor');
+    Route::post('login/codigo', [SessionController::class, 'verify'])->middleware('throttle:10,1');
 
-    Route::middleware(['auth', 'tenant.user', 'property.access'])->group(function () {
+    Route::middleware(['auth', 'tenant.user', 'property.access', 'two.factor'])->group(function () {
         Route::post('logout', [SessionController::class, 'destroy'])->name('logout');
         Route::post('idioma', [SessionController::class, 'locale'])->name('locale');
-        // Perfil propio: nombre, idioma y contraseña.
+        // Perfil propio: nombre, idioma, contraseña y doble factor.
         Route::get('perfil', [\App\Http\Controllers\Web\ProfileController::class, 'show'])->name('profile');
         Route::put('perfil', [\App\Http\Controllers\Web\ProfileController::class, 'update']);
         Route::put('perfil/contrasena', [\App\Http\Controllers\Web\ProfileController::class, 'password'])->middleware('throttle:6,1');
+        Route::post('perfil/doble-factor', [\App\Http\Controllers\Web\ProfileController::class, 'twoFactorStart'])->middleware('throttle:6,1');
+        Route::post('perfil/doble-factor/confirmar', [\App\Http\Controllers\Web\ProfileController::class, 'twoFactorConfirm'])->middleware('throttle:10,1');
+        Route::post('perfil/doble-factor/codigos', [\App\Http\Controllers\Web\ProfileController::class, 'twoFactorCodes'])->middleware('throttle:6,1');
+        Route::delete('perfil/doble-factor', [\App\Http\Controllers\Web\ProfileController::class, 'twoFactorDisable'])->middleware('throttle:6,1');
 
         // Inicio según el rol (recepción -> Hoy, limpieza -> tablero, contabilidad -> facturas).
         Route::get('/', fn () => redirect(Roles::home(request()->user()->role)))->name('home');
@@ -250,6 +257,8 @@ Route::middleware('tenant')->group(function () {
             });
             Route::post('equipo', [SettingsController::class, 'storeUser']);
             Route::put('equipo/{user}', [SettingsController::class, 'updateUser']);
+            Route::delete('equipo/{user}/doble-factor', [SettingsController::class, 'resetTwoFactor']);
+            Route::get('actividad', [\App\Http\Controllers\Web\ActivityController::class, 'index'])->name('activity');
             Route::post('suscripcion/metodo-pago', [\App\Http\Controllers\Web\SubscriptionController::class, 'setup']);
             Route::get('suscripcion/metodo-pago/ok', [\App\Http\Controllers\Web\SubscriptionController::class, 'setupDone']);
             Route::post('suscripcion/portal', [\App\Http\Controllers\Web\SubscriptionController::class, 'portal']);

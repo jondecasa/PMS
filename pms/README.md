@@ -305,6 +305,23 @@ Usuarios de demo en `olivar`, todos con contraseña `password`:
 | `limpieza@olivar.test` | Limpieza | Solo la casa rural |
 | `contabilidad@olivar.test` | Contabilidad | Todos |
 
+## Doble factor y registro de actividad
+
+**Doble factor (TOTP).** Cada usuario lo activa en «Mi perfil» con cualquier app de autenticación (Google Authenticator, Microsoft Authenticator, 1Password…).
+- **Activarlo:** pide la contraseña, muestra un QR y la clave, y se confirma con un código de la app. Entonces se enseñan 8 códigos de recuperación, una sola vez.
+- **Al entrar:** tras la contraseña se pide el código de 6 cifras o uno de recuperación. Cada código vale una vez. Con cinco fallos o pasados 10 minutos hay que volver a escribir la contraseña.
+- **Equipo de confianza:** la casilla «No volver a pedirlo» guarda una cookie de 30 días. Deja de valer si se desactiva o se vuelve a activar el doble factor.
+- **Obligatorio:** en «Configuración → Equipo» el administrador puede exigirlo a cada persona. Hasta activarlo, solo puede entrar a su perfil. Si pierde el móvil y los códigos, el administrador se lo quita desde la misma ficha.
+- **API:** `POST /api/auth/token` pide además `code` cuando el usuario lo tiene activado.
+
+El secreto y los códigos de recuperación se guardan cifrados con `APP_KEY`; los códigos, además, como hash.
+
+**Registro de actividad** (`/configuracion/actividad`, solo administradores). Apunta quién hizo qué y cuándo, con la IP y el navegador:
+- entradas, salidas, intentos fallidos y cambios del doble factor;
+- altas, cambios (antes → después) y borrados de reservas, cobros, cargos, facturas, turnos de caja, clientes, unidades, alojamientos, sociedades y usuarios.
+
+Las contraseñas y los datos cifrados constan como cambiados, sin el valor. Se filtra por usuario, tipo, fechas y texto. El comando `activity:prune` (cada noche a las 3:40) borra lo de más de un año. La regeneración de la demo no deja rastro.
+
 ## Aislamiento entre clientes dentro de una celda
 
 Hay cinco barreras independientes, de modo que un solo error no basta para cruzar datos:
@@ -401,7 +418,7 @@ En producción el cliente se identifica por subdominio: `olivar.{CENTRAL_DOMAIN}
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| POST | `/api/auth/token` | Token de acceso (Sanctum) |
+| POST | `/api/auth/token` | Token de acceso (Sanctum); con doble factor, también `code` |
 | GET | `/api/me` | Usuario actual |
 | GET | `/api/planning?from=YYYY-MM-DD&days=21` | Unidades y reservas del rango |
 | POST | `/api/reservations` | Alta, con comprobación de solapes y capacidad |
@@ -424,6 +441,7 @@ php artisan channex:sync            # envía a Channex lo cambiado y recoge rese
 php artisan guest-emails:send       # emails automáticos al huésped que tocan ahora
 php artisan booking:expire          # cancela las reservas web no pagadas a tiempo
 php artisan customers:link          # crea las fichas de cliente de las reservas que aún no tienen
+php artisan activity:prune          # borra del registro de actividad lo de más de un año
 ```
 
 ### Cuentas de demostración
