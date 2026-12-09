@@ -1,0 +1,118 @@
+# Integración continua del PMS (la aplicación vive en pms/).
+#
+# - tests:     la suite completa en SQLite y en PostgreSQL (con RLS: el rol de
+#              la aplicación no es superusuario, como en producción).
+# - frontend:  tipos de TypeScript, build de Vite y diccionario de traducciones.
+# - deploy:    solo en la rama `pre` y si los dos anteriores pasan: llama al
+#              webhook de despliegue de Forge/Ploi (secreto DEPLOY_HOOK_URL).
+name: CI
+
+on:
+  push:
+    branches: [main, pre]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: pms
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Solo para phpunit.pgsql.xml (el resto lo fija cada phpunit*.xml).
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USERNAME: pms
+      DB_PASSWORD: pms
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_pgsql, pgsql, pdo_sqlite, bcmath, gd, zip, mbstring
+          coverage: none
+
+      - name: Caché de Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('pms/composer.lock') }}
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Preparar .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Base de datos de tests (rol sin superusuario, btree_gist)
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -c "CREATE ROLE pms LOGIN PASSWORD 'pms' NOSUPERUSER NOBYPASSRLS"
+          psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE pms_test OWNER pms"
+          psql -h 127.0.0.1 -U postgres -d pms_test -c "CREATE EXTENSION btree_gist"
+
+      - name: Tests (SQLite)
+        run: php artisan test
+
+      - name: Tests (PostgreSQL)
+        run: php artisan test --configuration=phpunit.pgsql.xml
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: pms/package-lock.json
+
+      # El comprobador de traducciones lee constantes PHP: necesita vendor/.
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-dev
+      - run: npm ci
+      - name: Tipos (TypeScript)
+        run: npx tsc --noEmit
+      - name: Build
+        run: npm run build
+      - name: Traducciones
+        run: npm run i18n:check
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/pre'
+    needs: [tests, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lanzar despliegue en pre-producción
+        working-directory: .
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$DEPLOY_HOOK_URL" ]; then
+            echo "::warning::Falta el secreto DEPLOY_HOOK_URL: no se despliega."
+            exit 0
+          fi
+          curl -fsS -X POST "$DEPLOY_HOOK_URL"

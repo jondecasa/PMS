@@ -467,6 +467,12 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 - `TENANT_MASTER_KEY` propia, o un KMS (pendiente: driver `kms`).
 - Cada celda tiene su propio Redis, su cola y su almacenamiento de ficheros.
 
+## Integración continua y pre-producción
+
+GitHub Actions (`.github/workflows/ci.yml`) pasa en cada push y pull request la suite en SQLite y PostgreSQL (con RLS), los tipos de TypeScript, el build y las traducciones. Los push a la rama `pre` además despliegan en el entorno de demostración, si todo pasa y existe el secreto `DEPLOY_HOOK_URL`.
+
+Montaje del servidor, `.env` (plantilla en `.env.pre.example`), cola, cron y dominio comodín: [deploy/README.md](deploy/README.md). El script de despliegue es `deploy/deploy.sh` (`--primera-vez` crea además los datos base y las cuentas demo).
+
 ## Portada de ventas (dominio central)
 
 En `/` del dominio central está la portada que explica Kaku a quien todavía no es cliente. La entrada de los clientes («Entra en tu recepción») pasa a `/entrar`, y ahí se redirige quien abre un subdominio sin cliente.
