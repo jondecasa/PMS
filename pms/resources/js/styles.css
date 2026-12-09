@@ -1254,3 +1254,46 @@ tr.clickable { cursor: pointer }
 .wa-label { display: block; margin-bottom: 4px }
 .warn-text { color: light-dark(#8a5a00, #e0b45a) }
 .ok-text { color: var(--ok) }
+
+/* ---------- parte de gobernanta ---------- */
+.hk-report { display: grid; gap: 14px }
+.hk-report-head h2 { margin: 0 0 4px; font-size: 18px }
+.hk-summary { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; color: var(--muted) }
+.hk-summary b { color: var(--ink, inherit) }
+.hk-report-group h3 { font-size: 13px; color: var(--muted); margin: 0 0 6px }
+.hk-sheet { font-size: 13px }
+.hk-sheet th.task, .hk-sheet td.task { text-align: center; width: 1%; white-space: nowrap }
+.hk-sheet td { vertical-align: top }
+.hk-sheet .block { display: block }
+.hk-state { font-weight: 700; font-size: 12px }
+.hk-state.occupied { color: var(--brand) }
+.hk-state.reserved { color: var(--ok) }
+.hk-state.blocked { color: var(--muted); text-decoration: line-through }
+.hk-clean.dirty { color: var(--hot); font-weight: 700 }
+.hk-clean.inspect { color: #b07f1c; font-weight: 700 }
+.hk-check { display: grid; justify-items: center; gap: 2px; cursor: pointer }
+.hk-check input { width: 18px; height: 18px; margin: 0 }
+.hk-check small { font-size: 10.5px; color: var(--muted); white-space: nowrap }
+.hk-sheet td.task.due { background: color-mix(in srgb, var(--hot) 14%, transparent) }
+.hk-sheet .due-text { color: var(--hot); font-weight: 700 }
+.hk-time { width: 7.5em }
+.hk-note { min-width: 14em; width: 100% }
+.print-only { display: none }
+@media print {
+  .hk-report { gap: 8px }
+  .hk-sheet { font-size: 10.5px }
+  .hk-sheet input[type=time], .hk-note { border: 0; padding: 0; background: none; min-width: 0 }
+  .hk-note { display: none }
+  .print-only { display: inline }
+  .hk-sheet td.task.due { background: none; outline: 2px solid #c0392b; outline-offset: -3px }
+  .hk-sheet .due-text { color: #c0392b }
+  .hk-check input { width: 13px; height: 13px }
+  .hk-sheet tr { break-inside: avoid }
+}
+@media print { @page { size: A4 landscape; margin: 10mm } }
+.hk-report-actions { flex-wrap: wrap; justify-content: flex-end }
+.hk-report-actions input[type=date] { width: auto }
+.hk-report-group .table-scroll { overflow-x: auto }
+@media print { .hk-report-group .table-scroll { overflow: visible } }
+.hk-sheet td.task { min-width: 5.5em }
+.hk-sheet .hk-check .due-text { white-space: normal; text-align: center; line-height: 1.2 }

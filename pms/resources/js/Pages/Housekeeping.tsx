@@ -1,4 +1,4 @@
-import { router, usePage } from '@inertiajs/react'
+import { Link, router, usePage } from '@inertiajs/react'
 import Layout from '../components/Layout'
 import { HK_LABEL, fmtDay, fromIso, type Shared } from '../lib'
 import { t } from '../i18n'
@@ -40,7 +40,7 @@ export default function Housekeeping({ today, day, units, log }: { today: string
   const goDay = (fecha: string) => router.get('/limpieza', fecha && fecha !== today ? { fecha } : {}, { preserveScroll: true, preserveState: true, only: ['log', 'day'] })
 
   return (
-    <Layout title={t('Limpieza')} actions={<p className="muted">{fmtDay(fromIso(today))} · {pending.length} {t('por preparar')}</p>}>
+    <Layout title={t('Limpieza')} actions={<div className="row gap"><p className="muted">{fmtDay(fromIso(today))} · {pending.length} {t('por preparar')}</p><Link href="/limpieza/parte" className="btn primary">{t('Parte del día')}</Link></div>}>
       <section className="hk board">
         {Object.entries(groups).map(([property, list]) => (
           <div key={property} className="hk-group">

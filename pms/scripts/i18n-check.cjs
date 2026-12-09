@@ -65,6 +65,7 @@ foreach (App\\Modules\\Properties\\Models\\UnitType::AMENITIES as $v) $out[] = $
 foreach (App\\Modules\\BookingEngine\\BookingDesign::FONTS as $v) $out[] = $v;
 foreach (App\\Modules\\BookingEngine\\BookingDesign::LAYOUTS as $v) $out[] = $v;
 foreach (App\\Modules\\Rates\\Models\\RatePlan::BOARDS as $v) $out[] = $v;
+foreach (App\\Modules\\Housekeeping\\Models\\HousekeepingTask::TASKS as $v) $out[] = $v;
 foreach (App\\Modules\\TouristTax\\TouristTax::REGIONS as $v) { $out[] = $v['label']; $out[] = $v['concept']; }
 foreach (App\\Modules\\IneSurvey\\IneSurvey::SEGMENTS as $v) $out[] = $v[0];
 foreach (App\\Modules\\IneSurvey\\IneSurvey::MISSING as $v) $out[] = $v;

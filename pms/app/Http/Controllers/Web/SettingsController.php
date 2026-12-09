@@ -44,7 +44,7 @@ class SettingsController extends Controller
             'properties' => Property::with(['units' => fn ($q) => $q->withCount(['reservations as upcoming_count' => fn ($r) => $r->upcoming()]), 'units.photos'])
                 ->orderBy('name')->get()
                 ->map(fn (Property $p) => [
-                    ...$p->only('id', 'name', 'type', 'legal_entity_id', 'ses_establishment_code', 'address', 'city', 'province', 'invoice_prefix', 'auto_inspect_stayovers'),
+                    ...$p->only('id', 'name', 'type', 'legal_entity_id', 'ses_establishment_code', 'address', 'city', 'province', 'invoice_prefix', 'auto_inspect_stayovers', 'faucets_idle_days'),
                     'units' => $p->units->map(fn (Unit $u) => [
                         ...$u->only('id', 'name', 'unit_type_id', 'base_rate', 'maintenance', 'maintenance_reason', 'housekeeping_status', 'upcoming_count'),
                         'maintenance_since' => $u->maintenance_since?->toDateString(),
@@ -236,6 +236,8 @@ class SettingsController extends Controller
                     $fail('Otro alojamiento ya usa ese prefijo.');
                 }
             }],
+            // Días sin alquilar a partir de los que el parte de gobernanta pide abrir los grifos (0 = nunca).
+            'faucets_idle_days' => ['sometimes', 'integer', 'min:0', 'max:90'],
         ], ['invoice_prefix.regex' => 'De 1 a 6 letras o números, sin espacios ni guiones.']);
         $data['invoice_prefix'] = ! empty($data['invoice_prefix']) ? strtoupper($data['invoice_prefix']) : null;
         if ($request->has('auto_inspect_stayovers')) {
