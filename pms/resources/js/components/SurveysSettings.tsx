@@ -36,7 +36,7 @@ export default function SurveysSettings({ data }: { data: SurveysData }) {
         </div>
       )}
       {!p.email_enabled && (
-        <p className="channel-notice">{t('El email de la encuesta está desactivado en este alojamiento.')} <Link href="/configuracion?tab=emails">{t('Actívalo en Emails → Encuesta de satisfacción')}</Link></p>
+        <p className="channel-notice">{t('El email de la encuesta está desactivado en este alojamiento.')} <Link href="/configuracion?tab=emails">{t('Actívalo en Correo → Plantillas → Encuesta de satisfacción')}</Link></p>
       )}
       <ResultsCard key={`r-${p.id}`} p={p} />
       <Questions key={`q-${p.id}`} p={p} />
