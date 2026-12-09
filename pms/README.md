@@ -100,6 +100,10 @@ Las reservas de Booking.com, Airbnb, Expedia y demás canales entran solas en el
   - **Cancelación:** la reserva pasa a cancelada. Si el huésped ya está en casa, se avisa en vez de cancelarla.
   - Cada revisión procesada se confirma (*ack*) a Channex.
   - **Si no queda unidad libre (overbooking):** no se confirma. Queda como error en el registro y se reintenta en cada pasada, así que entra sola en cuanto se libera una unidad.
+- **Canales de venta:** arriba de la pestaña, una ficha por canal (Booking.com, Expedia, Airbnb, Agoda, Vrbo) con su estado, la tarifa con la que se vende (recargo y comisión de Precios → Tarifas) y sus reservas del último año. Tabla `sales_channels`, `app/Modules/Channels/SalesChannels.php`.
+  - **Conectar** da de alta el alojamiento en Channex si aún no lo estaba y abre dentro del PMS la página de conexión de Channex de ese canal (*Channel IFrame*: token de un solo uso con `POST auth/one_time_token`, filtrada con `channels=BDC`, `EXP`, `ABB`…). Ahí se introduce el id del alojamiento en la OTA y se asocian habitaciones y tarifas.
+  - Al cerrarla se lee el estado de las conexiones (`GET channels?filter[property_id]=…`): el canal se reconoce por su nombre en Channex. **Desconectar** la desactiva en Channex; las reservas ya importadas se quedan.
+  - En modo simulado no hay página de Channex: se pide el id del alojamiento en la OTA y el canal queda conectado.
 - **Modo simulado** (sin `CHANNEX_API_KEY`): ids falsos, envíos que no salen y botones para simular reservas y cancelaciones de cada canal.
 - **Para conectar de verdad:**
   1. Clave de API de socio de Channex en `CHANNEX_API_KEY`.

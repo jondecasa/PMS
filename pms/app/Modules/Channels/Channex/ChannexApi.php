@@ -34,4 +34,21 @@ interface ChannexApi
     public function bookingFeed(string $propertyId): array;
 
     public function ack(string $revisionId): void;
+
+    /**
+     * Página de Channex para conectar un canal (Channel IFrame), ya autenticada
+     * con un token de un solo uso (15 minutos).
+     *
+     * @param  string  $channelCode  código de Channex: BDC, EXP, ABB…
+     */
+    public function channelIframeUrl(string $propertyId, string $channelCode, string $username, string $lang): string;
+
+    /**
+     * Conexiones con canales de la propiedad.
+     *
+     * @return array<int, array{id: string, channel: string, title: string, active: bool}>
+     */
+    public function channels(string $propertyId): array;
+
+    public function deactivateChannel(string $channelId): void;
 }

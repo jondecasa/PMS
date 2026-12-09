@@ -57,6 +57,19 @@ class SimulatedChannex implements ChannexApi
         }
     }
 
+    /** Sin Channex no hay página de conexión: el canal se da de alta con su id en la OTA. */
+    public function channelIframeUrl(string $propertyId, string $channelCode, string $username, string $lang): string
+    {
+        throw new \App\Modules\Channels\ChannelError(__('En modo simulado no hay página de Channex: indica el id del alojamiento en el canal.'));
+    }
+
+    public function channels(string $propertyId): array
+    {
+        return [];
+    }
+
+    public function deactivateChannel(string $channelId): void {}
+
     /** Pone una revisión en la cola, como si llegase de una OTA. Devuelve su id. */
     public function enqueue(string $propertyId, array $revision): string
     {

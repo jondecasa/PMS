@@ -87,6 +87,39 @@ class ChannexClient implements ChannexApi
         $this->send('post', "booking_revisions/{$revisionId}/ack");
     }
 
+    public function channelIframeUrl(string $propertyId, string $channelCode, string $username, string $lang): string
+    {
+        $token = $this->send('post', 'auth/one_time_token', ['one_time_token' => ['property_id' => $propertyId, 'username' => $username]])['data']['token'];
+        // El servidor de la app es el de la API sin /api/v1.
+        $server = preg_replace('#/api/v1/?$#', '', rtrim($this->baseUrl, '/'));
+
+        return $server.'/auth/exchange?'.http_build_query([
+            'oauth_session_key' => $token,
+            'app_mode' => 'headless',
+            'redirect_to' => '/channels',
+            'property_id' => $propertyId,
+            'channels' => $channelCode,
+            'lng' => $lang,
+        ]);
+    }
+
+    public function channels(string $propertyId): array
+    {
+        $data = $this->send('get', 'channels', ['filter' => ['property_id' => $propertyId], 'pagination' => ['limit' => 100]])['data'] ?? [];
+
+        return array_map(fn (array $row) => [
+            'id' => (string) $row['id'],
+            'channel' => (string) ($row['attributes']['channel'] ?? ''),
+            'title' => (string) ($row['attributes']['title'] ?? ''),
+            'active' => (bool) ($row['attributes']['is_active'] ?? false),
+        ], $data);
+    }
+
+    public function deactivateChannel(string $channelId): void
+    {
+        $this->send('post', "channels/{$channelId}/deactivate");
+    }
+
     /** Revisión de Channex → formato del PMS (ver ChannexApi). */
     private function normalize(array $row): array
     {

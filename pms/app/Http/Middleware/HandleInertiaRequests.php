@@ -57,6 +57,7 @@ class HandleInertiaRequests extends Middleware
                 'checkin_link' => fn () => $request->session()->get('checkin_link'),
                 'invoice' => fn () => $request->session()->get('invoice'),
                 'payment_link' => fn () => $request->session()->get('payment_link'),
+                'channel_iframe' => fn () => $request->session()->get('channel_iframe'),
                 'credentials' => fn () => $request->session()->get('credentials'),
                 'demo_sent' => fn () => $request->session()->get('demo_sent'),
             ],
