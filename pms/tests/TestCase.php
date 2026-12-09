@@ -25,6 +25,8 @@ abstract class TestCase extends BaseTestCase
 
         // Las peticiones de prueba de Symfony dicen «en-us» por defecto: los tests van en español.
         $this->withHeader('Accept-Language', 'es-ES,es;q=0.9');
+        // Los tests no dependen del frontend compilado (en CI no hay public/build).
+        $this->withoutVite();
 
         $this->artisan('migrate', [
             '--database' => 'directory',
