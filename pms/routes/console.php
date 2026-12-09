@@ -55,3 +55,8 @@ Schedule::command('booking:expire')->everyMinute()->onOneServer()->withoutOverla
 | partes enviados que siguen sin respuesta del Ministerio.
 */
 Schedule::command('ses:check')->hourlyAt(20)->onOneServer()->withoutOverlapping();
+
+/*
+| Registro de actividad: se conserva un año.
+*/
+Schedule::command('activity:prune')->dailyAt('03:40')->onOneServer()->withoutOverlapping();

@@ -1,4 +1,4 @@
-import { Link, router, useForm } from '@inertiajs/react'
+import { Link, router, useForm, usePage } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
 import RatesSettings, { type PropertyRates } from '../components/RatesSettings'
@@ -7,7 +7,7 @@ import GuestEmailsSettings, { type GuestEmailsData } from '../components/GuestEm
 import BookingSettings, { type BookingSettingsData } from '../components/BookingSettings'
 import ProductsSettings, { type ProductsData } from '../components/ProductsSettings'
 import TouristTaxSettings, { type TouristTaxData } from '../components/TouristTaxSettings'
-import { eur } from '../lib'
+import { eur, type Shared } from '../lib'
 import { UnitPhotosPanel, type Photo } from '../components/UnitPhotos'
 import PricingCalculator, { groupLines, lineLabel, type PriceListData } from '../components/PricingCalculator'
 import { LOCALES, lazy, t, tn } from '../i18n'
@@ -309,7 +309,7 @@ interface PUnit {
   maintenance_since: string | null; housekeeping_status: string; upcoming_count: number; photos: Photo[]
 }
 interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; invoice_prefix: string | null; auto_inspect_stayovers: boolean; units: PUnit[] }
-interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[]; locale: string | null }
+interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[]; locale: string | null; two_factor: boolean; two_factor_required: boolean }
 
 interface Role { label: string; description: string }
 
@@ -821,14 +821,18 @@ function Team({ users, properties, roles, permissions, permission_labels }: Prop
   const names = (ids: string[]) => properties.filter(p => ids.includes(p.id)).map(p => p.name).join(', ')
   return (
     <section className="settings">
-      <p className="muted">{t('Cada persona ve solo los alojamientos que le asignes. Los propietarios con acceso a todos gestionan esta configuración.')}</p>
+      <div className="toolbar">
+        <p className="muted">{t('Cada persona ve solo los alojamientos que le asignes. Los propietarios con acceso a todos gestionan esta configuración.')}</p>
+        <Link className="btn ghost sm" href="/configuracion/actividad">{t('Registro de actividad')}</Link>
+      </div>
       <table className="data">
-        <thead><tr><th>{t('Nombre')}</th><th>{t('Email')}</th><th>{t('Rol')}</th><th>{t('Alojamientos')}</th><th /></tr></thead>
+        <thead><tr><th>{t('Nombre')}</th><th>{t('Email')}</th><th>{t('Rol')}</th><th>{t('Alojamientos')}</th><th>{t('Doble factor')}</th><th /></tr></thead>
         <tbody>
           {users.map(u => (
             <tr key={u.id}>
               <td>{u.name}</td><td>{u.email}</td><td>{roles[u.role]?.label ?? u.role}</td>
               <td>{u.all_properties ? <b>{t('Todos')}</b> : names(u.property_ids) || <span className="err">{t('Ninguno')}</span>}</td>
+              <td>{u.two_factor ? <span className="tag">{t('Activado')}</span> : u.two_factor_required ? <span className="tag warn">{t('Exigido, sin activar')}</span> : <span className="muted">{t('No')}</span>}</td>
               <td className="num"><button className="btn sm ghost" onClick={() => setEditing(u)}>{t('Editar')}</button></td>
             </tr>
           ))}
@@ -845,9 +849,10 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
 }) {
   const f = useForm({
     name: u?.name ?? '', email: u?.email ?? '', password: '', role: u?.role ?? 'recepcion', locale: u?.locale ?? '',
-    all_properties: u?.all_properties ?? false, property_ids: u?.property_ids ?? ([] as string[]),
+    all_properties: u?.all_properties ?? false, property_ids: u?.property_ids ?? ([] as string[]), two_factor_required: u?.two_factor_required ?? false,
   })
   const isOwner = f.data.role === 'propietario'
+  const me = usePage<Shared>().props.auth.user?.id
   const toggle = (id: string) =>
     f.setData('property_ids', f.data.property_ids.includes(id) ? f.data.property_ids.filter(x => x !== id) : [...f.data.property_ids, id])
   const submit = (e: React.FormEvent) => {
@@ -891,6 +896,21 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
           <label key={p.id} className="check"><input type="checkbox" checked={f.data.property_ids.includes(p.id)} onChange={() => toggle(p.id)} /> {p.name}</label>
         ))}
         <Err m={f.errors.property_ids} />
+      </fieldset>
+      <fieldset className="access">
+        <legend>{t('Doble factor')}</legend>
+        <label className="check">
+          <input type="checkbox" checked={f.data.two_factor_required} onChange={e => f.setData('two_factor_required', e.target.checked)} />
+          {t('Obligatorio: al entrar tendrá que activarlo con una app de autenticación')}
+        </label>
+        {u?.two_factor && u.id !== me && (
+          <p className="small">{t('Lo tiene activado.')}{' '}
+            <button type="button" className="btn ghost sm" onClick={() => {
+              if (confirm(t('¿Quitar el doble factor a :name? Úsalo si ha perdido el móvil y los códigos de recuperación: tendrá que volver a activarlo.', { name: u.name })))
+                router.delete(`/configuracion/equipo/${u.id}/doble-factor`, { preserveScroll: true, onSuccess: onDone })
+            }}>{t('Quitar el doble factor')}</button>
+          </p>
+        )}
       </fieldset>
       <div className="row gap">
         <button className="btn primary" disabled={f.processing}>{t('Guardar')}</button>

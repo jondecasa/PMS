@@ -42,7 +42,8 @@ class DemoScenario
         }
 
         // Sin emails automáticos a los huéspedes de mentira.
-        return \App\Modules\GuestEmails\GuestEmails::muted(fn () => $this->context->run($tenant, fn () => DB::transaction(function () use ($tenant) {
+        // Ni el registro de actividad: son cientos de reservas de mentira.
+        return \App\Modules\Activity\Activity::muted(fn () => \App\Modules\GuestEmails\GuestEmails::muted(fn () => $this->context->run($tenant, fn () => DB::transaction(function () use ($tenant) {
             foreach (self::WIPE as $table) {
                 // Con el cliente activo y filtrando por él: aunque falle RLS, solo toca esta cuenta.
                 DB::table($table)->where('tenant_id', $tenant->id)->delete();
@@ -50,7 +51,7 @@ class DemoScenario
             Unit::query()->update(['housekeeping_status' => 'clean']);
 
             return $this->populate();
-        })));
+        }))));
     }
 
     /** Crea las reservas de demo en las unidades disponibles. Requiere cliente activo. */

@@ -84,7 +84,8 @@ class SettingsController extends Controller
             'products' => fn () => ProductsController::data(),
             'tourist_tax' => fn () => TouristTaxController::data(),
             'users' => User::with('properties:id')->orderBy('name')->get()->map(fn (User $u) => [
-                ...$u->only('id', 'name', 'email', 'role', 'all_properties', 'locale'),
+                ...$u->only('id', 'name', 'email', 'role', 'all_properties', 'locale', 'two_factor_required'),
+                'two_factor' => $u->two_factor_confirmed_at !== null,
                 'property_ids' => $u->properties->pluck('id'),
             ]),
             'types' => array_map(fn ($l) => __($l), Property::TYPES),
@@ -408,10 +409,24 @@ class SettingsController extends Controller
                 'name' => $data['name'], 'email' => $data['email'], 'password' => $data['password'],
                 'role' => $data['role'], 'all_properties' => $data['all_properties'], 'locale' => $data['locale'] ?? null,
             ]);
+            $user->forceFill(['two_factor_required' => $data['two_factor_required'] ?? false])->save();
             $user->syncProperties($data['all_properties'] ? [] : $data['property_ids']);
         });
 
         return back()->with('success', __('Usuario :email creado.', ['email' => $data['email']]));
+    }
+
+    /** Quita el doble factor a un usuario (móvil perdido y sin códigos de recuperación). */
+    public function resetTwoFactor(Request $request, User $user): RedirectResponse
+    {
+        // El propio, desde su perfil y con su contraseña.
+        if ($user->is($request->user())) {
+            return back()->with('error', __('Tu propio doble factor se quita desde tu perfil.'));
+        }
+        app(\App\Modules\Security\TwoFactor::class)->disable($user);
+        app(\App\Modules\Activity\Activity::class)->auth('two_factor_reset', $request->user(), [], $user);
+
+        return back()->with('success', __('Doble factor de :name quitado: tendrá que volver a activarlo.', ['name' => $user->name]));
     }
 
     public function updateUser(Request $request, User $user): RedirectResponse
@@ -426,6 +441,7 @@ class SettingsController extends Controller
 
         DB::transaction(function () use ($user, $data) {
             $user->fill(['name' => $data['name'], 'email' => $data['email'], 'role' => $data['role'], 'all_properties' => $data['all_properties'], 'locale' => array_key_exists('locale', $data) ? $data['locale'] : $user->locale]);
+            $user->two_factor_required = $data['two_factor_required'] ?? $user->two_factor_required;
             if (! empty($data['password'])) {
                 $user->password = $data['password'];
             }
@@ -445,6 +461,7 @@ class SettingsController extends Controller
             'role' => ['required', Rule::in(array_keys(Roles::ROLES))],
             'locale' => ['nullable', Rule::in(\App\Support\Locale::SUPPORTED)],
             'all_properties' => ['required', 'boolean'],
+            'two_factor_required' => ['sometimes', 'boolean'],
             'property_ids' => ['array'],
             'property_ids.*' => ['uuid', $this->ownedBy(Property::class)],
         ]);

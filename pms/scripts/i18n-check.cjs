@@ -68,6 +68,8 @@ foreach (App\\Modules\\Rates\\Models\\RatePlan::BOARDS as $v) $out[] = $v;
 foreach (App\\Modules\\TouristTax\\TouristTax::REGIONS as $v) { $out[] = $v['label']; $out[] = $v['concept']; }
 foreach (App\\Modules\\IneSurvey\\IneSurvey::SEGMENTS as $v) $out[] = $v[0];
 foreach (App\\Modules\\IneSurvey\\IneSurvey::MISSING as $v) $out[] = $v;
+foreach (App\\Http\\Controllers\\Web\\ActivityController::CATEGORIES as $v) $out[] = $v[0];
+foreach (['TYPES', 'ACTIONS', 'AUTH', 'METHODS', 'FIELDS'] as $c) foreach (constant('App\\Http\\Controllers\\Web\\ActivityController::'.$c) as $v) $out[] = $v;
 foreach (App\\Modules\\GuestEmails\\GuestEmails::KINDS as $k) foreach (App\\Modules\\GuestEmails\\GuestEmails::defaultText($k) as $v) $out[] = $v;
 echo json_encode($out);`
 const tmp = path.join(require('os').tmpdir(), 'i18n-consts.php')
