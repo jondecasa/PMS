@@ -452,7 +452,7 @@ npm run i18n:check
 
 ```powershell
 php artisan test                                       # SQLite en memoria, rápido
-php artisan test --configuration=phpunit.pgsql.xml     # PostgreSQL (base pms_test), incluye RLS
+vendor/bin/phpunit --configuration=phpunit.pgsql.xml  # PostgreSQL (base pms_test), incluye RLS
 ```
 
 Las pruebas de RLS (`PostgresRlsTest`) solo corren contra PostgreSQL y con un rol que no sea superusuario. Con SQLite se marcan como omitidas. La suite completa debe pasar en los dos motores.
