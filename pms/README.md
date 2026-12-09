@@ -399,7 +399,13 @@ php artisan serve --port=8000
      - Cada unidad muestra su último cambio, y abajo está el registro del día, con selector de fecha.
      - El nombre se guarda en el registro, así que se conserva aunque se borre el usuario.
      - **Revisión nocturna** (opcional, por alojamiento, en Configuración → editar alojamiento): cada día a las 4:00 de su zona horaria, las unidades limpias con huésped alojado que no sale ese día pasan a «Por revisar». Las que están por limpiar no se tocan. Lo hace `housekeeping:stayovers`, que el planificador lanza cada hora (necesita `* * * * * php artisan schedule:run` en producción); queda en el registro como «Revisión nocturna (4:00)».
-   - **Check-in**: OCR simulado, firma y pago. Guarda los documentos cifrados y envía el parte a SES.
+   - **Check-in**: lectura del documento por OCR, firma y pago. Guarda los documentos cifrados y envía el parte a SES.
+   - **OCR de documentos** (check-in en recepción y check-in online): se hace una foto de la parte de atrás del DNI o NIE, o de la página de la foto del pasaporte, y se rellenan nombre, apellidos, tipo y número de documento, soporte, nacionalidad, sexo y fecha de nacimiento.
+     - Lee la MRZ (las líneas con «<<<», estándar ICAO 9303) y comprueba sus dígitos de control. Si alguno no cuadra, avisa de que hay que revisar el número y las fechas.
+     - En el DNI español la fecha de expedición se calcula a partir de la caducidad y la edad (10, 5 o 2 años de validez): hay que revisarla.
+     - El OCR es Tesseract en WebAssembly (tesseract.js) y funciona en el propio navegador: la foto no sale del dispositivo ni se guarda. El motor y el modelo (unos 15 MB, se descargan unos 3 MB la primera vez y quedan en caché) se sirven desde `/ocr`: los copia `scripts/ocr-assets.cjs` al compilar (`npm run build` y `npm run dev`), sin depender de un CDN.
+     - El lector de la MRZ está en `resources/js/mrz.ts` y tiene tests (`npm run test:js`).
+     - En las cuentas de demostración queda además el botón «Usar un documento de ejemplo».
    - **Check-in online del huésped**: desde la ficha de una reserva confirmada se envía por email (o se copia) un enlace `/checkin/{token}` en el subdominio del alojamiento. El huésped registra documentos, firma y hora de llegada desde el móvil, y recepción recibe los datos ya cargados en el check-in.
 
 Seguridad del enlace de check-in online:
@@ -732,7 +738,6 @@ Al hacer el check-in se envía el parte de viajeros (PV) al servicio web de SES.
 ## Pendiente
 
 - Interfaz: catálogo de productos por alojamiento, invitación de usuarios por email.
-- OCR real de documentos.
 - SES.Hospedajes: buscador de municipios INE, comunicaciones de reservas (RH) y anulaciones.
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).

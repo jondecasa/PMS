@@ -2,7 +2,7 @@
 #
 # - tests:     la suite completa en SQLite y en PostgreSQL (con RLS: el rol de
 #              la aplicación no es superusuario, como en producción).
-# - frontend:  tipos de TypeScript, build de Vite y diccionario de traducciones.
+# - frontend:  tipos de TypeScript, build de Vite, diccionario de traducciones y tests de JS.
 # - deploy:    solo en la rama `pre` y si los dos anteriores pasan: llama al
 #              webhook de despliegue de Forge/Ploi (secreto DEPLOY_HOOK_URL).
 name: CI
@@ -114,6 +114,8 @@ jobs:
         run: npm run build
       - name: Traducciones
         run: npm run i18n:check
+      - name: Tests de JavaScript (lector de la MRZ)
+        run: npm run test:js
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/pre'

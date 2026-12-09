@@ -3,9 +3,12 @@
     "private": true,
     "type": "module",
     "scripts": {
+        "prebuild": "node scripts/ocr-assets.cjs",
         "build": "vite build",
+        "predev": "node scripts/ocr-assets.cjs",
         "dev": "vite",
-        "i18n:check": "node scripts/i18n-check.cjs"
+        "i18n:check": "node scripts/i18n-check.cjs",
+        "test:js": "node --test \"resources/js/**/*.test.ts\""
     },
     "devDependencies": {
         "@types/react": "^19.3.3",
@@ -17,7 +20,9 @@
     },
     "dependencies": {
         "@inertiajs/react": "^3.11.0",
+        "@tesseract.js-data/eng": "^1.0.0",
         "react": "^19.3.1",
-        "react-dom": "^19.3.1"
+        "react-dom": "^19.3.1",
+        "tesseract.js": "^7.0.0"
     }
 }

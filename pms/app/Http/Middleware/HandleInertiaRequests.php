@@ -42,6 +42,8 @@ class HandleInertiaRequests extends Middleware
                 && \App\Directory\Models\DirectoryTenant::whereKey($tenant->id)->value('billing_status') === 'past_due',
             // Cuenta de demostración regenerable (botón «Regenerar demo» para el propietario).
             'demo' => fn () => $request->user()?->isAdmin() && \App\Modules\Demo\DemoScenario::allowed($tenant),
+            // Cuenta de demostración (para todos, también el check-in del huésped): documentos de ejemplo.
+            'demo_account' => fn () => \App\Modules\Demo\DemoScenario::allowed($tenant),
             'selected_property' => fn () => $request->user() && $tenant ? app(PropertyAccess::class)->selected($request) : null,
             'flash' => [
                 // Identificador único por aviso: Inertia conserva la referencia de props iguales,
