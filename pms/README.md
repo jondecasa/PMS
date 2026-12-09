@@ -198,6 +198,16 @@ En **Configuración → Productos**, por alojamiento: desayuno, parking, cuna, s
 - **Lo cargado copia nombre y precio** (`charges.product_id` guarda el origen): cambiar o borrar un producto no toca cargos ni facturas.
 - **Demo:** las cuentas de demostración traen un catálogo de ejemplo.
 
+## Correo del alojamiento
+
+Configuración → **Correo** reúne todo lo del email, con cuatro subpestañas:
+
+- **Cuenta de correo**: dirección, remitente y servidores de salida (SMTP) y entrada (IMAP) de cada alojamiento, con proveedores habituales precargados (Gmail, Outlook, IONOS, OVH, Zoho). Las contraseñas se guardan cifradas por cliente y nunca vuelven al navegador; dejar el campo vacío conserva la que había. «Guardar y enviar prueba» manda un email al usuario y deja el estado (comprobado / con error).
+- Con cuenta, **todos los emails al huésped** (confirmación del motor, emails automáticos, enlace de check-in online, enlaces de pago, encuestas) y las alertas salen por el SMTP del alojamiento (`PropertyMailer`, un mailer dinámico `property-{id}`). Sin cuenta, por el correo de la plataforma con «responder a» del alojamiento.
+- **Plantillas**: los emails automáticos al huésped de siempre.
+- **Alertas**: avisos al equipo, cada uno con sus destinatarios: reserva nueva, cancelación, email de un huésped, check-in online completado y encuesta con nota media < 3. Llevan los datos de la reserva y un enlace que la abre (`/planning?reserva=…`). No salen al regenerar la demo y un fallo nunca impide la operación.
+- **Recibidos**: con la lectura del buzón activa, `mail:fetch` (cada 5 minutos) descarga lo nuevo por IMAP sin marcarlo como leído, lo guarda cifrado, lo enlaza a la reserva del remitente (en curso, próxima o última) y avisa si toca. Aparece también en la ficha de la reserva («Recibidos del huésped»).
+
 ## Encuesta de satisfacción
 
 Pestaña **Configuración → Encuestas** (tablas `survey_questions`, `surveys` y `survey_answers`, `app/Modules/Surveys`).

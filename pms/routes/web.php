@@ -276,6 +276,15 @@ Route::middleware('tenant')->group(function () {
             Route::delete('productos/{product}', [\App\Http\Controllers\Web\ProductsController::class, 'destroy']);
             // Emails al huésped: cuándo se envía cada uno y con qué texto.
             Route::put('emails/{property}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateProperty']);
+            // Correo de cada alojamiento: cuenta (SMTP/IMAP), alertas y recibidos.
+            Route::prefix('correo')->controller(\App\Http\Controllers\Web\MailController::class)->group(function () {
+                Route::put('{property}', 'saveAccount')->middleware('throttle:20,1');
+                Route::delete('{property}', 'deleteAccount');
+                Route::post('{property}/probar-envio', 'testSmtp')->middleware('throttle:10,1');
+                Route::post('{property}/probar-buzon', 'testImap')->middleware('throttle:10,1');
+                Route::put('{property}/alertas/{kind}', 'saveAlert')->whereIn('kind', array_keys(\App\Modules\Mail\MailAlerts::KINDS));
+                Route::put('mensajes/{message}/leido', 'markRead');
+            });
             // Encuesta de satisfacción: preguntas y resultados.
             Route::prefix('encuestas/{property}')->controller(\App\Http\Controllers\Web\SurveysController::class)->group(function () {
                 Route::get('resultados', 'results');

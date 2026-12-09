@@ -62,7 +62,7 @@ class OnlineCheckin
             throw new UnitNotAvailable(__('La reserva no tiene email: copia el enlace y envíalo por otro medio.'));
         }
 
-        Mail::to($r->holder_email)->send(new CheckinLinkMail($r, $url, $this->context->require()->name));
+        app(\App\Modules\Mail\PropertyMailer::class)->send($r->property_id, $r->holder_email, new CheckinLinkMail($r, $url, $this->context->require()->name));
         $r->forceFill(['checkin_link_sent_at' => now()])->save();
     }
 
@@ -98,7 +98,10 @@ class OnlineCheckin
             $r->forceFill(['online_checkin_at' => now(), 'signed_at' => now(), 'eta' => $eta])->save();
         });
 
-        return $r->refresh();
+        $r->refresh();
+        app(\App\Modules\Mail\MailAlerts::class)->onlineCheckin($r);
+
+        return $r;
     }
 
     public static function hash(string $token): string

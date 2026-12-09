@@ -54,6 +54,12 @@ export default function Layout({ title, actions, children }: { title: string; ac
     if (flash.opened) { setCreating(null); setDrawer(flash.opened) }
   }, [flash])
 
+  // Enlaces de los avisos por email: «…?reserva=<id>» abre esa reserva.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('reserva')
+    if (id && /^[0-9a-f-]{36}$/i.test(id)) setDrawer(id)
+  }, [])
+
   const ui: Ui = {
     openReservation: id => setDrawer(id),
     startCheckin: id => { setDrawer(null); setCheckin(id) },

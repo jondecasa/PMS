@@ -139,6 +139,9 @@ class FrontDeskController extends Controller
             'payments' => \App\Modules\Reservations\Models\Payment::with('user:id,name')->where('reservation_id', $reservation->id)->orderBy('paid_at')->get()
                 ->map(fn ($p) => ['id' => $p->id, 'amount' => (string) $p->amount, 'method' => $p->method, 'method_label' => __(\App\Modules\Reservations\Models\Payment::METHODS[$p->method] ?? $p->method), 'note' => $p->note, 'user' => $p->user?->name, 'paid_at' => $p->paid_at->toIso8601String()]),
             // Emails al huésped enviados (y los que fallaron).
+            // Emails del huésped recibidos en el buzón del alojamiento.
+            'received' => \App\Modules\Mail\Models\MailMessage::where('reservation_id', $reservation->id)->latest('received_at')->limit(20)->get()
+                ->map(fn ($m) => ['id' => $m->id, 'subject' => $m->subject, 'body' => mb_substr((string) $m->body, 0, 3000), 'at' => $m->received_at->toIso8601String(), 'from' => $m->from_email]),
             'emails' => \App\Modules\GuestEmails\Models\GuestEmailLog::with('user:id,name')->where('reservation_id', $reservation->id)->orderByDesc('created_at')->get()
                 ->map(fn ($l) => [...$l->only('id', 'kind', 'manual', 'to', 'subject', 'status', 'error'), 'user' => $l->user?->name, 'at' => $l->created_at->toIso8601String()]),
             // WhatsApp al huésped: conversación y lo que se puede enviar.

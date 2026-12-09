@@ -88,7 +88,7 @@ class Surveys
      */
     public function answer(Survey $survey, array $scores, ?string $comment): Survey
     {
-        return DB::transaction(function () use ($survey, $scores, $comment) {
+        $survey = DB::transaction(function () use ($survey, $scores, $comment) {
             $survey = Survey::lockForUpdate()->findOrFail($survey->id);
             if ($survey->answered_at) {
                 throw new UnitNotAvailable(__('Esta encuesta ya está contestada. ¡Gracias!'));
@@ -110,6 +110,9 @@ class Surveys
 
             return $survey;
         });
+        app(\App\Modules\Mail\MailAlerts::class)->lowSurvey($survey);
+
+        return $survey;
     }
 
     /**

@@ -31,6 +31,21 @@ export default function GuestEmailsBox({ r, onChanged }: { r: ReservationDetail;
               </li>
             ))}
           </ul>}
+      {r.received.length > 0 && (
+        <>
+          <h4>{t('Recibidos del huésped')}</h4>
+          <ul className="email-log received">
+            {r.received.map(m => (
+              <li key={m.id}>
+                <details>
+                  <summary><span>{m.subject || t('(sin asunto)')}</span> <small className="muted">{when(m.at)} · {m.from}</small></summary>
+                  <p className="mail-body">{m.body || '—'}</p>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {manage && (
         <div className="row gap wrap">
           <select value={kind} onChange={e => setKind(e.target.value as GuestEmailKind)} aria-label={t('Email que enviar')}>

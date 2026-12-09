@@ -102,6 +102,8 @@ export interface ReservationDetail extends Reservation {
   balance: string
   locale: 'es' | 'en' | null
   emails: GuestEmailLog[]
+  /** Emails del huésped recibidos en el buzón del alojamiento. */
+  received: { id: string; subject: string | null; body: string; at: string; from: string }[]
   whatsapp: WhatsAppData
   payments: { id: string; amount: string; method: string; method_label: string; note: string | null; user: string | null; paid_at: string }[]
   unit: { id: string; name: string; unit_type: { name: string; capacity: number } }
