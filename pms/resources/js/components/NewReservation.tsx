@@ -2,7 +2,7 @@ import { useForm } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
 import { CHANNELS, eur, fmtDay, fromIso, getJson, toIso, todayIso, type Channel, type CustomerSummary, type PropertyRef, type Unit, type UnitType } from '../lib'
 import { BOARDS } from './RatesSettings'
-import { getLocale, t } from '../i18n'
+import { getLocale, t, tn } from '../i18n'
 
 export interface Prefill { unit_id?: string; arrival?: string }
 
@@ -86,6 +86,29 @@ export default function NewReservation({ prefill, units, types, properties, onCl
   const total = chosen ? +chosen.total : 0
   const violations = chosen?.violations ?? []
 
+  // Solo las unidades libres en esas fechas (sin reservas que se solapen ni mantenimiento).
+  const [free, setFree] = useState<string[] | null>(null)
+  useEffect(() => {
+    let live = true
+    const timer = setTimeout(() => {
+      getJson<{ free: string[] }>(`/unidades-libres?${new URLSearchParams({ arrival: data.arrival, departure: data.departure })}`)
+        .then(r => {
+          if (!live) return
+          setFree(r.free)
+          // Si la unidad elegida está ocupada, otra libre de la misma tipología (o la primera libre).
+          setData(d => {
+            if (r.free.includes(d.unit_id)) return d
+            const cur = units.find(u => u.id === d.unit_id)
+            const same = units.find(u => r.free.includes(u.id) && u.unit_type_id === cur?.unit_type_id && u.property_id === cur?.property_id)
+            return { ...d, unit_id: same?.id ?? units.find(u => r.free.includes(u.id))?.id ?? '' }
+          })
+        })
+        .catch(() => live && setFree(null))
+    }, 150)
+    return () => { live = false; clearTimeout(timer) }
+  }, [data.arrival, data.departure]) // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = units.filter(u => (free ? free.includes(u.id) : !u.maintenance))
+
   const setNights = (n: number) => setData('departure', toIso(a + Math.max(1, n)))
   const setArrival = (v: string) => setData(d => ({ ...d, arrival: v, departure: toIso(fromIso(v) + nights) }))
 
@@ -112,16 +135,20 @@ export default function NewReservation({ prefill, units, types, properties, onCl
                 {errors.arrival && <span className="err">{errors.arrival}</span>}
               </label>
               <label>{t('Noches')}<input type="number" min={1} max={30} value={nights} onChange={e => setNights(+e.target.value || 1)} /></label>
-              <label className="span2">{t('Unidad')}
-                <select value={data.unit_id} onChange={e => setData('unit_id', e.target.value)}>
-                  {types.map(ty => (
-                    <optgroup key={`${ty.property_id}:${ty.id}`} label={(many ? `${propName(ty.property_id)} · ` : '') + t(':name · :capacity pax', { name: ty.name, capacity: ty.capacity })}>
-                      {units.filter(u => u.unit_type_id === ty.id && u.property_id === ty.property_id).map(u => (
-                        <option key={u.id} value={u.id} disabled={u.maintenance}>{u.name}{u.maintenance ? t(' · en mantenimiento') : ''}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
+              <label className="span2">{free ? tn(shown.length, 'Unidad (:n libre en esas fechas)', 'Unidad (:n libres en esas fechas)') : t('Unidad')}
+                {free && shown.length === 0
+                  ? <span className="err">{t('No hay ninguna unidad libre en esas fechas. Prueba con otras.')}</span>
+                  : <select value={data.unit_id} onChange={e => setData('unit_id', e.target.value)}>
+                      {types.map(ty => {
+                        const list = shown.filter(u => u.unit_type_id === ty.id && u.property_id === ty.property_id)
+                        return list.length > 0 && (
+                          <optgroup key={`${ty.property_id}:${ty.id}`} label={(many ? `${propName(ty.property_id)} · ` : '') + t(':name · :capacity pax', { name: ty.name, capacity: ty.capacity })}>
+                            {list.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
+                          </optgroup>
+                        )
+                      })}
+                    </select>}
+                {errors.unit_id && <span className="err">{errors.unit_id}</span>}
               </label>
               <div className="span2 holder-field">
                 <label>{t('Titular')}
@@ -193,7 +220,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
             )}
           </div>
           <footer className="dr-foot">
-            <button className="btn primary" disabled={processing}>{processing ? t('Guardando…') : t('Guardar reserva')}</button>
+            <button className="btn primary" disabled={processing || !data.unit_id}>{processing ? t('Guardando…') : t('Guardar reserva')}</button>
             <button type="button" className="btn ghost" onClick={onClose}>{t('Cancelar')}</button>
           </footer>
         </form>

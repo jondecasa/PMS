@@ -75,6 +75,7 @@ El precio de cada noche se calcula en `app/Modules/Rates/RateEngine.php`:
 - Las reservas que llegan con importe (canales) lo conservan y no se les aplican restricciones.
 - Un plan con reservas no se borra: se desactiva.
 - El formulario de reserva pide el presupuesto al servidor (`GET /presupuesto`), con el total de cada plan en la tarifa del canal elegido.
+- El formulario de reserva solo ofrece las unidades libres en las fechas elegidas (`GET /unidades-libres`: sin reservas que se solapen ni mantenimiento). Si al cambiar las fechas la unidad elegida queda ocupada, pasa a otra libre de la misma tipología.
 - **Migración desde las temporadas con precio:** las antiguas temporadas con precio fijo o % pasan a temporadas pintadas (cada día, la que mandaba: la más corta) con su precio en la tarifa base (el % ya calculado sobre la base de cada tipología). Las que además tenían restricciones las conservan, sin precio.
 
 ## Channel manager (Channex)
