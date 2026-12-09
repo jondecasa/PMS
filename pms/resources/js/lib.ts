@@ -62,7 +62,13 @@ export interface Charge {
 export interface CustomerSummary {
   id: string; name: string; email: string | null; phone: string | null; locale: 'es' | 'en' | null; country: string | null
   vip: boolean; blocked: boolean; blocked_reason: string | null
+  /** Documento del titular la última vez que se registraron sus huéspedes. */
+  document_type?: string | null; document_number?: string | null
 }
+
+/** «DNI 12345678Z» (o null si no tiene). */
+export const customerDocument = (c?: Pick<CustomerSummary, 'document_type' | 'document_number'> | null) =>
+  c?.document_number ? `${c.document_type ?? ''} ${c.document_number}`.trim() : null
 
 /** Producto o extra del catálogo de un alojamiento. */
 export interface Product {

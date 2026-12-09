@@ -202,6 +202,7 @@ Pantalla **Clientes** (`/clientes`, permiso `frontdesk.view`). Una ficha por per
   - Por nombre no se reconoce: dos «María García» no son la misma persona.
   - La ficha completa los datos que le falten con los de cada reserva.
 - **Reservas anteriores:** `php artisan customers:link` crea las fichas de las reservas que aún no tienen. Se puede repetir.
+- **Documento:** al registrar los huéspedes (recepción o check-in online), el documento del titular (DNI, NIE o pasaporte) queda en su ficha, cifrado como el de los huéspedes (`customers.document_number`). Se ve junto al cliente en la lista, la ficha, el buscador del alta de reservas y la ficha de la reserva. Al unir fichas se conserva si la que se queda no tiene.
 - **Cifras:** estancias, noches, gasto (estancia + extras), última y próxima estancia. Las canceladas y los no presentados no cuentan.
 - **Ficha:** datos de contacto, idioma, país, **preferencias** y **notas internas** (el huésped nunca las ve), **VIP** y **lista negra** con motivo y fecha.
   - Editarla pide `reservations.manage`.

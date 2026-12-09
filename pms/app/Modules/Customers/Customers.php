@@ -120,6 +120,9 @@ class Customers
             foreach (['preferences', 'notes'] as $k) {
                 $keep->{$k} = trim(implode("\n", array_filter([$keep->{$k}, $drop->{$k}]))) ?: null;
             }
+            if (! $keep->document_number && $drop->document_number) {
+                $keep->forceFill(['document_type' => $drop->document_type, 'document_number' => $drop->document_number]);
+            }
             $keep->vip = $keep->vip || $drop->vip;
             if ($drop->blocked && ! $keep->blocked) {
                 $keep->forceFill(['blocked' => true, 'blocked_reason' => $drop->blocked_reason, 'blocked_at' => $drop->blocked_at]);

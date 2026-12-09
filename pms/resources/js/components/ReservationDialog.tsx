@@ -1,6 +1,6 @@
 import { Link, router } from '@inertiajs/react'
 import { useCallback, useEffect, useState } from 'react'
-import { CHANNELS, STATUS_LABEL, eur, fmtDay, fromIso, getJson, todayIso, type ReservationDetail, type Shared } from '../lib'
+import { CHANNELS, STATUS_LABEL, customerDocument, eur, fmtDay, fromIso, getJson, todayIso, type ReservationDetail, type Shared } from '../lib'
 import { useUi } from './Layout'
 import FolioSection from './FolioSection'
 import InvoiceBox from './InvoiceBox'
@@ -70,7 +70,7 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
               <div>
                 <span className="chip" style={{ background: ch!.color }}>{ch!.label}</span>
                 <span className={`chip st-${r.status}`}>{STATUS_LABEL[r.status]}</span>
-                <h2>{r.holder_name}{r.customer?.vip && <span className="vip-tag" title={t('Cliente VIP')}>VIP</span>}</h2>
+                <h2>{r.holder_name}{r.customer?.vip && <span className="vip-tag" title={t('Cliente VIP')}>VIP</span>}{customerDocument(r.customer) && <span className="doc-tag" title={t('Documento registrado del titular')}>{customerDocument(r.customer)}</span>}</h2>
                 <p className="muted">{r.code} · {r.property?.name} · {r.unit.name} ({r.unit.unit_type.name})</p>
               </div>
               <button className="btn ghost icon" aria-label={t('Cerrar')} onClick={onClose}>✕</button>

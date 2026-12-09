@@ -2,6 +2,7 @@
 
 namespace App\Modules\Reservations\Actions;
 
+use App\Modules\Customers\Models\Customer;
 use App\Modules\Reservations\Exceptions\UnitNotAvailable;
 use App\Modules\Reservations\Jobs\SendTravellerReport;
 use App\Modules\Reservations\Models\Reservation;
@@ -82,6 +83,14 @@ class FrontDesk
                 'email' => $g['email'] ?? null,
                 'kinship' => $g['kinship'] ?? null,
             ]);
+        }
+
+        // El documento del titular queda en la ficha del cliente.
+        $holder = array_values($guests)[0] ?? null;
+        if ($r->customer_id && $holder && filled($holder['document_number'] ?? null)) {
+            Customer::whereKey($r->customer_id)->first()?->forceFill([
+                'document_type' => $holder['document_type'], 'document_number' => strtoupper(trim($holder['document_number'])),
+            ])->save();
         }
     }
 
