@@ -24,6 +24,13 @@ class Product extends Model
     use BelongsToTenant, HasUuids;
 
     /** Cómo se cuenta la cantidad al cargarlo en una reserva. */
+    /** Comida que es (cuenta en el informe de régimen). */
+    public const MEALS = [
+        'breakfast' => 'Desayuno',
+        'lunch' => 'Comida',
+        'dinner' => 'Cena',
+    ];
+
     public const PRICING = [
         'unit' => 'Por unidad',
         'night' => 'Por noche',
@@ -70,7 +77,7 @@ class Product extends Model
         return [
             'id' => $this->id, 'name' => $this->name, 'description' => $this->description, 'category' => $this->category,
             'price' => (string) $this->price, 'pricing' => $this->pricing, 'active' => $this->active, 'online' => $this->online,
-            'vat_rate' => $this->vatRate(),
+            'vat_rate' => $this->vatRate(), 'meal' => $this->meal,
         ];
     }
 }
