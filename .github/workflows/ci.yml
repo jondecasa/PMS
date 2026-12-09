@@ -70,16 +70,24 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d pms_test -c "CREATE EXTENSION btree_gist"
 
       - name: Tests (SQLite)
-        run: php artisan test --log-junit junit-sqlite.xml
+        shell: bash
+        run: php artisan test --colors=never --log-junit junit-sqlite.xml 2>&1 | tee tests-sqlite.log
 
       - name: Tests (PostgreSQL)
-        run: php artisan test --configuration=phpunit.pgsql.xml --log-junit junit-pgsql.xml
+        shell: bash
+        run: php artisan test --colors=never --configuration=phpunit.pgsql.xml --log-junit junit-pgsql.xml 2>&1 | tee tests-pgsql.log
 
+      # Los fallos (y el final de la salida) como anotaciones, visibles sin abrir el log.
       - name: Fallos como anotaciones
         if: failure()
+        shell: bash
         run: |
           php scripts/junit-annotations.php junit-sqlite.xml
           php scripts/junit-annotations.php junit-pgsql.xml
+          for f in tests-*.log; do
+            [ -f "$f" ] || continue
+            tail -n 25 "$f" | awk -v f="$f" 'BEGIN{printf "::error title=%s::", f} {gsub(/%/,"%25"); printf "%s%%0A", $0} END{print ""}'
+          done
 
   frontend:
     runs-on: ubuntu-latest
