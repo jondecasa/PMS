@@ -75,7 +75,7 @@ jobs:
 
       - name: Tests (PostgreSQL)
         shell: bash
-        run: php artisan test --colors=never --configuration=phpunit.pgsql.xml --log-junit junit-pgsql.xml 2>&1 | tee tests-pgsql.log
+        run: vendor/bin/phpunit --colors=never --configuration=phpunit.pgsql.xml --log-junit junit-pgsql.xml 2>&1 | tee tests-pgsql.log
 
       # Los fallos (y el final de la salida) como anotaciones, visibles sin abrir el log.
       - name: Fallos como anotaciones

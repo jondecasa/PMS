@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Misma suite contra PostgreSQL (RLS y exclusion). Uso: php artisan test con configuration=phpunit.pgsql.xml -->
+<!-- Misma suite contra PostgreSQL (RLS y exclusion). Uso: vendor/bin/phpunit con configuration=phpunit.pgsql.xml (php artisan test la repite y sale con error) -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
