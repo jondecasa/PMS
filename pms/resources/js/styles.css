@@ -19,6 +19,8 @@ TYPE: Figtree en todo, cifras tabulares; LAYOUT: barra lateral + área de trabaj
   --ok: #4a7f5a;
   --we: light-dark(#f3efe6, #1c1f1c);
   --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px rgb(22 24 22 / .10);
+  /* Ventanas emergentes: sombra amplia y un borde fino que las separa del fondo (también en oscuro). */
+  --shadow-pop: 0 0 0 1px light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .09)), 0 4px 10px rgb(0 0 0 / .14), 0 24px 64px light-dark(rgb(22 24 22 / .32), rgb(0 0 0 / .7));
   --r: 10px;
 }
 :root[data-theme=light] { color-scheme: light }
@@ -169,7 +171,7 @@ label > input, label > select, label > textarea { color: var(--ink); font-weight
 .err { color: var(--hot); font-weight: 600 }
 
 /* ---------- check-in ---------- */
-.wizard { width: min(760px, 100%); max-height: calc(100vh - 32px); background: var(--bg); border-radius: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; animation: pop .18s ease-out }
+.wizard { width: min(760px, 100%); max-height: calc(100vh - 32px); background: var(--bg); border-radius: 14px; box-shadow: var(--shadow-pop); display: flex; flex-direction: column; animation: pop .18s ease-out }
 .steps { list-style: none; margin: 0; padding: 12px 20px; display: flex; gap: 6px; border-bottom: 1px solid var(--line); flex-wrap: wrap }
 .steps li { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); padding-right: 14px }
 .steps span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--line); font-size: 12px }
@@ -258,7 +260,7 @@ label > input, label > select, label > textarea { color: var(--ink); font-weight
 
 /* ---------- avisos ---------- */
 .toasts { position: fixed; bottom: 18px; left: 50%; translate: -50% 0; display: grid; gap: 8px; z-index: 80; width: min(560px, calc(100% - 24px)) }
-.toast { background: #161816; color: #fff; padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow); display: flex; gap: 14px; align-items: center; justify-content: space-between; animation: pop .18s ease-out; font-size: 14px }
+.toast { background: #161816; color: #fff; padding: 10px 14px; border-radius: 10px; box-shadow: var(--shadow-pop); display: flex; gap: 14px; align-items: center; justify-content: space-between; animation: pop .18s ease-out; font-size: 14px }
 .toast.error { background: var(--hot) }
 .toast button { background: none; border: 1px solid rgb(255 255 255 / .4); color: #fff; border-radius: 6px; padding: 4px 10px; font: inherit; font-weight: 700; cursor: pointer }
 
@@ -478,7 +480,9 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 @media (max-width: 600px) { .calc-input, .calc-result { grid-template-columns: 1fr } }
 
 /* ---------- ventana centrada (nueva reserva) ---------- */
-.modal { width: min(640px, 100%); max-height: calc(100vh - 32px); background: var(--bg); border-radius: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; animation: pop .18s ease-out }
+.modal { width: min(640px, 100%); max-height: calc(100vh - 32px); background: var(--bg); border-radius: 14px; box-shadow: var(--shadow-pop); display: flex; flex-direction: column; overflow: hidden; animation: pop .18s ease-out }
+/* En oscuro, la ventana sube un tono sobre el fondo (además de la sombra) para despegarse de él. */
+.modal, .wizard { --bg: light-dark(#ffffff, #1a1d1b); --panel: light-dark(#f4f3ee, #222623); --line: light-dark(#e4e2da, #323833) }
 .modal > form { display: flex; flex-direction: column; min-height: 0 }
 .modal .dr-body { overflow: auto }
 
@@ -979,7 +983,7 @@ h2 .vip-tag { margin-left: 8px; font-size: 12px }
 .customer-box.blocked { border-color: var(--danger, #b42318) }
 .customer-alert { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #fde8e6; color: #8a1c12 }
 .holder-field { position: relative; display: grid; gap: 4px }
-.customer-results { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; margin: 2px 0 0; padding: 4px; list-style: none; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.15); max-height: 280px; overflow: auto }
+.customer-results { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; margin: 2px 0 0; padding: 4px; list-style: none; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-pop); max-height: 280px; overflow: auto }
 .customer-results button { width: 100%; text-align: left; background: none; border: 0; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: inherit; display: grid; gap: 2px }
 .customer-results button:hover, .customer-results button:focus-visible { background: var(--panel) }
 .customer-picked { margin: 0 }
@@ -1539,7 +1543,7 @@ dd.tone-good { color: #2e8b57 } dd.tone-warn { color: #d68910 } dd.tone-bad { co
 /* ---------- motor: venta cruzada ---------- */
 .bk-overlay { position: fixed; inset: 0; background: rgba(15, 18, 22, .55); display: grid; place-items: center; padding: 16px; z-index: 60; animation: bk-fade .15s ease-out }
 @keyframes bk-fade { from { opacity: 0 } }
-.bk-upsell { background: #fff; color: #1d1d1f; border-radius: 16px; width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 20px; display: grid; gap: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.3) }
+.bk-upsell { background: #fff; color: #1d1d1f; border-radius: 16px; width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 20px; display: grid; gap: 14px; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 4px 10px rgba(0,0,0,.14), 0 28px 70px rgba(0,0,0,.4) }
 .bk-upsell header { display: flex; gap: 12px; justify-content: space-between; align-items: start }
 .bk-upsell h2 { margin: 0 0 2px }
 .bk-upsell .bk-x { border: 0; background: none; font-size: 18px; cursor: pointer; color: inherit }
