@@ -11,6 +11,7 @@ use App\Modules\Channels\Models\ChannelConnection;
 use App\Modules\Channels\Models\ChannelEvent;
 use App\Modules\Channels\Models\ChannelMapping;
 use App\Modules\Channels\Models\ChannelPending;
+use App\Modules\Channels\SalesChannels;
 use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\UnitType;
 use App\Modules\Rates\Models\RatePlan;
@@ -67,6 +68,7 @@ class ChannelsController extends Controller
                         'pending' => ChannelPending::where('property_id', $p->id)->count(),
                     ] : null,
                     'rows' => $rows,
+                    'sales' => app(SalesChannels::class)->summary($p),
                     'events' => ChannelEvent::where('property_id', $p->id)->latest('updated_at')->orderByDesc('id')->limit(40)->get()->map(fn (ChannelEvent $e) => [
                         'id' => $e->id,
                         'at' => $e->updated_at->toIso8601String(),
@@ -218,6 +220,45 @@ class ChannelsController extends Controller
             'customer' => ['name' => trim("$first $last"), 'email' => Str::slug($first).'@example.com', 'phone' => null],
             'rooms' => $room ? [$room + ['arrival' => $arrival, 'departure' => $departure, 'adults' => 2, 'children' => 0, 'amount' => $amount]] : [],
         ];
+    }
+
+    /**
+     * Conectar un canal de venta. Con Channex de verdad devuelve su página de
+     * conexión (se abre dentro del PMS); en modo simulado basta el id en la OTA.
+     */
+    public function salesConnect(Request $request, Property $property, string $code, SalesChannels $sales): RedirectResponse
+    {
+        $label = SalesChannels::LIST[$code]['label'];
+        try {
+            if ($sales->simulated()) {
+                $id = $request->validate(['external_id' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/']], [
+                    'external_id.required' => __('Indica el id del alojamiento en :ota.', ['ota' => $label]),
+                ])['external_id'];
+                $sales->connectSimulated($property, $code, $id);
+
+                return back()->with('success', __(':ota conectado: sus reservas entran solas en el planning y recibe tus precios y disponibilidad.', ['ota' => $label]));
+            }
+            $url = $sales->connectUrl($property, $code, (string) $request->user()->name, app()->getLocale());
+        } catch (ChannelError $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('channel_iframe', ['code' => $code, 'label' => $label, 'url' => $url]);
+    }
+
+    /** Al cerrar la página de Channex: se trae el estado de cada canal. */
+    public function salesRefresh(Property $property, SalesChannels $sales): RedirectResponse
+    {
+        return $this->attempt(fn () => trans_choice('{0} Ningún canal de venta conectado todavía.|{1} 1 canal de venta conectado.|[2,*] :count canales de venta conectados.', $sales->refresh($property)));
+    }
+
+    public function salesDisconnect(Property $property, string $code, SalesChannels $sales): RedirectResponse
+    {
+        return $this->attempt(function () use ($property, $code, $sales) {
+            $sales->disconnect($property, $code);
+
+            return __(':ota desconectado: ya no recibe precios ni disponibilidad. Las reservas ya importadas se quedan.', ['ota' => SalesChannels::LIST[$code]['label']]);
+        });
     }
 
     private function connection(Property $property): ChannelConnection

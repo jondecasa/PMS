@@ -289,6 +289,10 @@ Route::middleware('tenant')->group(function () {
                 Route::post('enviar', 'push')->middleware('throttle:10,1');
                 Route::post('recibir', 'pull')->middleware('throttle:20,1');
                 Route::post('simular', 'simulate')->middleware('throttle:30,1');
+                // Canales de venta (Booking.com, Expedia…) conectados desde aquí.
+                Route::post('ventas/actualizar', 'salesRefresh')->middleware('throttle:20,1');
+                Route::post('ventas/{code}', 'salesConnect')->whereIn('code', array_keys(\App\Modules\Channels\SalesChannels::LIST))->middleware('throttle:10,1');
+                Route::delete('ventas/{code}', 'salesDisconnect')->whereIn('code', array_keys(\App\Modules\Channels\SalesChannels::LIST));
             });
             Route::post('equipo', [SettingsController::class, 'storeUser']);
             Route::put('equipo/{user}', [SettingsController::class, 'updateUser']);

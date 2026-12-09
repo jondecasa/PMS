@@ -1371,3 +1371,13 @@ label.extra-opt input { width: 18px; min-height: 0; flex: none; margin-top: 2px;
 .extra-opt .num { display: grid; gap: 2px; text-align: right; white-space: nowrap }
 .pay-box { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 16px 0; text-align: left }
 .pay-box p { margin: 0 0 10px }
+
+/* ---------- canales de venta ---------- */
+.sales-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px }
+.sales-tile { border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 8px; align-content: start; background: var(--panel) }
+.sales-tile.active { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)) }
+.sales-tile .grow { flex: 1; display: grid; gap: 4px }
+.sales-logo { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; font-size: 17px; flex: none }
+.sales-ask { display: grid; gap: 8px }
+.channex-modal { width: min(1100px, 100%); height: calc(100vh - 32px) }
+.channex-modal iframe { flex: 1; width: 100%; border: 0; background: #fff }

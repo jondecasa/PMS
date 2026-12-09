@@ -151,6 +151,8 @@ export interface Shared {
   demo_account: boolean
   flash: {
     id: string | null
+    /** Página de Channex para conectar un canal de venta. */
+    channel_iframe?: { code: string; label: string; url: string } | null
     success: string | null
     error: string | null
     undo: { id: string; unit_id: string; arrival: string; departure: string } | null

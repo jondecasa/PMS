@@ -1,6 +1,7 @@
-import { router, useForm } from '@inertiajs/react'
-import { useState } from 'react'
+import { Link, router, useForm, usePage } from '@inertiajs/react'
+import { useEffect, useState } from 'react'
 import { intlLocale, lazy, t, tn } from '../i18n'
+import { eur, type Shared } from '../lib'
 import { useUi } from './Layout'
 
 export interface ChannelRow {
@@ -13,8 +14,16 @@ export interface ChannelEventRow {
   id: string; at: string; direction: 'in' | 'out'; kind: string; status: 'ok' | 'error'
   message: string; attempts: number; reservation_id: string | null
 }
+/** Canal de venta (OTA) en un alojamiento. */
+export interface SalesChannelRow {
+  code: 'booking' | 'expedia' | 'airbnb' | 'agoda' | 'vrbo'; label: string; id_label: string
+  status: 'none' | 'active' | 'inactive'; title: string | null; external_id: string | null; connected_at: string | null
+  tariff: { percent: string; own_prices: boolean; commission: string } | null
+  stats: { reservations: number; revenue: string; upcoming: number } | null
+}
 export interface ChannelProperty {
   id: string; name: string
+  sales: SalesChannelRow[]
   connection: null | {
     channex_property_id: string; active: boolean; last_push_at: string | null; last_pull_at: string | null
     last_error: string | null; pending: number
@@ -60,6 +69,7 @@ export default function ChannelsSettings({ data }: { data: ChannelsData }) {
           ))}
         </div>
       )}
+      <SalesChannels key={`v-${p.id}`} p={p} simulated={data.simulated} />
       {p.connection
         ? <>
             <Status key={`s-${p.id}`} p={p} simulated={data.simulated} />
@@ -72,12 +82,110 @@ export default function ChannelsSettings({ data }: { data: ChannelsData }) {
   )
 }
 
+const BRAND: Record<SalesChannelRow['code'], { bg: string; fg: string; mark: string }> = {
+  booking: { bg: '#003580', fg: '#fff', mark: 'B.' },
+  expedia: { bg: '#fddb32', fg: '#1a2b49', mark: 'E' },
+  airbnb: { bg: '#ff385c', fg: '#fff', mark: 'A' },
+  agoda: { bg: '#5a2d82', fg: '#fff', mark: 'a' },
+  vrbo: { bg: '#245abc', fg: '#fff', mark: 'V' },
+}
+
+/**
+ * Canales de venta: cada OTA se conecta desde aquí. Con Channex de verdad se
+ * abre su página de conexión dentro del PMS; en modo simulado basta el id.
+ */
+function SalesChannels({ p, simulated }: { p: ChannelProperty; simulated: boolean }) {
+  const flash = usePage<Shared>().props.flash
+  const [iframe, setIframe] = useState<{ label: string; url: string } | null>(null)
+  useEffect(() => { if (flash.channel_iframe) setIframe(flash.channel_iframe) }, [flash.channel_iframe])
+  const closeIframe = () => { setIframe(null); router.post(`/configuracion/canales/${p.id}/ventas/actualizar`, {}, opts) }
+  const connected = p.sales.filter(s => s.status === 'active').length
+
+  return (
+    <div className="card">
+      <header>
+        <div>
+          <h3>{t('Canales de venta')} {connected > 0 && <span className="tag good">{tn(connected, ':n conectado', ':n conectados')}</span>}</h3>
+          <small className="muted">{t('Conecta tu cuenta de cada canal. Sus reservas entran solas en el planning y el canal recibe tus precios, disponibilidad y restricciones.')}</small>
+        </div>
+        {!simulated && p.connection && <button className="btn ghost sm" onClick={() => router.post(`/configuracion/canales/${p.id}/ventas/actualizar`, {}, opts)}>{t('Actualizar estado')}</button>}
+      </header>
+      <div className="sales-grid">
+        {p.sales.map(s => <SalesTile key={s.code} p={p} s={s} simulated={simulated} />)}
+      </div>
+      {!p.connection && <small className="muted">{t('Al conectar el primer canal, el alojamiento se da de alta en Channex con sus tipologías y tarifas.')}</small>}
+      {iframe && (
+        <div className="overlay center" onPointerDown={e => e.target === e.currentTarget && closeIframe()}>
+          <div className="modal channex-modal" role="dialog" aria-modal="true" aria-label={t('Conectar :ota', { ota: iframe.label })}>
+            <header className="dr-head">
+              <div><h2>{t('Conectar :ota', { ota: iframe.label })}</h2><p className="muted small">{t('Introduce los datos de tu cuenta en :ota y asocia tus habitaciones y tarifas. Al terminar, cierra esta ventana.', { ota: iframe.label })}</p></div>
+              <button className="btn ghost icon" aria-label={t('Cerrar')} onClick={closeIframe}>✕</button>
+            </header>
+            <iframe src={iframe.url} title={t('Conectar :ota', { ota: iframe.label })} />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function SalesTile({ p, s, simulated }: { p: ChannelProperty; s: SalesChannelRow; simulated: boolean }) {
+  const [asking, setAsking] = useState(false)
+  const [sure, setSure] = useState(false)
+  const f = useForm({ external_id: '' })
+  const b = BRAND[s.code]
+  const url = `/configuracion/canales/${p.id}/ventas/${s.code}`
+  const connect = () => (simulated ? setAsking(true) : f.post(url, opts))
+
+  return (
+    <div className={`sales-tile ${s.status}`}>
+      <div className="row gap">
+        <span className="sales-logo" style={{ background: b.bg, color: b.fg }} aria-hidden>{b.mark}</span>
+        <div className="grow">
+          <b>{s.label}</b>
+          <div>{s.status === 'active' ? <span className="tag good">{t('Conectado')}</span> : s.status === 'inactive' ? <span className="tag warn">{t('Desactivado')}</span> : <span className="tag">{t('Sin conectar')}</span>}</div>
+        </div>
+      </div>
+      {s.status !== 'none' && <small className="muted">{s.external_id ? `${s.id_label}: ${s.external_id}` : s.title}</small>}
+      {s.status !== 'none' && (
+        <small>
+          {s.tariff
+            ? <>{s.tariff.own_prices ? t('Precios propios') : Number(s.tariff.percent) ? t('Tarifa base :p %', { p: (Number(s.tariff.percent) > 0 ? '+' : '') + Number(s.tariff.percent) }) : t('Tarifa base')}{Number(s.tariff.commission) ? ` · ${t('comisión :p %', { p: Number(s.tariff.commission) })}` : ''}</>
+            : t('Tarifa base')}
+          {' · '}<Link href={`/configuracion/precios/tarifas?property=${p.id}`}>{t('Cambiar')}</Link>
+        </small>
+      )}
+      {s.stats && s.stats.reservations > 0 && (
+        <small className="muted">{tn(s.stats.reservations, ':n reserva en el último año', ':n reservas en el último año')} · {eur(Number(s.stats.revenue))}{s.stats.upcoming ? ` · ${tn(s.stats.upcoming, ':n próxima', ':n próximas')}` : ''}</small>
+      )}
+      {asking && s.status !== 'active' ? (
+        <form className="sales-ask" onSubmit={e => { e.preventDefault(); f.post(url, { ...opts, onSuccess: () => setAsking(false) }) }}>
+          <label>{t(':label en :ota', { label: s.id_label, ota: s.label })}
+            <input autoFocus value={f.data.external_id} onChange={e => f.setData('external_id', e.target.value.trim())} placeholder="1234567" />
+          </label>
+          {f.errors.external_id && <span className="err">{f.errors.external_id}</span>}
+          <div className="row gap"><button className="btn primary sm" disabled={f.processing || !f.data.external_id}>{t('Conectar')}</button><button type="button" className="btn ghost sm" onClick={() => setAsking(false)}>{t('Cancelar')}</button></div>
+        </form>
+      ) : (
+        <div className="row gap wrap">
+          {s.status !== 'active'
+            ? <button className="btn primary sm" disabled={f.processing} onClick={connect}>{f.processing ? t('Abriendo…') : t('Conectar')}</button>
+            : !simulated && <button className="btn ghost sm" disabled={f.processing} onClick={connect}>{t('Gestionar')}</button>}
+          {s.status === 'active' && (sure
+            ? <><button className="btn danger sm" onClick={() => router.delete(url, { ...opts, onFinish: () => setSure(false) })}>{t('Sí, desconectar')}</button><button className="btn ghost sm" onClick={() => setSure(false)}>{t('No')}</button></>
+            : <button className="btn ghost sm" onClick={() => setSure(true)}>{t('Desconectar')}</button>)}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Connect({ p }: { p: ChannelProperty }) {
   const [existing, setExisting] = useState(false)
   const f = useForm({ channex_property_id: '' })
   return (
     <form className="card" onSubmit={e => { e.preventDefault(); f.post(`/configuracion/canales/${p.id}`, opts) }}>
-      <header><h3>{t('Conectar :name', { name: p.name })}</h3></header>
+      <header><div><h3>{t('Conectar :name', { name: p.name })}</h3><small className="muted">{t('Avanzado: también se hace solo al conectar el primer canal de venta.')}</small></div></header>
       <p className="muted">{t('Se crea el alojamiento en Channex con un tipo de habitación por tipología y una tarifa por cada plan de tarifa. Después, en Channex, se conecta cada canal (Booking.com, Airbnb…) y se asocian sus habitaciones.')}</p>
       <label className="check"><input type="checkbox" checked={existing} onChange={e => setExisting(e.target.checked)} />{t('Ya lo tengo dado de alta en Channex')}</label>
       {existing && (
