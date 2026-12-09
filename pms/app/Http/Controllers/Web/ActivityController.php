@@ -41,6 +41,7 @@ class ActivityController extends Controller
         'login' => 'Entró',
         'login_failed' => 'Intento de entrada fallido',
         'logout' => 'Salió',
+        'demo_switch' => 'Cambió de usuario en la demo',
         'two_factor_failed' => 'Código de doble factor incorrecto',
         'two_factor_enabled' => 'Activó el doble factor',
         'two_factor_disabled' => 'Desactivó el doble factor',

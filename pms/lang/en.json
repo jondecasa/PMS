@@ -2720,5 +2720,8 @@
     "Continuar con la reserva": "Continue with the booking",
     "No, gracias": "No, thanks",
     "Foto de :name guardada.": "Photo of :name saved.",
-    "Foto de :name quitada.": "Photo of :name removed."
+    "Foto de :name quitada.": "Photo of :name removed.",
+    "Ver la aplicación como": "View the app as",
+    "Ahora eres :name (:role).": "You are now :name (:role).",
+    "Cambió de usuario en la demo": "Switched user in the demo"
 }

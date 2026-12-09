@@ -76,6 +76,8 @@ class DemoScenario
     {
         // Planes de tarifa antes de las reservas: una de cada tres, con desayuno.
         $this->enableBookingEngine();
+        // Temporadas y tarifas de ejemplo donde no hay (antes de las reservas: así ya salen con esos precios).
+        app(DemoPricing::class)->run();
         $breakfast = RatePlan::where('board', 'breakfast')->where('active', true)->pluck('id', 'property_id');
         $units = Unit::with('unitType')->bookable()->orderBy('property_id')->orderBy('sort')->get();
         $channels = ['direct', 'booking', 'airbnb', 'expedia'];

@@ -2,6 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Directory\Models\DirectoryTenant;
+use App\Models\User;
+use App\Modules\Access\Roles;
+use App\Modules\Demo\DemoScenario;
+use App\Modules\Messaging\Messaging;
 use App\Modules\Properties\PropertyAccess;
 use App\Tenancy\TenantContext;
 use Illuminate\Http\Request;
@@ -39,14 +44,20 @@ class HandleInertiaRequests extends Middleware
                 : [],
             // Aviso de impago de la suscripción, solo para quien puede resolverlo (propietario).
             'billing_alert' => fn () => $tenant && $request->user()?->isAdmin()
-                && \App\Directory\Models\DirectoryTenant::whereKey($tenant->id)->value('billing_status') === 'past_due',
+                && DirectoryTenant::whereKey($tenant->id)->value('billing_status') === 'past_due',
             // Cuenta de demostración regenerable (botón «Regenerar demo» para el propietario).
-            'demo' => fn () => $request->user()?->isAdmin() && \App\Modules\Demo\DemoScenario::allowed($tenant),
+            'demo' => fn () => $request->user()?->isAdmin() && DemoScenario::allowed($tenant),
             // Cuenta de demostración (para todos, también el check-in del huésped): documentos de ejemplo.
-            'demo_account' => fn () => \App\Modules\Demo\DemoScenario::allowed($tenant),
+            'demo_account' => fn () => DemoScenario::allowed($tenant),
+            // Cuenta demo: el equipo, para cambiar de usuario con el desplegable de la barra lateral.
+            'demo_users' => fn () => $request->user() && DemoScenario::allowed($tenant)
+                ? User::orderBy('id')->get(['id', 'name', 'role'])->map(fn ($u) => [
+                    'id' => $u->id, 'name' => $u->name, 'role' => __(Roles::ROLES[$u->role]['label'] ?? $u->role),
+                ])->all()
+                : [],
             // Mensajes de huéspedes sin leer (para el menú).
             'messages_unread' => fn () => $tenant && $request->user()?->can('frontdesk.view')
-                ? app(\App\Modules\Messaging\Messaging::class)->unread(app(PropertyAccess::class)->scopeIds($request)) : 0,
+                ? app(Messaging::class)->unread(app(PropertyAccess::class)->scopeIds($request)) : 0,
             'selected_property' => fn () => $request->user() && $tenant ? app(PropertyAccess::class)->selected($request) : null,
             'flash' => [
                 // Identificador único por aviso: Inertia conserva la referencia de props iguales,

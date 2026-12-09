@@ -561,7 +561,10 @@ Las cuentas de `DEMO_TENANTS` (por defecto `olivar` y `hostal-mar`) se pueden re
   - Parte de limpieza: unidades por limpiar y por revisar, tareas y notas.
   - Encuestas contestadas (alguna con nota baja), registro de emails a huéspedes (con un fallo), club de fidelización, tasa turística e INE.
   - Fotos de ejemplo en las unidades sin fotos y en los productos destacados.
-- **Qué conserva:** sociedades, alojamientos, tipologías, unidades, equipo y cuentas de cobro.
+  - Temporadas y tarifas de ejemplo en los alojamientos que no tienen (`DemoPricing`), copiadas de las de «Apartamentos El Pajar»: alta (Navidad, Semana Santa y verano), media y baja (otoño) para los próximos 13 meses, precio por tipología y temporada, recargo y comisión por canal, limpieza de 10 € por estancia y mínimo de 4 noches en agosto.
+  - Un usuario de cada perfil que falte en el equipo (gerente, recepción, limpieza, contabilidad), con contraseña `password`.
+- **Qué conserva:** sociedades, alojamientos, tipologías, unidades, equipo, cuentas de cobro y las temporadas y tarifas ya configuradas.
+- **Cambiar de usuario:** en una cuenta demo, la caja «Cuenta de demostración» de la barra lateral lleva, debajo del botón de regenerar, el desplegable «Ver la aplicación como». Sirve para entrar como cualquiera del equipo sin cerrar sesión y ver qué hace cada perfil. Lo ve todo el equipo (para poder volver), lleva a la pantalla de inicio de ese perfil y queda en el registro de actividad como «Cambió de usuario en la demo». Fuera de las cuentas demo, la ruta (`POST /demo/usuario`) da 404.
 - **Dónde funciona:** solo con `DEMO_RESET` activo, que por defecto lo está únicamente en `APP_ENV=local`. Nunca toca una cuenta que no esté en la lista.
 
 ## Idiomas (español e inglés)
