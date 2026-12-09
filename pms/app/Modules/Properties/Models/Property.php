@@ -28,7 +28,7 @@ class Property extends Model
     ];
 
     protected $guarded = ['id', 'tenant_id'];
-    protected $casts = ['auto_inspect_stayovers' => 'boolean', 'auto_inspect_last_run' => 'date', 'weekend_percent' => 'decimal:2', 'booking_enabled' => 'boolean', 'booking_deposit_percent' => 'integer', 'booking_design' => 'array', 'require_cash_shift' => 'boolean', 'tourist_tax' => 'array'];
+    protected $casts = ['auto_inspect_stayovers' => 'boolean', 'auto_inspect_last_run' => 'date', 'weekend_percent' => 'decimal:2', 'booking_enabled' => 'boolean', 'booking_deposit_percent' => 'integer', 'booking_design' => 'array', 'require_cash_shift' => 'boolean', 'tourist_tax' => 'array', 'ine_survey' => 'array'];
 
     protected static function booted(): void
     {

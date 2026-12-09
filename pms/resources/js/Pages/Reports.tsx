@@ -1,11 +1,11 @@
-import { router } from '@inertiajs/react'
+import { router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
 import { useUi } from '../components/Layout'
 import { CHANNELS, eur, fmtDay, fromIso, todayIso, type Channel } from '../lib'
 import { intlLocale, lazy, t } from '../i18n'
 
-type Report = 'ocupacion' | 'canales' | 'caja' | 'facturacion' | 'tasa'
+type Report = 'ocupacion' | 'canales' | 'caja' | 'facturacion' | 'tasa' | 'ine'
 interface Kpis { period: string | null; available: number; sold: number; occupancy: number; revenue: string; adr: string; revpar: string }
 interface Occupancy { rows: Kpis[]; totals: Kpis; group: 'day' | 'month' }
 interface ChannelRow { channel: Channel; reservations: number; nights: number; revenue: string; adr: string; share: number; cancelled: number }
@@ -21,14 +21,27 @@ interface Invoicing { rows: InvoiceRow[]; rates: string[]; totals: { base: strin
 interface TaxRow { id: string; reservation_id: string | null; code: string | null; holder: string | null; property: string | null; unit: string | null; arrival: string; departure: string; persons: number; exempt: number; taxable_nights: number; stays: number; rate: string | null; amount: string; invoiced: boolean }
 interface TaxSum { stays: number; persons: number; exempt: number; amount: string; invoiced: string }
 interface Tax { rows: TaxRow[]; by_property: (TaxSum & { property: string | null })[]; totals: TaxSum }
+interface IneSettings { address: string | null; type: string; category: string | null; registry: string; postal_code: string | null; municipality: string | null; phone: string | null; url: string | null; beds: number | null; staff_unpaid: number | null; staff_fixed: number | null; staff_temporary: number | null }
+interface IneResidence { code: string; kind: 'province' | 'country'; label: string; entries: number; nights: number }
+interface IneSurvey {
+  property_id: string; month: string; days: number; open_days: number
+  header: { rooms: number; beds: number; type: string; category: string | null }
+  residences: IneResidence[]
+  rooms: { day: number; extra_beds: number; double_double: number; double_single: number; other: number }[]
+  prices: { adr: string; revpar: string; segments: Record<string, { nights: number; adr: string; pct: string }> }
+  staff: { unpaid: number; fixed: number; temporary: number } | null
+  totals: { entries: number; nights: number; rooms: number; unknown: number; pending_arrivals: number }
+  settings: IneSettings; issues: string[]
+}
+interface Ine { properties: { id: string; name: string }[]; property: string | null; survey: IneSurvey | null; types: Record<string, string[]>; segments: Record<string, string>; can_settings: boolean }
 
 interface Props {
   report: Report; from: string; to: string
-  data: Occupancy | Channels | Cash | Invoicing | Tax
+  data: Occupancy | Channels | Cash | Invoicing | Tax | Ine
   methods: Record<string, string>; invoice_types: Record<string, string>
 }
 
-const TABS = lazy<Record<Report, string>>({ ocupacion: 'Ocupación, ADR y RevPAR', canales: 'Producción por canal', caja: 'Caja', facturacion: 'Facturación para la gestoría', tasa: 'Tasa turística' })
+const TABS = lazy<Record<Report, string>>({ ocupacion: 'Ocupación, ADR y RevPAR', canales: 'Producción por canal', caja: 'Caja', facturacion: 'Facturación para la gestoría', tasa: 'Tasa turística', ine: 'Encuesta del INE' })
 const STATUS = lazy<Record<string, string>>({ issued: 'Emitida', rectified: 'Rectificada', voided: 'Anulada' })
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -54,7 +67,8 @@ export default function Reports({ report, from, to, data, methods, invoice_types
   const [range, setRange] = useState({ from, to })
   const go = (params: Partial<{ report: Report; from: string; to: string }>) =>
     router.get('/informes', { report, ...range, ...params }, { preserveScroll: true, replace: true })
-  const csv = `/informes/${report}.csv?${new URLSearchParams({ from, to })}`
+  const ine = report === 'ine' ? (data as Ine) : null
+  const csv = `/informes/${report}.csv?${new URLSearchParams({ from, to, ...(ine?.property ? { property: ine.property } : {}) })}`
 
   return (
     <Layout title={t('Informes')} actions={<a className="btn ghost" href={csv} download>{t('Descargar para Excel')}</a>}>
@@ -66,7 +80,7 @@ export default function Reports({ report, from, to, data, methods, invoice_types
           ))}
         </div>
 
-        <form className="row gap wrap report-range" onSubmit={e => { e.preventDefault(); go({}) }}>
+        {report !== 'ine' && <form className="row gap wrap report-range" onSubmit={e => { e.preventDefault(); go({}) }}>
           <label>{t('Desde')}<input type="date" value={range.from} onChange={e => setRange(r => ({ ...r, from: e.target.value }))} /></label>
           <label>{t('Hasta')}<input type="date" value={range.to} min={range.from} onChange={e => setRange(r => ({ ...r, to: e.target.value }))} /></label>
           <button className="btn primary sm">{t('Ver')}</button>
@@ -76,13 +90,14 @@ export default function Reports({ report, from, to, data, methods, invoice_types
                 onClick={() => { setRange({ from: p.from, to: p.to }); go({ from: p.from, to: p.to }) }}>{p.label}</button>
             ))}
           </div>
-        </form>
+        </form>}
 
         {report === 'ocupacion' && <OccupancyReport d={data as Occupancy} />}
         {report === 'canales' && <ChannelsReport d={data as Channels} />}
         {report === 'caja' && <CashReport d={data as Cash} methods={methods} />}
         {report === 'facturacion' && <InvoicingReport d={data as Invoicing} types={invoice_types} />}
         {report === 'tasa' && <TaxReport d={data as Tax} />}
+        {ine && <IneReport d={ine} from={from} />}
       </section>
     </Layout>
   )
@@ -275,5 +290,139 @@ function TaxReport({ d }: { d: Tax }) {
         <tfoot><tr><th colSpan={3}>{t('Total')}</th><th className="num">{d.totals.persons}</th><th className="num">{d.totals.exempt}</th><th /><th className="num">{d.totals.stays}</th><th className="num">{eur(d.totals.amount)}</th></tr></tfoot>
       </table>
     </>
+  )
+}
+
+/** Encuesta de Ocupación Hotelera del INE: un alojamiento y un mes, con el fichero XML para IRIA. */
+function IneReport({ d, from }: { d: Ine; from: string }) {
+  const s = d.survey
+  const [month, setMonth] = useState(from.slice(0, 7))
+  const [open, setOpen] = useState(String(s?.open_days ?? ''))
+  const go = (params: Record<string, string>) => router.get('/informes', { report: 'ine', from: `${month}-01`, property: d.property ?? '', open_days: open, ...params }, { preserveScroll: true, replace: true })
+  if (!s) return <p className="muted">{t('No hay alojamientos.')}</p>
+  const xml = `/informes/ine/${s.property_id}.xml?${new URLSearchParams({ month: s.month, open_days: String(s.open_days) })}`
+  const blocked = s.issues.length > 0
+
+  return (
+    <>
+      <form className="row gap wrap report-range" onSubmit={e => { e.preventDefault(); go({}) }}>
+        {d.properties.length > 1 && (
+          <label>{t('Alojamiento')}
+            <select value={d.property ?? ''} onChange={e => go({ property: e.target.value })}>
+              {d.properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+        )}
+        <label>{t('Mes')}<input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label>
+        <label>{t('Días abierto')}<input inputMode="numeric" className="narrow" value={open} onChange={e => setOpen(e.target.value.replace(/\D/g, ''))} /></label>
+        <button className="btn primary sm">{t('Ver')}</button>
+        <a className={`btn sm ${blocked ? 'ghost disabled' : 'primary'}`} href={blocked ? undefined : xml} aria-disabled={blocked} download>{t('Descargar XML para el INE')}</a>
+      </form>
+
+      {blocked
+        ? <div className="banner warn-banner"><b>{t('Antes de enviarla:')}</b><ul>{s.issues.map(i => <li key={i}>{i}</li>)}</ul></div>
+        : <p className="muted small">{t('Sube el fichero en IRIA (iria.ine.es) → Encuesta de Ocupación Hotelera → «Enviar fichero XML», antes del día 5 del mes siguiente. Ya va validado con el esquema del INE.')}</p>}
+      {s.totals.unknown > 0 && <p className="small">{t(':n viajeros sin residencia registrada (reservas sin check-in completo) se cuentan en la provincia del establecimiento.', { n: s.totals.unknown })}</p>}
+      {s.totals.pending_arrivals > 0 && <p className="small">{t(':n reservas confirmadas del mes no llegaron a hacer el check-in: si fueron no shows, márcalas para que no cuenten.', { n: s.totals.pending_arrivals })}</p>}
+
+      <div className="kpis">
+        <Kpi label={t('Viajeros entrados')} value={String(s.totals.entries)} />
+        <Kpi label={t('Pernoctaciones')} value={String(s.totals.nights)} hint={t(':beds plazas', { beds: s.header.beds })} />
+        <Kpi label={t('Habitaciones ocupadas')} value={String(s.totals.rooms)} hint={t(':rooms habitaciones × :days días', { rooms: s.header.rooms, days: s.open_days })} />
+        <Kpi label={t('ADR sin IVA')} value={eur(s.prices.adr)} hint={t('RevPAR :amount', { amount: eur(s.prices.revpar) })} />
+      </div>
+
+      <div className="row gap wrap ine-cols">
+        <table className="data report">
+          <thead><tr><th>{t('Residencia')}</th><th>{t('Código')}</th><th className="num">{t('Viajeros')}</th><th className="num">{t('Pernoctaciones')}</th></tr></thead>
+          <tbody>
+            {s.residences.length === 0 && <tr><td colSpan={4} className="muted">{t('Sin viajeros este mes.')}</td></tr>}
+            {s.residences.map(r => (
+              <tr key={r.code}>
+                <td>{r.kind === 'province' ? r.label : (new Intl.DisplayNames([intlLocale()], { type: 'region' }).of(alpha2(r.code)) ?? r.code)}</td>
+                <td><small className="muted">{r.code}</small></td>
+                <td className="num">{r.entries}</td><td className="num">{r.nights}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr><th colSpan={2}>{t('Total')}</th><th className="num">{s.totals.entries}</th><th className="num">{s.totals.nights}</th></tr></tfoot>
+        </table>
+
+        <table className="data report">
+          <thead><tr><th>{t('Tipo de cliente')}</th><th className="num">{t('ADR sin IVA')}</th><th className="num">{t('% habitaciones')}</th></tr></thead>
+          <tbody>
+            {Object.entries(d.segments).map(([k, label]) => {
+              const seg = s.prices.segments[k]
+              return <tr key={k} className={seg.nights ? '' : 'dim-row'}><td>{label}</td><td className="num">{eur(seg.adr)}</td><td className="num">{pct(parseFloat(seg.pct))}</td></tr>
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">{t('El tipo de cliente sale del canal: directa → particulares, web propia → contratación en la web, Booking/Expedia/Airbnb → agencia on-line, grupos → grupos. El ADR es solo alojamiento, sin IVA.')}</p>
+
+      {d.can_settings && <IneSettingsForm key={s.property_id} propertyId={s.property_id} settings={s.settings} types={d.types} beds={s.header.beds} />}
+    </>
+  )
+}
+
+/** ISO alfa-3 → alfa-2 para mostrar el nombre del país (los más habituales; si no, el código). */
+const A3: Record<string, string> = { DEU: 'DE', FRA: 'FR', GBR: 'GB', ITA: 'IT', PRT: 'PT', NLD: 'NL', BEL: 'BE', CHE: 'CH', AUT: 'AT', IRL: 'IE', USA: 'US', CAN: 'CA', MEX: 'MX', ARG: 'AR', BRA: 'BR', CHN: 'CN', JPN: 'JP', SWE: 'SE', NOR: 'NO', DNK: 'DK', FIN: 'FI', POL: 'PL', RUS: 'RU', CZE: 'CZ', ROU: 'RO', MAR: 'MA', AUS: 'AU', KOR: 'KR', ISR: 'IL', COL: 'CO', CHL: 'CL', LUX: 'LU', GRC: 'GR', HUN: 'HU', UKR: 'UA', TUR: 'TR', IND: 'IN' }
+const alpha2 = (a3: string) => A3[a3] ?? a3
+
+function IneSettingsForm({ propertyId, settings, types, beds }: { propertyId: string; settings: IneSettings; types: Record<string, string[]>; beds: number }) {
+  const [open, setOpen] = useState(!settings.phone || !settings.category || !settings.address)
+  const num = (v: number | null) => v == null ? '' : String(v)
+  const f = useForm({ ...settings, address: settings.address ?? '', category: settings.category ?? '', postal_code: settings.postal_code ?? '', municipality: settings.municipality ?? '', phone: settings.phone ?? '', url: settings.url ?? '', beds: num(settings.beds), staff_unpaid: num(settings.staff_unpaid), staff_fixed: num(settings.staff_fixed), staff_temporary: num(settings.staff_temporary) })
+  const d = f.data
+  const digits = (k: 'beds' | 'staff_unpaid' | 'staff_fixed' | 'staff_temporary') => (e: React.ChangeEvent<HTMLInputElement>) => f.setData(k, e.target.value.replace(/\D/g, ''))
+  const save = (e: React.FormEvent) => {
+    e.preventDefault()
+    f.put(`/informes/ine/${propertyId}`, { preserveScroll: true, onSuccess: () => setOpen(false) })
+  }
+  const err = (k: keyof typeof f.errors) => f.errors[k] && <span className="err">{f.errors[k]}</span>
+
+  return (
+    <div className="card">
+      <header>
+        <div><h3>{t('Datos del establecimiento para el INE')}</h3><small className="muted">{t('Cabecera de la encuesta y personal ocupado')}</small></div>
+        {!open && <button className="btn ghost sm" onClick={() => setOpen(true)}>{t('Editar')}</button>}
+      </header>
+      {open && (
+        <form className="panel-form" onSubmit={save}>
+          <div className="row gap wrap">
+            <label>{t('Tipo')}
+              <select value={d.type} onChange={e => f.setData({ ...d, type: e.target.value, category: types[e.target.value]?.[0] ?? '' })}>
+                {Object.keys(types).map(k => <option key={k} value={k}>{k}</option>)}
+              </select>
+            </label>
+            <label>{t('Categoría')}
+              <select value={d.category} onChange={e => f.setData('category', e.target.value)}>
+                <option value="">—</option>
+                {(types[d.type] ?? []).map(c => <option key={c} value={c}>{c}</option>)}
+              </select>{err('category')}
+            </label>
+            <label>{t('N.º de registro')}<input value={d.registry} maxLength={50} onChange={e => f.setData('registry', e.target.value)} /></label>
+          </div>
+          <div className="row gap wrap">
+            <label>{t('Dirección')}<input value={d.address} maxLength={100} onChange={e => f.setData('address', e.target.value)} />{err('address')}</label>
+            <label>{t('Código postal')}<input inputMode="numeric" className="narrow" maxLength={5} value={d.postal_code} onChange={e => f.setData('postal_code', e.target.value.replace(/\D/g, ''))} />{err('postal_code')}</label>
+            <label>{t('Municipio')}<input value={d.municipality} maxLength={33} onChange={e => f.setData('municipality', e.target.value)} />{err('municipality')}</label>
+            <label>{t('Teléfono')}<input type="tel" value={d.phone} onChange={e => f.setData('phone', e.target.value)} />{err('phone')}</label>
+            <label>{t('Web')}<input type="url" value={d.url} placeholder="https://" onChange={e => f.setData('url', e.target.value)} />{err('url')}</label>
+          </div>
+          <div className="row gap wrap">
+            <label>{t('Plazas (sin supletorias)')}<input inputMode="numeric" className="narrow" value={d.beds} placeholder={String(beds)} onChange={digits('beds')} /></label>
+            <label>{t('Personal no remunerado')}<input inputMode="numeric" className="narrow" value={d.staff_unpaid} onChange={digits('staff_unpaid')} /></label>
+            <label>{t('Personal fijo')}<input inputMode="numeric" className="narrow" value={d.staff_fixed} onChange={digits('staff_fixed')} /></label>
+            <label>{t('Personal eventual')}<input inputMode="numeric" className="narrow" value={d.staff_temporary} onChange={digits('staff_temporary')} /></label>
+          </div>
+          <p className="small muted">{t('Las plazas, si no las indicas, son la suma de la capacidad de las unidades. El personal es el de este mes: si lo dejas vacío no se envía.')}</p>
+          <div className="row gap">
+            <button className="btn primary sm" disabled={f.processing}>{t('Guardar')}</button>
+            <button type="button" className="btn ghost sm" onClick={() => { f.reset(); setOpen(false) }}>{t('Cancelar')}</button>
+          </div>
+        </form>
+      )}
+    </div>
   )
 }

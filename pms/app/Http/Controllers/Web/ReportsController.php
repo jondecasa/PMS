@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Modules\IneSurvey\IneSurvey;
 use App\Modules\Invoicing\Models\Invoice;
+use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\PropertyAccess;
 use App\Modules\Reports\Reports;
 use App\Modules\Reservations\Models\Payment;
@@ -14,12 +16,12 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** Informes: ocupación, ADR y RevPAR; producción por canal; caja; facturación para la gestoría. */
+/** Informes: ocupación, ADR y RevPAR; producción por canal; caja; facturación para la gestoría; tasa turística; encuesta del INE. */
 class ReportsController extends Controller
 {
-    public const REPORTS = ['ocupacion', 'canales', 'caja', 'facturacion', 'tasa'];
+    public const REPORTS = ['ocupacion', 'canales', 'caja', 'facturacion', 'tasa', 'ine'];
 
-    public function __construct(private Reports $reports, private PropertyAccess $access) {}
+    public function __construct(private Reports $reports, private PropertyAccess $access, private IneSurvey $ine) {}
 
     public function index(Request $request): Response
     {
@@ -29,7 +31,7 @@ class ReportsController extends Controller
             'report' => $report,
             'from' => $from,
             'to' => $to,
-            'data' => $this->run($report, $this->access->scopeIds($request), $from, $to),
+            'data' => $this->run($report, $this->access->scopeIds($request), $from, $to, $request),
             'methods' => array_map(fn ($l) => __($l), Payment::METHODS),
             'invoice_types' => array_map(fn ($l) => __($l), Invoice::TYPES),
         ]);
@@ -41,7 +43,7 @@ class ReportsController extends Controller
         abort_unless(in_array($report, self::REPORTS, true), 404);
         $request->merge(['report' => $report]);
         [, $from, $to] = $this->params($request);
-        $data = $this->run($report, $this->access->scopeIds($request), $from, $to);
+        $data = $this->run($report, $this->access->scopeIds($request), $from, $to, $request);
         [$head, $rows] = $this->table($report, $data);
 
         return response()->streamDownload(function () use ($head, $rows) {
@@ -68,7 +70,7 @@ class ReportsController extends Controller
         // Por defecto: la caja de hoy, la facturación del mes pasado y el resto, el mes en curso.
         [$from, $to] = match ($report) {
             'caja' => [$today, $today],
-            'facturacion' => [$today->subMonthNoOverflow()->startOfMonth(), $today->subMonthNoOverflow()->endOfMonth()],
+            'facturacion', 'ine' => [$today->subMonthNoOverflow()->startOfMonth(), $today->subMonthNoOverflow()->endOfMonth()],
             'tasa' => [$today->startOfQuarter()->subQuarterNoOverflow(), $today->startOfQuarter()->subDay()], // trimestre pasado
             default => [$today->startOfMonth(), $today->endOfMonth()],
         };
@@ -81,7 +83,7 @@ class ReportsController extends Controller
         return [$report, $from, $to];
     }
 
-    private function run(string $report, array $ids, string $from, string $to): array
+    private function run(string $report, array $ids, string $from, string $to, Request $request): array
     {
         return match ($report) {
             'ocupacion' => $this->reports->occupancy($ids, $from, $to),
@@ -89,6 +91,7 @@ class ReportsController extends Controller
             'caja' => $this->reports->cash($ids, $from, $to),
             'facturacion' => $this->reports->invoices($ids, $from, $to),
             'tasa' => $this->reports->touristTax($ids, $from, $to),
+            'ine' => $this->ineData($request, $ids, $from),
         };
     }
 
@@ -142,6 +145,77 @@ class ReportsController extends Controller
                     [__('Total'), '', '', '', '', '', $d['totals']['persons'], $d['totals']['exempt'], '', $d['totals']['stays'], $d['totals']['amount'], ''],
                 ],
             ],
+            'ine' => [
+                [__('Residencia'), __('Código'), __('Viajeros'), __('Pernoctaciones')],
+                $d['survey'] ? [
+                    ...array_map(fn ($r) => [$r['label'], $r['code'], $r['entries'], $r['nights']], $d['survey']['residences']),
+                    [__('Total'), '', $d['survey']['totals']['entries'], $d['survey']['totals']['nights']],
+                ] : [],
+            ],
         };
+    }
+
+    /**
+     * Encuesta del INE: un alojamiento (el elegido, o el primero de los que ve) y un mes.
+     *
+     * @return array<string, mixed>
+     */
+    private function ineData(Request $request, array $ids, string $from): array
+    {
+        $properties = Property::whereIn('id', $ids)->orderBy('name')->get();
+        $property = $properties->firstWhere('id', $request->query('property')) ?? $properties->first();
+        $month = CarbonImmutable::parse($from);
+        $open = $request->integer('open_days') ?: null;
+
+        return [
+            'properties' => $properties->map(fn ($p) => ['id' => $p->id, 'name' => $p->name])->values(),
+            'property' => $property?->id,
+            'survey' => $property ? $this->ine->build($property, $month->year, $month->month, $open) : null,
+            'types' => IneSurvey::TYPES,
+            'segments' => array_map(fn ($s) => __($s[0]), IneSurvey::SEGMENTS),
+            'can_settings' => (bool) $request->user()?->can('settings'),
+        ];
+    }
+
+    /** El fichero XML de la encuesta del INE, para subirlo en IRIA. */
+    public function ineXml(Request $request, Property $property): \Illuminate\Http\Response
+    {
+        $this->access->assert($request->user(), $property->id);
+        $data = $request->validate(['month' => ['required', 'date_format:Y-m'], 'open_days' => ['nullable', 'integer', 'between:1,31']]);
+        $month = CarbonImmutable::parse($data['month'].'-01');
+        $survey = $this->ine->build($property, $month->year, $month->month, $data['open_days'] ?? null);
+        abort_if($survey['issues'] !== [], 422, implode(' ', $survey['issues']));
+
+        $name = sprintf('EOH_%s_%s.xml', preg_replace('/[^A-Za-z0-9]/', '', $survey['header']['registry']) ?: $property->booking_slug, $month->format('Y_m'));
+
+        return response($this->ine->xml($survey), 200, [
+            'Content-Type' => 'application/xml; charset=ISO-8859-1',
+            'Content-Disposition' => 'attachment; filename="'.$name.'"',
+        ]);
+    }
+
+    /** Datos del establecimiento para la encuesta (cabecera y personal). */
+    public function ineSettings(Request $request, Property $property): \Illuminate\Http\RedirectResponse
+    {
+        $this->access->assert($request->user(), $property->id);
+        $types = IneSurvey::TYPES;
+        $data = $request->validate([
+            'type' => ['required', Rule::in(array_keys($types))],
+            'category' => ['required', Rule::in($types[$request->input('type')] ?? [])],
+            'registry' => ['nullable', 'string', 'max:50'],
+            'address' => ['required', 'string', 'max:100'],
+            'postal_code' => ['required', 'regex:/^\d{5}$/'],
+            'municipality' => ['required', 'string', 'max:33'],
+            'phone' => ['required', 'string', 'regex:/^\+?[\d\s.-]{9,20}$/'],
+            'url' => ['nullable', 'url', 'max:100'],
+            'beds' => ['nullable', 'integer', 'min:1', 'max:9999'],
+            'staff_unpaid' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'staff_fixed' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'staff_temporary' => ['nullable', 'integer', 'min:0', 'max:9999'],
+        ]);
+        $data['registry'] ??= '';
+        $property->forceFill(['address' => $data['address'], 'ine_survey' => array_diff_key($data, ['address' => 1])])->save();
+
+        return back()->with('success', __('Datos para el INE guardados.'));
     }
 }
