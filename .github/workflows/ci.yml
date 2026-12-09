@@ -70,10 +70,16 @@ jobs:
           psql -h 127.0.0.1 -U postgres -d pms_test -c "CREATE EXTENSION btree_gist"
 
       - name: Tests (SQLite)
-        run: php artisan test
+        run: php artisan test --log-junit junit-sqlite.xml
 
       - name: Tests (PostgreSQL)
-        run: php artisan test --configuration=phpunit.pgsql.xml
+        run: php artisan test --configuration=phpunit.pgsql.xml --log-junit junit-pgsql.xml
+
+      - name: Fallos como anotaciones
+        if: failure()
+        run: |
+          php scripts/junit-annotations.php junit-sqlite.xml
+          php scripts/junit-annotations.php junit-pgsql.xml
 
   frontend:
     runs-on: ubuntu-latest
