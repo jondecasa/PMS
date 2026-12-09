@@ -1353,3 +1353,10 @@ tr.clickable { cursor: pointer }
 .tariff-grid td.linked b { display: block }
 .tariff-grid td.linked small { font-size: 11px }
 .margin-table td.bad { color: var(--hot) }
+/* Restricciones: estancia mínima (número) y cierres (borde izquierdo: llegadas; derecho: salidas). */
+.mgrid .day .min-n { position: absolute; right: 2px; bottom: 0; font-size: 10px; font-weight: 700; line-height: 1.2 }
+.mgrid .day.cta { border-left: 3px solid var(--hot) }
+.mgrid .day.ctd { border-right: 3px solid var(--hot) }
+.legend i.min-key { background: color-mix(in srgb, #e0a400 60%, var(--bg)) }
+.legend i.cta-key { border-left: 3px solid var(--hot); background: var(--bg); border-radius: 0 }
+.legend i.ctd-key { border-right: 3px solid var(--hot); background: var(--bg); border-radius: 0 }

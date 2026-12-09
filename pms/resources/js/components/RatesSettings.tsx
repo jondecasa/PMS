@@ -1,6 +1,6 @@
-import { router, useForm } from '@inertiajs/react'
+import { Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
-import { eur, fmtDay, fromIso } from '../lib'
+import { eur } from '../lib'
 import { lazy, t, tn } from '../i18n'
 
 export interface RatePlanRow {
@@ -8,11 +8,7 @@ export interface RatePlanRow {
   is_default: boolean; active: boolean; reservations: number
   online: boolean; description: string | null; cancel_days: number | null
 }
-export interface SeasonRow {
-  id: string; name: string; unit_type_id: string | null
-  min_stay: number | null; closed_to_arrival: boolean; closed_to_departure: boolean; starts_on: string; ends_on: string
-}
-export interface PropertyRates { id: string; name: string; weekend_percent: string; plans: RatePlanRow[]; seasons: SeasonRow[] }
+export interface PropertyRates { id: string; name: string; weekend_percent: string; plans: RatePlanRow[] }
 
 export const BOARDS: Record<string, string> = lazy({
   none: 'Solo alojamiento',
@@ -25,7 +21,6 @@ const Err = ({ m }: { m?: string }) => (m ? <span className="err">{m}</span> : n
 const opts = { preserveScroll: true, preserveState: true }
 const num = (v: string) => v.replace(',', '.')
 const signed = (p: string | number) => { const n = +p; return `${n > 0 ? '+' : ''}${n % 1 ? n.toFixed(1) : n} %` }
-const fmtDate = (iso: string) => fmtDay(fromIso(iso))
 
 /** Borrar en dos pasos, sin diálogo del navegador. */
 function DeleteButton({ url, label }: { url: string; label: string }) {
@@ -51,7 +46,12 @@ export default function RatesSettings({ rates, types }: { rates: PropertyRates[]
       )}
       <Weekend key={`w-${p.id}`} p={p} />
       <Plans key={`p-${p.id}`} p={p} />
-      <Seasons key={`s-${p.id}`} p={p} types={types} />
+      <div className="card">
+        <header>
+          <div><h3>{t('Restricciones por fechas')}</h3><small className="muted">{t('Estancia mínima y cierres a llegadas o salidas por periodos, en un calendario.')}</small></div>
+          <Link className="btn ghost sm" href={`/configuracion/precios/restricciones?property=${p.id}`}>{t('Abrir restricciones')}</Link>
+        </header>
+      </div>
     </section>
   )
 }
@@ -149,89 +149,6 @@ function PlanForm({ propertyId, plan, onDone }: { propertyId: string; plan: Rate
       </div>
       <label>{t('Texto para el huésped (opcional)')}<input value={f.data.description} maxLength={300} onChange={e => f.setData('description', e.target.value)} placeholder={t('Desayuno buffet de 8:00 a 11:00 incluido.')} /><Err m={f.errors.description} /></label>
       <small className="muted">{t('Ejemplos: «No reembolsable» con −10 %; «Con desayuno» con 12 € por persona y noche.')}</small>
-      <div className="row gap">
-        <button className="btn primary sm" disabled={f.processing}>{t('Guardar')}</button>
-        <button type="button" className="btn ghost sm" onClick={onDone}>{t('Cancelar')}</button>
-      </div>
-    </form>
-  )
-}
-
-// ---------- temporadas ----------
-
-function Seasons({ p, types }: { p: PropertyRates; types: { id: string; name: string }[] }) {
-  const [editing, setEditing] = useState<SeasonRow | 'new' | null>(null)
-  const typeName = (id: string | null) => (id ? types.find(ty => ty.id === id)?.name ?? '—' : t('Todas'))
-  return (
-    <div className="card">
-      <header>
-        <div><h3>{t('Restricciones por fechas')}</h3><small className="muted">{t('Estancia mínima y cierres a llegadas o salidas. Los precios por temporada están en Precios.')}</small></div>
-        <button className="btn ghost sm" onClick={() => setEditing('new')}>{t('Nueva restricción')}</button>
-      </header>
-      {editing && <SeasonForm key={editing === 'new' ? 'new' : editing.id} propertyId={p.id} season={editing === 'new' ? null : editing} types={types} onDone={() => setEditing(null)} />}
-      {p.seasons.length === 0 ? <p className="muted small">{t('Sin restricciones: se puede reservar cualquier noche.')}</p> : (
-        <table className="data">
-          <thead><tr><th>{t('Nombre')}</th><th>{t('Noches')}</th><th>{t('Tipología')}</th><th>{t('Restricciones')}</th><th /></tr></thead>
-          <tbody>
-            {p.seasons.map(s => (
-              <tr key={s.id}>
-                <td><b>{s.name}</b></td>
-                <td>{fmtDate(s.starts_on)} – {fmtDate(s.ends_on)}</td>
-                <td>{typeName(s.unit_type_id)}</td>
-                <td>{[
-                  s.min_stay ? tn(s.min_stay, 'Mínimo :n noche', 'Mínimo :n noches') : null,
-                  s.closed_to_arrival ? t('Sin llegadas') : null,
-                  s.closed_to_departure ? t('Sin salidas') : null,
-                ].filter(Boolean).join(' · ') || <span className="muted">—</span>}</td>
-                <td className="num">
-                  <button className="btn ghost sm" onClick={() => setEditing(s)}>{t('Editar')}</button>
-                  <DeleteButton url={`/configuracion/tarifas/temporadas/${s.id}`} label={t('Borrar :name', { name: s.name })} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
-  )
-}
-
-function SeasonForm({ propertyId, season, types, onDone }: { propertyId: string; season: SeasonRow | null; types: { id: string; name: string }[]; onDone: () => void }) {
-  const f = useForm({
-    property_id: propertyId, name: season?.name ?? '', unit_type_id: season?.unit_type_id ?? '',
-    starts_on: season?.starts_on ?? '', ends_on: season?.ends_on ?? '',
-    min_stay: season?.min_stay ? String(season.min_stay) : '',
-    closed_to_arrival: season?.closed_to_arrival ?? false, closed_to_departure: season?.closed_to_departure ?? false,
-  })
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const o = { ...opts, onSuccess: onDone }
-    if (season) {
-      f.transform(({ property_id: _, ...d }) => d)
-      f.put(`/configuracion/tarifas/temporadas/${season.id}`, o)
-    } else {
-      f.post('/configuracion/tarifas/temporadas', o)
-    }
-  }
-  return (
-    <form className="panel-form inline" onSubmit={submit}>
-      <h3>{season ? t('Editar :name', { name: season.name }) : t('Nueva restricción')}</h3>
-      <div className="grid2">
-        <label>{t('Nombre')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('Verano, Semana Santa, Feria…')} autoFocus /><Err m={f.errors.name} /></label>
-        <label>{t('Tipología')}
-          <select value={f.data.unit_type_id} onChange={e => f.setData('unit_type_id', e.target.value)}>
-            <option value="">{t('Todas')}</option>
-            {types.map(ty => <option key={ty.id} value={ty.id}>{ty.name}</option>)}
-          </select>
-        </label>
-        <label>{t('Primera noche')}<input type="date" value={f.data.starts_on} onChange={e => f.setData('starts_on', e.target.value)} /><Err m={f.errors.starts_on} /></label>
-        <label>{t('Última noche')}<input type="date" value={f.data.ends_on} min={f.data.starts_on || undefined} onChange={e => f.setData('ends_on', e.target.value)} /><Err m={f.errors.ends_on} /></label>
-        <label>{t('Estancia mínima (noches)')}<input type="number" min={1} max={60} value={f.data.min_stay} onChange={e => f.setData('min_stay', e.target.value)} placeholder={t('Sin mínimo')} /><Err m={f.errors.min_stay} /></label>
-        <span />
-        <label className="check"><input type="checkbox" checked={f.data.closed_to_arrival} onChange={e => f.setData('closed_to_arrival', e.target.checked)} /><span>{t('Cerrado a llegadas')}</span></label>
-        <label className="check"><input type="checkbox" checked={f.data.closed_to_departure} onChange={e => f.setData('closed_to_departure', e.target.checked)} /><span>{t('Cerrado a salidas')}</span></label>
-      </div>
-      <small className="muted">{t('La estancia mínima y el cierre a llegadas cuentan según el día de llegada; el cierre a salidas, según el de salida. Recepción puede saltárselas al reservar.')}</small>
       <div className="row gap">
         <button className="btn primary sm" disabled={f.processing}>{t('Guardar')}</button>
         <button type="button" className="btn ghost sm" onClick={onDone}>{t('Cancelar')}</button>

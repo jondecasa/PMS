@@ -11,6 +11,7 @@ use App\Modules\Rates\Models\ChannelTariff;
 use App\Modules\Rates\Models\DailyRate;
 use App\Modules\Rates\Models\PriceSeason;
 use App\Modules\Rates\Models\PriceSeasonDay;
+use App\Modules\Rates\Models\RateSeason;
 use App\Modules\Rates\Models\TariffPrice;
 use App\Modules\Rates\Models\UnitCost;
 use App\Modules\Rates\Tariffs;
@@ -261,6 +262,149 @@ class PricesController extends Controller
         $cost->delete();
 
         return back()->with('success', __('Coste borrado.'));
+    }
+
+    // ---------- Restricciones ----------
+
+    /**
+     * Calendario de restricciones: estancia mínima y cierres a llegadas o
+     * salidas por periodos (rate_seasons). Si se solapan, cada día manda la
+     * estancia mínima más alta y basta un cierre.
+     */
+    public function restrictions(Request $request): Response
+    {
+        $p = $this->property($request);
+        $data = $request->validate(['year' => ['nullable', 'integer', 'between:2000,2100'], 'type' => ['nullable', 'uuid']]);
+        $year = (int) ($data['year'] ?? now()->year);
+        $type = $data['type'] ?? null;
+        $from = "{$year}-01-01";
+        $to = "{$year}-12-31";
+
+        $periods = RateSeason::where('property_id', $p->id)->orderBy('starts_on')->orderBy('ends_on')->get();
+        $days = [];
+        foreach ($periods as $r) {
+            // Con una tipología elegida, las suyas y las de todas; sin elegir, solo las de todas.
+            if ($r->unit_type_id !== null && $r->unit_type_id !== $type) {
+                continue;
+            }
+            $start = max($r->starts_on->toDateString(), $from);
+            $end = min($r->ends_on->toDateString(), $to);
+            for ($d = CarbonImmutable::parse($start); $d->toDateString() <= $end; $d = $d->addDay()) {
+                $k = $d->toDateString();
+                $cur = $days[$k] ?? ['min' => 1, 'cta' => false, 'ctd' => false];
+                $days[$k] = [
+                    'min' => max($cur['min'], (int) ($r->min_stay ?? 1)),
+                    'cta' => $cur['cta'] || $r->closed_to_arrival,
+                    'ctd' => $cur['ctd'] || $r->closed_to_departure,
+                ];
+            }
+        }
+
+        return Inertia::render('Prices/Restrictions', [
+            ...$this->common($request, $p),
+            'year' => $year,
+            'today' => now()->toDateString(),
+            'type' => $type,
+            'days' => (object) $days,
+            'periods' => $periods->map(fn (RateSeason $r) => [
+                ...$r->only('id', 'name', 'unit_type_id', 'min_stay', 'closed_to_arrival', 'closed_to_departure'),
+                'starts_on' => $r->starts_on->toDateString(), 'ends_on' => $r->ends_on->toDateString(),
+            ])->values(),
+        ]);
+    }
+
+    public function storeRestriction(Request $request): RedirectResponse
+    {
+        $data = $this->restrictionData($request);
+        $this->assertProperty($request, $data['property_id']);
+        RateSeason::create($data);
+
+        return back()->with('success', __('Restricción guardada.'));
+    }
+
+    public function updateRestriction(Request $request, RateSeason $restriction): RedirectResponse
+    {
+        $this->assertProperty($request, $restriction->property_id);
+        $restriction->update(collect($this->restrictionData($request, $restriction))->except('property_id')->all());
+
+        return back()->with('success', __('Restricción guardada.'));
+    }
+
+    public function destroyRestriction(Request $request, RateSeason $restriction): RedirectResponse
+    {
+        $this->assertProperty($request, $restriction->property_id);
+        $restriction->delete();
+
+        return back()->with('success', __('Restricción borrada.'));
+    }
+
+    /**
+     * Quita las restricciones de unos días: los periodos que caen dentro se
+     * borran y los que los pisan se recortan (o se parten en dos).
+     */
+    public function clearRestrictions(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'property_id' => ['required', 'uuid'],
+            'unit_type_id' => ['nullable', 'uuid'],
+            'from' => ['required', 'date_format:Y-m-d'],
+            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+        $p = $this->assertProperty($request, $data['property_id']);
+        $from = CarbonImmutable::parse($data['from']);
+        $to = CarbonImmutable::parse($data['to']);
+        $type = $data['unit_type_id'] ?? null;
+
+        $n = 0;
+        DB::transaction(function () use ($p, $from, $to, $type, &$n) {
+            $hit = RateSeason::where('property_id', $p->id)
+                ->where(fn ($q) => $type ? $q->where('unit_type_id', $type) : $q->whereNull('unit_type_id'))
+                ->whereDate('starts_on', '<=', $to->toDateString())->whereDate('ends_on', '>=', $from->toDateString())->get();
+            foreach ($hit as $r) {
+                $n++;
+                $left = $r->starts_on->lt($from);
+                $right = $r->ends_on->gt($to);
+                if ($left && $right) {
+                    $r->replicate()->fill(['starts_on' => $to->addDay()->toDateString()])->save();
+                }
+                if ($left) {
+                    $r->update(['ends_on' => $from->subDay()->toDateString()]);
+                } elseif ($right) {
+                    $r->update(['starts_on' => $to->addDay()->toDateString()]);
+                } else {
+                    $r->delete();
+                }
+            }
+        });
+
+        return back()->with('success', $n ? __('Restricciones quitadas de esos días.') : __('Esos días no tenían restricciones.'));
+    }
+
+    private function restrictionData(Request $request, ?RateSeason $restriction = null): array
+    {
+        $data = $request->validate([
+            'property_id' => [$restriction ? 'prohibited' : 'required', 'uuid'],
+            'unit_type_id' => ['nullable', 'uuid', fn ($a, $v, $fail) => UnitType::whereKey($v)->exists() || $fail(__('No existe.'))],
+            'name' => ['nullable', 'string', 'max:80'],
+            'starts_on' => ['required', 'date_format:Y-m-d'],
+            'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
+            'min_stay' => ['nullable', 'integer', 'min:1', 'max:60'],
+            'closed_to_arrival' => ['boolean'],
+            'closed_to_departure' => ['boolean'],
+        ], [], ['min_stay' => __('noches mínimas'), 'ends_on' => __('hasta')]);
+        $min = ($data['min_stay'] ?? 1) > 1 ? (int) $data['min_stay'] : null;
+        $cta = (bool) ($data['closed_to_arrival'] ?? false);
+        $ctd = (bool) ($data['closed_to_departure'] ?? false);
+        if (! $min && ! $cta && ! $ctd) {
+            throw ValidationException::withMessages(['min_stay' => __('Pon una estancia mínima de 2 noches o más, o cierra a llegadas o salidas.')]);
+        }
+
+        return [
+            ...collect($data)->only('property_id', 'starts_on', 'ends_on')->all(),
+            'unit_type_id' => $data['unit_type_id'] ?? null,
+            'name' => trim((string) ($data['name'] ?? '')) ?: ($min ? __('Mínimo :n noches', ['n' => $min]) : __('Cierre')),
+            'min_stay' => $min, 'closed_to_arrival' => $cta, 'closed_to_departure' => $ctd,
+        ];
     }
 
     // ---------- comunes ----------

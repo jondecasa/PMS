@@ -168,19 +168,18 @@ class RatesTest extends TestCase
         $this->delete($this->url("/configuracion/tarifas/planes/{$plans['Estándar']->id}"))->assertSessionHas('success');
 
         $season = ['property_id' => $pid, 'name' => 'Verano', 'starts_on' => '2027-07-01', 'ends_on' => '2027-08-31', 'min_stay' => 2];
-        $this->post($this->url('/configuracion/tarifas/temporadas'), $season)->assertSessionHasNoErrors();
-        $this->post($this->url('/configuracion/tarifas/temporadas'), ['ends_on' => '2027-06-01'] + $season)->assertSessionHasErrors('ends_on');
+        $this->post($this->url('/configuracion/precios/restricciones'), $season)->assertSessionHasNoErrors();
+        $this->post($this->url('/configuracion/precios/restricciones'), ['ends_on' => '2027-06-01'] + $season)->assertSessionHasErrors('ends_on');
         $s = $this->in(fn () => RateSeason::sole());
         $this->assertSame(2, $s->min_stay);
 
-        $this->put($this->url("/configuracion/tarifas/temporadas/{$s->id}"), ['name' => 'Verano', 'starts_on' => '2027-07-01', 'ends_on' => '2027-08-31', 'closed_to_arrival' => true])->assertSessionHasNoErrors();
+        $this->put($this->url("/configuracion/precios/restricciones/{$s->id}"), ['name' => 'Verano', 'starts_on' => '2027-07-01', 'ends_on' => '2027-08-31', 'closed_to_arrival' => true])->assertSessionHasNoErrors();
         $s = $this->in(fn () => $s->fresh());
         $this->assertSame([null, true], [$s->min_stay, $s->closed_to_arrival]);
 
         $this->put($this->url("/configuracion/tarifas/alojamiento/{$pid}"), ['weekend_percent' => 15])->assertSessionHasNoErrors();
         $this->get($this->url('/configuracion'))->assertInertia(fn ($p) => $p
             ->where('rates.0.weekend_percent', '15.00')
-            ->has('rates.0.seasons', 1)
             ->where('rates.0.plans.0.name', 'Desayuno'));
     }
 

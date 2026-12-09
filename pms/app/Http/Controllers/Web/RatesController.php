@@ -8,7 +8,6 @@ use App\Modules\Properties\Models\Unit;
 use App\Modules\Properties\Models\UnitType;
 use App\Modules\Properties\PropertyAccess;
 use App\Modules\Rates\Models\RatePlan;
-use App\Modules\Rates\Models\RateSeason;
 use App\Modules\Rates\RateEngine;
 use App\Modules\Reservations\Models\Reservation;
 use Illuminate\Http\JsonResponse;
@@ -102,27 +101,6 @@ class RatesController extends Controller
         return back()->with('success', __('Plan de tarifa borrado.'));
     }
 
-    public function storeSeason(Request $request): RedirectResponse
-    {
-        RateSeason::create($this->seasonData($request));
-
-        return back()->with('success', __('Temporada creada.'));
-    }
-
-    public function updateSeason(Request $request, RateSeason $season): RedirectResponse
-    {
-        $season->update($this->seasonData($request, $season));
-
-        return back()->with('success', __('Temporada guardada.'));
-    }
-
-    public function destroySeason(RateSeason $season): RedirectResponse
-    {
-        $season->delete();
-
-        return back()->with('success', __('Temporada borrada.'));
-    }
-
     private function planData(Request $request, ?RatePlan $plan = null): array
     {
         $data = $request->validate([
@@ -158,28 +136,6 @@ class RatesController extends Controller
         } elseif (! RatePlan::where('property_id', $plan->property_id)->where('is_default', true)->exists()) {
             $this->rates->plans($plan->property_id)->first()?->forceFill(['is_default' => true])->save();
         }
-    }
-
-    private function seasonData(Request $request, ?RateSeason $season = null): array
-    {
-        $data = $request->validate([
-            'property_id' => [$season ? 'prohibited' : 'required', 'uuid', $this->owned(Property::class)],
-            'unit_type_id' => ['nullable', 'uuid', $this->owned(UnitType::class)],
-            'name' => ['required', 'string', 'max:80'],
-            'starts_on' => ['required', 'date_format:Y-m-d'],
-            'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
-            'min_stay' => ['nullable', 'integer', 'min:1', 'max:60'],
-            'closed_to_arrival' => ['sometimes', 'nullable', 'boolean'],
-            'closed_to_departure' => ['sometimes', 'nullable', 'boolean'],
-        ]);
-
-        return [
-            ...collect($data)->only('property_id', 'name', 'starts_on', 'ends_on')->all(),
-            'unit_type_id' => $data['unit_type_id'] ?? null,
-            'min_stay' => $data['min_stay'] ?? null,
-            'closed_to_arrival' => $request->boolean('closed_to_arrival'),
-            'closed_to_departure' => $request->boolean('closed_to_departure'),
-        ];
     }
 
     /** Existe en la cuenta del cliente (los modelos ya van filtrados por cliente). */
