@@ -96,6 +96,7 @@ export interface ReservationDetail extends Reservation {
   balance: string
   locale: 'es' | 'en' | null
   emails: GuestEmailLog[]
+  whatsapp: WhatsAppData
   payments: { id: string; amount: string; method: string; method_label: string; note: string | null; user: string | null; paid_at: string }[]
   unit: { id: string; name: string; unit_type: { name: string; capacity: number } }
   guests: { id: string; first_name: string; last_name: string; document_type: string; nationality: string; is_holder: boolean }[]
@@ -106,6 +107,12 @@ export interface GuestEmailLog {
   id: string; kind: GuestEmailKind; manual: boolean; to: string | null; subject: string | null
   status: 'sent' | 'failed' | 'skipped'; error: string | null; user: string | null; at: string
 }
+
+export interface WhatsAppMessage {
+  id: string; direction: 'out' | 'in'; kind: GuestEmailKind | null; manual: boolean; body: string | null
+  status: 'sent' | 'delivered' | 'read' | 'failed' | 'skipped' | 'received'; error: string | null; user: string | null; at: string
+}
+export interface WhatsAppData { phone: string | null; configured: boolean; templates: GuestEmailKind[]; window_open: boolean; messages: WhatsAppMessage[] }
 
 /** Emails al huésped: nombre de cada tipo. */
 export const GUEST_EMAIL_KINDS: Record<GuestEmailKind, string> = lazy({

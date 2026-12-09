@@ -55,4 +55,12 @@ return [
         'horizon' => (int) env('CHANNEX_HORIZON_DAYS', 365),
     ],
 
+    // WhatsApp Cloud API (Meta). El token de cada número lo guarda cada alojamiento;
+    // aquí va lo de la app de Meta de la plataforma, que recibe el webhook.
+    'whatsapp' => [
+        'base_url' => env('WHATSAPP_BASE_URL', 'https://graph.facebook.com/v21.0'),
+        'app_secret' => env('WHATSAPP_APP_SECRET'),     // firma X-Hub-Signature-256 de los avisos
+        'verify_token' => env('WHATSAPP_VERIFY_TOKEN'), // el que se escribe al dar de alta el webhook en Meta
+    ],
+
 ];

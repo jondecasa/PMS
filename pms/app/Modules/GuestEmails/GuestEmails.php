@@ -11,6 +11,7 @@ use App\Modules\Reservations\Actions\OnlineCheckin;
 use App\Modules\Reservations\Models\Reservation;
 use App\Support\Locale;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Mail;
 
 /**
@@ -53,6 +54,11 @@ class GuestEmails
         } finally {
             self::$muted = $prev;
         }
+    }
+
+    public static function isMuted(): bool
+    {
+        return self::$muted;
     }
 
     /** Textos por defecto, en español: son también las claves de traducción. */
@@ -110,13 +116,27 @@ class GuestEmails
      */
     public function render(Reservation $r, string $kind, ?array $template = null, bool $preview = false): array
     {
+        $template ??= $this->template($r->property_id, $kind, self::localeOf($r));
+        [$values, $link] = $this->values($r, str_contains($template['body'], '{enlace_checkin}'), $preview);
+        $replace = fn (string $text) => strtr($text, collect($values)->mapWithKeys(fn ($v, $k) => ['{'.$k.'}' => (string) $v])->all());
+
+        return ['subject' => $replace($template['subject']), 'body' => $replace($template['body']), 'checkin_link' => $link];
+    }
+
+    /**
+     * Valor de cada marcador para una reserva (también para WhatsApp). Solo con
+     * $withLink se genera el enlace del check-in online.
+     *
+     * @return array{0: array<string, string>, 1: bool} valores y si lleva un enlace de check-in nuevo
+     */
+    public function values(Reservation $r, bool $withLink = false, bool $preview = false): array
+    {
         $locale = self::localeOf($r);
-        $template ??= $this->template($r->property_id, $kind, $locale);
         $r->loadMissing('property', 'unit.unitType');
         $p = $r->property;
 
         $link = null;
-        if (str_contains($template['body'], '{enlace_checkin}')) {
+        if ($withLink) {
             $link = match (true) {
                 (bool) $r->online_checkin_at => __('(Ya has hecho el check-in online: no tienes que hacer nada más).', [], $locale),
                 $preview => url('/checkin/').'/…',
@@ -142,9 +162,8 @@ class GuestEmails
             'enlace_checkin' => $link ?? '',
             'enlace_resena' => (string) $p->review_url,
         ];
-        $replace = fn (string $text) => strtr($text, collect($values)->mapWithKeys(fn ($v, $k) => ['{'.$k.'}' => (string) $v])->all());
 
-        return ['subject' => $replace($template['subject']), 'body' => $replace($template['body']), 'checkin_link' => (bool) $link && ! $preview && ! $r->online_checkin_at];
+        return [array_map('strval', $values), (bool) $link && ! $preview && ! $r->online_checkin_at];
     }
 
     /** Envía ya un tipo de email a una reserva y lo apunta. */
@@ -207,23 +226,7 @@ class GuestEmails
             if (! $rule->enabled || $now->hour < $rule->send_hour) {
                 continue;
             }
-            $q = Reservation::where('property_id', $p->id)->whereNotNull('holder_email');
-            if ($kind === 'review') {
-                // Las salidas de hace N días (con dos de margen por si el servidor estuvo parado).
-                $q->where('status', Reservation::CHECKED_OUT)
-                    ->whereDate('departure', '>=', $today->subDays($rule->offset_days + 2)->toDateString())
-                    ->whereDate('departure', '<=', $today->subDays($rule->offset_days)->toDateString());
-            } else {
-                // Llegadas de aquí a N días: una reserva hecha tarde también lo recibe.
-                $q->whereIn('status', $kind === 'arrival' ? Reservation::BLOCKING : [Reservation::CONFIRMED])
-                    ->whereDate('arrival', '>=', $today->addDays($kind === 'reminder' ? 1 : 0)->toDateString())
-                    ->whereDate('arrival', '<=', $today->addDays($rule->offset_days)->toDateString());
-            }
-            if (! $rule->include_channels) {
-                $q->whereIn('channel', Reservation::OWN_CHANNELS);
-            }
-
-            foreach ($q->get() as $r) {
+            foreach ($this->due($p, $kind, $rule, $today)->whereNotNull('holder_email')->get() as $r) {
                 if ($this->alreadyDone($r->id, $kind)) {
                     continue;
                 }
@@ -234,6 +237,28 @@ class GuestEmails
         }
 
         return $sent;
+    }
+
+    /** Reservas a las que les toca hoy un tipo de mensaje (email o WhatsApp), según su regla. */
+    public function due(Property $p, string $kind, GuestEmailRule $rule, CarbonImmutable $today): Builder
+    {
+        $q = Reservation::where('property_id', $p->id);
+        if ($kind === 'review') {
+            // Las salidas de hace N días (con dos de margen por si el servidor estuvo parado).
+            $q->where('status', Reservation::CHECKED_OUT)
+                ->whereDate('departure', '>=', $today->subDays($rule->offset_days + 2)->toDateString())
+                ->whereDate('departure', '<=', $today->subDays($rule->offset_days)->toDateString());
+        } else {
+            // Llegadas de aquí a N días: una reserva hecha tarde también lo recibe.
+            $q->whereIn('status', $kind === 'arrival' ? Reservation::BLOCKING : [Reservation::CONFIRMED])
+                ->whereDate('arrival', '>=', $today->addDays($kind === 'reminder' ? 1 : 0)->toDateString())
+                ->whereDate('arrival', '<=', $today->addDays($rule->offset_days)->toDateString());
+        }
+        if (! $rule->include_channels) {
+            $q->whereIn('channel', Reservation::OWN_CHANNELS);
+        }
+
+        return $q;
     }
 
     /** Ya enviado (o descartado), o demasiados fallos. */
