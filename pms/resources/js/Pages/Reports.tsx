@@ -1,11 +1,16 @@
 import { router, useForm } from '@inertiajs/react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import Layout from '../components/Layout'
 import { useUi } from '../components/Layout'
 import { CHANNELS, eur, fmtDay, fromIso, todayIso, type Channel } from '../lib'
-import { intlLocale, lazy, t } from '../i18n'
+import { intlLocale, lazy, t, tn } from '../i18n'
 
-type Report = 'ocupacion' | 'canales' | 'caja' | 'facturacion' | 'tasa' | 'ine'
+type Report = 'ocupacion' | 'canales' | 'regimen' | 'caja' | 'facturacion' | 'tasa' | 'ine'
+type Meal = 'breakfast' | 'lunch' | 'dinner'
+type AC = [number, number]
+interface BoardRow { date: string; guests: AC; breakfast: AC; lunch: AC; dinner: AC }
+interface BoardItem { reservation_id: string; code: string; holder: string; property: string; unit: string | null; board: string; plan: string | null; adults: number; children: number; meals: Partial<Record<Meal, AC>> }
+interface Board { rows: BoardRow[]; totals: Omit<BoardRow, 'date'>; detail: Record<string, BoardItem[]> | null; boards: Record<string, string> }
 interface Kpis { period: string | null; available: number; sold: number; occupancy: number; revenue: string; adr: string; revpar: string }
 interface Occupancy { rows: Kpis[]; totals: Kpis; group: 'day' | 'month' }
 interface ChannelRow { channel: Channel; reservations: number; nights: number; revenue: string; adr: string; share: number; cancelled: number }
@@ -37,17 +42,26 @@ interface Ine { properties: { id: string; name: string }[]; property: string | n
 
 interface Props {
   report: Report; from: string; to: string
-  data: Occupancy | Channels | Cash | Invoicing | Tax | Ine
+  data: Occupancy | Channels | Board | Cash | Invoicing | Tax | Ine
   methods: Record<string, string>; invoice_types: Record<string, string>
 }
 
-const TABS = lazy<Record<Report, string>>({ ocupacion: 'Ocupación, ADR y RevPAR', canales: 'Producción por canal', caja: 'Caja', facturacion: 'Facturación para la gestoría', tasa: 'Tasa turística', ine: 'Encuesta del INE' })
+const TABS = lazy<Record<Report, string>>({ ocupacion: 'Ocupación, ADR y RevPAR', canales: 'Producción por canal', regimen: 'Régimen (comidas)', caja: 'Caja', facturacion: 'Facturación para la gestoría', tasa: 'Tasa turística', ine: 'Encuesta del INE' })
 const STATUS = lazy<Record<string, string>>({ issued: 'Emitida', rectified: 'Rectificada', voided: 'Anulada' })
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-function presets(): { label: string; from: string; to: string }[] {
+function presets(report: Report): { label: string; from: string; to: string }[] {
   const n = new Date()
-  const y = n.getFullYear(), m = n.getMonth(), q = Math.floor(m / 3) * 3
+  const y = n.getFullYear(), m = n.getMonth(), d = n.getDate(), q = Math.floor(m / 3) * 3
+  // El régimen mira hacia delante: lo que va a servir la cocina.
+  if (report === 'regimen') return [
+    { label: t('Hoy'), from: todayIso(), to: todayIso() },
+    { label: t('Mañana'), from: iso(new Date(y, m, d + 1)), to: iso(new Date(y, m, d + 1)) },
+    { label: t('Próximos 7 días'), from: todayIso(), to: iso(new Date(y, m, d + 6)) },
+    { label: t('Próximas 2 semanas'), from: todayIso(), to: iso(new Date(y, m, d + 13)) },
+    { label: t('Este mes'), from: iso(new Date(y, m, 1)), to: iso(new Date(y, m + 1, 0)) },
+    { label: t('Mes que viene'), from: iso(new Date(y, m + 1, 1)), to: iso(new Date(y, m + 2, 0)) },
+  ]
   return [
     { label: t('Hoy'), from: todayIso(), to: todayIso() },
     { label: t('Este mes'), from: iso(new Date(y, m, 1)), to: iso(new Date(y, m + 1, 0)) },
@@ -85,7 +99,7 @@ export default function Reports({ report, from, to, data, methods, invoice_types
           <label>{t('Hasta')}<input type="date" value={range.to} min={range.from} onChange={e => setRange(r => ({ ...r, to: e.target.value }))} /></label>
           <button className="btn primary sm">{t('Ver')}</button>
           <div className="presets">
-            {presets().map(p => (
+            {presets(report).map(p => (
               <button type="button" key={p.label} className={`btn ghost sm ${p.from === from && p.to === to ? 'on' : ''}`}
                 onClick={() => { setRange({ from: p.from, to: p.to }); go({ from: p.from, to: p.to }) }}>{p.label}</button>
             ))}
@@ -94,12 +108,72 @@ export default function Reports({ report, from, to, data, methods, invoice_types
 
         {report === 'ocupacion' && <OccupancyReport d={data as Occupancy} />}
         {report === 'canales' && <ChannelsReport d={data as Channels} />}
+        {report === 'regimen' && <BoardReport d={data as Board} />}
         {report === 'caja' && <CashReport d={data as Cash} methods={methods} />}
         {report === 'facturacion' && <InvoicingReport d={data as Invoicing} types={invoice_types} />}
         {report === 'tasa' && <TaxReport d={data as Tax} />}
         {ine && <IneReport d={ine} from={from} />}
       </section>
     </Layout>
+  )
+}
+
+const MEALS = lazy<Record<Meal, string>>({ breakfast: 'Desayunos', lunch: 'Comidas', dinner: 'Cenas' })
+const MEAL_ONE = lazy<Record<Meal, string>>({ breakfast: 'Desayuno', lunch: 'Comida', dinner: 'Cena' })
+const sum = (x: AC) => x[0] + x[1]
+const people = ([a, c]: AC) => [a ? tn(a, '1 adulto', ':n adultos') : '', c ? tn(c, '1 niño', ':n niños') : ''].filter(Boolean).join(t(' y '))
+
+/** Régimen: comidas a servir cada día (adultos y niños), con el detalle por reserva al pulsar un día. */
+function BoardReport({ d }: { d: Board }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const today = todayIso()
+  const meals = (['breakfast', 'lunch', 'dinner'] as Meal[])
+  const ac = (x: AC) => <><td className="num">{x[0] || '—'}</td><td className="num muted">{x[1] || '—'}</td></>
+  return (
+    <>
+      <div className="kpis">
+        {meals.map(m => <Kpi key={m} label={MEALS[m]} value={String(sum(d.totals[m]))} hint={t(':a adultos · :c niños', { a: d.totals[m][0], c: d.totals[m][1] })} />)}
+        <Kpi label={t('Noches de huésped')} value={String(sum(d.totals.guests))} hint={t(':a adultos · :c niños', { a: d.totals.guests[0], c: d.totals.guests[1] })} />
+      </div>
+      <p className="small muted">{t('Según el régimen del plan de tarifa de cada reserva y los extras marcados como comida en Productos. El desayuno y la comida cuentan el día siguiente a cada noche; la cena, la noche de estancia.')}</p>
+      <table className="data report board-report">
+        <thead>
+          <tr><th rowSpan={2}>{t('Fecha')}</th><th colSpan={2}>{t('Huéspedes')}</th>{meals.map(m => <th key={m} colSpan={2}>{MEALS[m]}</th>)}</tr>
+          <tr className="sub">{[0, 1, 2, 3].map(i => <Fragment key={i}><th className="num">{t('Adultos')}</th><th className="num">{t('Niños')}</th></Fragment>)}</tr>
+        </thead>
+        <tbody>
+          {d.rows.map(r => {
+            const items = d.detail?.[r.date] ?? []
+            const canOpen = items.length > 0
+            return (
+              <Fragment key={r.date}>
+                <tr key={r.date} className={`${r.date === today ? 'is-today' : ''} ${canOpen ? 'clickable' : ''} ${open === r.date ? 'open' : ''}`}
+                  onClick={() => canOpen && setOpen(open === r.date ? null : r.date)} aria-expanded={canOpen ? open === r.date : undefined}>
+                  <td>{canOpen && <span className="caret">{open === r.date ? '▾' : '▸'}</span>} {fmtDay(fromIso(r.date))}</td>
+                  {ac(r.guests)}{ac(r.breakfast)}{ac(r.lunch)}{ac(r.dinner)}
+                </tr>
+                {open === r.date && (
+                  <tr key={r.date + '-d'} className="board-detail"><td colSpan={9}>
+                    <ul>
+                      {items.map(i => (
+                        <li key={i.reservation_id}>
+                          <b>{i.holder}</b> <small className="muted">{i.code} · {i.property}{i.unit ? ` · ${i.unit}` : ''} · {i.plan ?? d.boards[i.board]}</small>
+                          <span className="board-meals">
+                            {meals.filter(m => i.meals[m]).map(m => <span key={m} className="tag">{MEAL_ONE[m]}: {people(i.meals[m]!)}</span>)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </td></tr>
+                )}
+              </Fragment>
+            )
+          })}
+        </tbody>
+        <tfoot><tr><th>{t('Total')}</th>{ac(d.totals.guests)}{ac(d.totals.breakfast)}{ac(d.totals.lunch)}{ac(d.totals.dinner)}</tr></tfoot>
+      </table>
+      {!d.detail && <p className="small muted">{t('Elige un periodo más corto (hasta dos meses) para ver el detalle por reserva de cada día.')}</p>}
+    </>
   )
 }
 

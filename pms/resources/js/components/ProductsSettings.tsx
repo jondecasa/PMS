@@ -5,6 +5,7 @@ import { t } from '../i18n'
 
 export interface ProductsData {
   pricing: Record<Product['pricing'], string>
+  meals: Record<NonNullable<Product['meal']>, string>
   properties: { id: string; name: string; products: Product[] }[]
 }
 
@@ -31,7 +32,7 @@ export default function ProductsSettings({ data }: { data: ProductsData }) {
       )}
       <div className="card">
         <header className="row between"><h3>{p.name}</h3>{editing !== 'new' && <button className="btn primary sm" onClick={() => setEditing('new')}>{t('Añadir producto')}</button>}</header>
-        {editing === 'new' && <ProductForm key={`new-${p.id}`} propertyId={p.id} pricing={data.pricing} onDone={() => setEditing(null)} />}
+        {editing === 'new' && <ProductForm key={`new-${p.id}`} propertyId={p.id} pricing={data.pricing} meals={data.meals} onDone={() => setEditing(null)} />}
         {p.products.length === 0 && editing !== 'new'
           ? <p className="muted small">{t('Sin productos todavía. En la ficha solo se podrán añadir cargos a mano.')}</p>
           : p.products.length > 0 && (
@@ -39,7 +40,7 @@ export default function ProductsSettings({ data }: { data: ProductsData }) {
               <thead><tr><th className="ord" /><th>{t('Producto')}</th><th>{t('Categoría')}</th><th className="num">{t('Precio (IVA incl.)')}</th><th>{t('Dónde')}</th><th /></tr></thead>
               <tbody>
                 {p.products.map((x, i) => editing === x.id ? (
-                  <tr key={x.id}><td colSpan={6}><ProductForm product={x} propertyId={p.id} pricing={data.pricing} onDone={() => setEditing(null)} /></td></tr>
+                  <tr key={x.id}><td colSpan={6}><ProductForm product={x} propertyId={p.id} pricing={data.pricing} meals={data.meals} onDone={() => setEditing(null)} /></td></tr>
                 ) : (
                   <tr key={x.id} className={x.active ? '' : 'voided'}>
                     <td className="ord">
@@ -68,14 +69,15 @@ export default function ProductsSettings({ data }: { data: ProductsData }) {
   )
 }
 
-function ProductForm({ product: x, propertyId, pricing, onDone }: { product?: Product; propertyId: string; pricing: ProductsData['pricing']; onDone: () => void }) {
+function ProductForm({ product: x, propertyId, pricing, meals, onDone }: { product?: Product; propertyId: string; pricing: ProductsData['pricing']; meals: ProductsData['meals']; onDone: () => void }) {
   const f = useForm({
     name: x?.name ?? '', description: x?.description ?? '', category: x?.category ?? ('restauracion' as ChargeCategory),
     price: x?.price ?? '', pricing: x?.pricing ?? ('unit' as Product['pricing']), active: x?.active ?? true, online: x?.online ?? false,
+    meal: (x?.meal ?? '') as Product['meal'] | '',
   })
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    f.transform(d => ({ ...d, price: String(d.price).replace(',', '.') }))
+    f.transform(d => ({ ...d, price: String(d.price).replace(',', '.'), meal: d.meal || null }))
     if (x) f.put(`/configuracion/productos/${x.id}`, { ...opts, onSuccess: onDone })
     else f.post(`/configuracion/productos/${propertyId}`, { ...opts, onSuccess: onDone })
   }
@@ -92,6 +94,12 @@ function ProductForm({ product: x, propertyId, pricing, onDone }: { product?: Pr
       <label>{t('Se cobra')}
         <select value={f.data.pricing} onChange={e => f.setData('pricing', e.target.value as Product['pricing'])}>
           {Object.entries(pricing).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </label>
+      <label>{t('Es una comida')}
+        <select value={f.data.meal ?? ''} onChange={e => f.setData('meal', e.target.value as Product['meal'] | '')} title={t('Cuenta en el informe de régimen (Informes → Régimen).')}>
+          <option value="">{t('No')}</option>
+          {Object.entries(meals).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </label>
       <div className="checks">

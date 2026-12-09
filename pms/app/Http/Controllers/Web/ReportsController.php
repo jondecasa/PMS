@@ -16,10 +16,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** Informes: ocupación, ADR y RevPAR; producción por canal; caja; facturación para la gestoría; tasa turística; encuesta del INE. */
+/** Informes: ocupación, ADR y RevPAR; producción por canal; régimen (comidas por día); caja; facturación para la gestoría; tasa turística; encuesta del INE. */
 class ReportsController extends Controller
 {
-    public const REPORTS = ['ocupacion', 'canales', 'caja', 'facturacion', 'tasa', 'ine'];
+    public const REPORTS = ['ocupacion', 'canales', 'regimen', 'caja', 'facturacion', 'tasa', 'ine'];
 
     public function __construct(private Reports $reports, private PropertyAccess $access, private IneSurvey $ine) {}
 
@@ -70,6 +70,7 @@ class ReportsController extends Controller
         // Por defecto: la caja de hoy, la facturación del mes pasado y el resto, el mes en curso.
         [$from, $to] = match ($report) {
             'caja' => [$today, $today],
+            'regimen' => [$today, $today->addDays(13)], // las dos próximas semanas, para la cocina
             'facturacion', 'ine' => [$today->subMonthNoOverflow()->startOfMonth(), $today->subMonthNoOverflow()->endOfMonth()],
             'tasa' => [$today->startOfQuarter()->subQuarterNoOverflow(), $today->startOfQuarter()->subDay()], // trimestre pasado
             default => [$today->startOfMonth(), $today->endOfMonth()],
@@ -88,6 +89,7 @@ class ReportsController extends Controller
         return match ($report) {
             'ocupacion' => $this->reports->occupancy($ids, $from, $to),
             'canales' => $this->reports->channels($ids, $from, $to),
+            'regimen' => app(\App\Modules\Reports\BoardReport::class)->run($ids, $from, $to),
             'caja' => $this->reports->cash($ids, $from, $to),
             'facturacion' => $this->reports->invoices($ids, $from, $to),
             'tasa' => $this->reports->touristTax($ids, $from, $to),
@@ -110,6 +112,13 @@ class ReportsController extends Controller
                 [
                     ...array_map(fn ($r) => [$channel($r['channel']), $r['reservations'], $r['nights'], $r['revenue'], $r['adr'], (float) $r['share'], $r['cancelled']], $d['rows']),
                     [__('Total'), $d['totals']['reservations'], $d['totals']['nights'], $d['totals']['revenue'], $d['totals']['adr'], 100.0, $d['totals']['cancelled']],
+                ],
+            ],
+            'regimen' => [
+                [__('Fecha'), __('Huéspedes adultos'), __('Huéspedes niños'), __('Desayunos adultos'), __('Desayunos niños'), __('Comidas adultos'), __('Comidas niños'), __('Cenas adultos'), __('Cenas niños')],
+                [
+                    ...array_map(fn ($r) => [CarbonImmutable::parse($r['date'])->format('d/m/Y'), ...$r['guests'], ...$r['breakfast'], ...$r['lunch'], ...$r['dinner']], $d['rows']),
+                    [__('Total'), ...$d['totals']['guests'], ...$d['totals']['breakfast'], ...$d['totals']['lunch'], ...$d['totals']['dinner']],
                 ],
             ],
             'caja' => [

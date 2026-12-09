@@ -57,6 +57,9 @@ class DemoScenario
     /** Crea las reservas de demo en las unidades disponibles. Requiere cliente activo. */
     public function populate(): int
     {
+        // Planes de tarifa antes de las reservas: una de cada tres, con desayuno.
+        $this->enableBookingEngine();
+        $breakfast = \App\Modules\Rates\Models\RatePlan::where('board', 'breakfast')->where('active', true)->pluck('id', 'property_id');
         $units = Unit::with('unitType')->bookable()->orderBy('property_id')->orderBy('sort')->get();
         $channels = ['direct', 'booking', 'airbnb', 'expedia'];
         $i = 0;
@@ -72,7 +75,10 @@ class DemoScenario
                     // Email de mentira (example.com no recibe correo): así cada huésped repite y tiene historial.
                     'holder_email' => \Illuminate\Support\Str::slug(self::GUESTS[$i % count(self::GUESTS)], '.').'@example.com',
                     'adults' => min(2, $unit->unitType->capacity),
+                    // Familias con niños donde caben.
+                    'children' => $unit->unitType->capacity >= 3 && $i % 4 === 1 ? min(2, $unit->unitType->capacity - 2) : 0,
                     'channel' => $channels[$i % 4],
+                    'rate_plan_id' => $i % 3 === 0 ? ($breakfast[$unit->property_id] ?? null) : null,
                 ]);
                 $day += $nights + 1 + ($i % 3);
                 $i++;
@@ -98,7 +104,6 @@ class DemoScenario
         }
 
         $this->seedProducts();
-        $this->enableBookingEngine();
         $this->seedBookingDemo();
         $this->seedMessages();
 
@@ -181,6 +186,7 @@ class DemoScenario
                 Product::create([
                     'property_id' => $p->id, 'name' => $name, 'description' => $desc, 'category' => $cat,
                     'price' => $price, 'pricing' => $pricing, 'online' => $online, 'sort' => $n,
+                    'meal' => ['Desayuno' => 'breakfast', 'Cena' => 'dinner'][$name] ?? null,
                 ]);
             }
         }

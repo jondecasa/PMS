@@ -74,6 +74,8 @@ export const customerDocument = (c?: Pick<CustomerSummary, 'document_type' | 'do
 export interface Product {
   id: string; name: string; description: string | null; category: ChargeCategory; price: string
   pricing: 'unit' | 'night' | 'person_night'; active: boolean; online: boolean; vat_rate: number
+  /** Comida que es, para el informe de régimen. */
+  meal: 'breakfast' | 'lunch' | 'dinner' | null
 }
 
 export interface ReservationDetail extends Reservation {

@@ -308,6 +308,14 @@ En **Configuración → Tasa turística** cada alojamiento elige su comunidad y 
   - El informe de facturación para la gestoría lleva una columna «No sujeto a IVA».
 - **Liquidación:** Informes → Tasa turística (por defecto, el trimestre pasado). Las estancias con llegada en el periodo (el impuesto se devenga al empezar la estancia), con personas, exentas, noches gravadas, estancias (persona × noche), importe y si está facturada. Totales por alojamiento y descarga en CSV.
 
+## Informe de régimen
+
+Informes → **Régimen (comidas)**: cuántos desayunos, comidas y cenas hay que servir cada día, con adultos y niños, y los huéspedes que duermen cada noche. Por defecto, las dos próximas semanas (atajos: hoy, mañana, 7 días, 2 semanas, este mes y el que viene). Pulsando un día se ve qué reservas comen y qué (hasta dos meses de periodo). Se descarga para Excel como el resto.
+
+- **De dónde sale**: el régimen del plan de tarifa (con desayuno, media pensión, pensión completa) para todos los huéspedes de la reserva, y los extras del catálogo marcados como comida (Configuración → Productos → «Es una comida»), si el plan no la incluía ya. Un extra por persona y noche cuenta tantas personas como cubre la cantidad; por noche, todos los huéspedes tantos días como noches pagadas; por unidad, esas raciones el día del cargo. Los cargos anulados y las reservas canceladas o no presentadas no cuentan; las pendientes de pago sí.
+- **Qué día cuenta cada comida**: desayuno y comida, el día siguiente a cada noche (de la llegada + 1 a la salida); cena, la noche de cada noche de estancia.
+- Al actualizar, los productos de restauración que se llaman «desayuno», «comida» o «cena» se marcan solos.
+
 ## Encuesta de ocupación del INE
 
 Informes → Encuesta del INE prepara la Encuesta de Ocupación Hotelera de un alojamiento y un mes, y genera el XML que se sube en IRIA (iria.ine.es) antes del día 5 del mes siguiente. El fichero se valida contra el esquema oficial (`resources/xsd/ine/SchemaHoteles.xsd`) antes de dejar descargarlo.

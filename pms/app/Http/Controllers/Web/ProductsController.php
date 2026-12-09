@@ -26,6 +26,7 @@ class ProductsController extends Controller
 
         return [
             'pricing' => array_map(fn ($l) => __($l), Product::PRICING),
+            'meals' => array_map(fn ($l) => __($l), Product::MEALS),
             'properties' => Property::orderBy('name')->get(['id', 'name'])->map(fn (Property $p) => [
                 'id' => $p->id,
                 'name' => $p->name,
@@ -55,6 +56,7 @@ class ProductsController extends Controller
             'pricing' => ['required', Rule::in(array_keys(Product::PRICING))],
             'active' => ['required', 'boolean'],
             'online' => ['required', 'boolean'],
+            'meal' => ['nullable', Rule::in(array_keys(Product::MEALS))],
         ];
     }
 
