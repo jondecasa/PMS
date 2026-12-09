@@ -51,4 +51,18 @@ interface ChannexApi
     public function channels(string $propertyId): array;
 
     public function deactivateChannel(string $channelId): void;
+
+    /**
+     * Mensajes con el huésped de una reserva de OTA (Airbnb, Booking.com…), del más antiguo al más reciente.
+     *
+     * @return array<int, array{id: string, sender: string, body: string, at: string}>  sender: guest | property | system
+     */
+    public function bookingMessages(string $bookingId): array;
+
+    /**
+     * Escribe al huésped por la mensajería de la OTA.
+     *
+     * @return array{id: string, sender: string, body: string, at: string}
+     */
+    public function sendBookingMessage(string $bookingId, string $text): array;
 }

@@ -70,6 +70,27 @@ class SimulatedChannex implements ChannexApi
 
     public function deactivateChannel(string $channelId): void {}
 
+    public function bookingMessages(string $bookingId): array
+    {
+        return array_values(Cache::get("channex-sim:msgs:{$bookingId}", []));
+    }
+
+    public function sendBookingMessage(string $bookingId, string $text): array
+    {
+        return $this->addMessage($bookingId, 'property', $text);
+    }
+
+    /** Un mensaje en la conversación de una reserva, como si lo escribiese el huésped en la OTA (demo y pruebas). */
+    public function addMessage(string $bookingId, string $sender, string $text, ?string $at = null): array
+    {
+        $msg = ['id' => 'sim-msg-'.Str::uuid(), 'sender' => $sender, 'body' => $text, 'at' => $at ?? now()->toIso8601String()];
+        $all = Cache::get("channex-sim:msgs:{$bookingId}", []);
+        $all[] = $msg;
+        Cache::forever("channex-sim:msgs:{$bookingId}", $all);
+
+        return $msg;
+    }
+
     /** Pone una revisión en la cola, como si llegase de una OTA. Devuelve su id. */
     public function enqueue(string $propertyId, array $revision): string
     {

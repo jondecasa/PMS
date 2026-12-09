@@ -25,7 +25,7 @@ class DemoScenario
     public const GUESTS = ['Marta Gil', 'Andrés Vidal', 'Lucía Martín', 'Pierre Lefèvre', 'Emma Schneider', 'Carmen Ruiz', 'John Miller', 'Sofía Puig', 'Giulia Romano', 'Diego Fernández'];
 
     /** Tablas de operativa, en orden de borrado (hijas antes que padres). */
-    private const WIPE = ['guest_email_logs', 'whatsapp_messages', 'payments', 'guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'reservation_groups', 'customers', 'housekeeping_logs', 'housekeeping_tasks', 'housekeeping_notes'];
+    private const WIPE = ['guest_email_logs', 'whatsapp_messages', 'channel_messages', 'mail_messages', 'payments', 'guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'reservation_groups', 'customers', 'housekeeping_logs', 'housekeeping_tasks', 'housekeeping_notes'];
 
     public function __construct(private CreateReservation $create, private TenantContext $context) {}
 
@@ -100,6 +100,7 @@ class DemoScenario
         $this->seedProducts();
         $this->enableBookingEngine();
         $this->seedBookingDemo();
+        $this->seedMessages();
 
         // Fichas de cliente con ejemplos de preferencias, VIP y lista negra.
         \App\Modules\Customers\Models\Customer::where('name', 'Pierre Lefèvre')->update(['vip' => true, 'preferences' => 'Almohada firme. Habitación alejada del ascensor. Desayuno sin gluten.']);
@@ -107,6 +108,57 @@ class DemoScenario
         \App\Modules\Customers\Models\Customer::where('name', 'Diego Fernández')->update(['blocked' => true, 'blocked_reason' => 'Daños en el apartamento en la última estancia.', 'blocked_at' => now()]);
 
         return $i;
+    }
+
+    /** Conversaciones de ejemplo en Mensajes: WhatsApp, Airbnb y email, alguna sin leer. */
+    private function seedMessages(): void
+    {
+        $today = today()->toDateString();
+        $wa = function (Reservation $r, string $dir, string $body, \Illuminate\Support\Carbon $at, ?string $kind = null, bool $read = true) {
+            \App\Modules\WhatsApp\Models\WhatsAppMessage::create([
+                'property_id' => $r->property_id, 'reservation_id' => $r->id, 'direction' => $dir, 'kind' => $kind, 'phone' => '34600123456',
+                'body' => $body, 'status' => $dir === 'in' ? 'received' : 'read', 'read_at' => $dir === 'in' && $read ? $at : null,
+                'created_at' => $at, 'updated_at' => $at,
+            ]);
+        };
+        $ota = function (Reservation $r, string $dir, string $body, \Illuminate\Support\Carbon $at, bool $read = true) {
+            \App\Modules\Messaging\Models\ChannelMessage::create([
+                'property_id' => $r->property_id, 'reservation_id' => $r->id, 'booking_id' => \Illuminate\Support\Str::before($r->channel_booking_id, ':'),
+                'external_id' => 'demo-'.\Illuminate\Support\Str::uuid(), 'direction' => $dir, 'body' => $body, 'status' => $dir === 'in' ? 'received' : 'sent',
+                'sent_at' => $at, 'read_at' => $dir === 'out' || $read ? $at : null,
+            ]);
+        };
+        $mail = function (Reservation $r, string $dir, string $subject, string $body, \Illuminate\Support\Carbon $at, bool $read = true) {
+            \App\Modules\Mail\Models\MailMessage::create([
+                'property_id' => $r->property_id, 'message_id' => 'demo-'.\Illuminate\Support\Str::uuid(), 'direction' => $dir,
+                'from_email' => $dir === 'in' ? $r->holder_email : 'reservas@example.com', 'from_name' => $dir === 'in' ? $r->holder_name : null,
+                'subject' => $subject, 'body' => $body, 'received_at' => $at, 'read_at' => $dir === 'out' || $read ? $at : null,
+                'reservation_id' => $r->id, 'customer_id' => $r->customer_id,
+            ]);
+        };
+
+        // En casa, de Airbnb: pregunta por la wifi (sin leer).
+        if ($r = Reservation::where('channel', 'airbnb')->where('status', Reservation::CHECKED_IN)->orderBy('arrival')->first()) {
+            $r->forceFill(['channel_booking_id' => 'demo-'.\Illuminate\Support\Str::random(10).':0'])->save();
+            $ota($r, 'in', 'Hola! Ya estamos de camino, ¿a qué hora podemos hacer el check-in?', now()->subDays(2)->setTime(11, 5));
+            $ota($r, 'out', '¡Hola! A partir de las 15:00. Te esperamos, cualquier cosa nos dices.', now()->subDays(2)->setTime(11, 20));
+            $ota($r, 'in', 'Perfect, thanks! One more thing: what is the wifi password? It is not on the card in the room.', now()->subMinutes(40), read: false);
+        }
+        // Llega en unos días, reserva directa: escribe por WhatsApp (sin leer).
+        if ($r = Reservation::where('channel', 'direct')->where('arrival', '>', $today)->orderBy('arrival')->first()) {
+            $r->forceFill(['holder_phone' => '+34 600 123 456'])->save();
+            $wa($r, 'out', 'Hola '.$r->holder_name.', tu reserva '.$r->code.' está confirmada. ¡Te esperamos!', now()->subDays(3)->setTime(18, 0), 'confirmation');
+            $wa($r, 'in', 'Gracias! Una pregunta: llegaremos tarde, sobre las 22:30. ¿Hay algún problema?', now()->subMinutes(15), read: false);
+        }
+        // De Booking.com, llega pronto: pregunta por email por el parking.
+        if ($r = Reservation::where('channel', 'booking')->where('arrival', '>', $today)->orderBy('arrival')->first()) {
+            $mail($r, 'in', 'Consulta parking', "Buenos días,\n\n¿Tenéis parking o hay sitio para aparcar cerca? Vamos con una furgoneta.\n\nUn saludo,\n".$r->holder_name, now()->subHours(3), read: false);
+        }
+        // Ya se fue: agradece por email (leído y contestado).
+        if ($r = Reservation::where('status', Reservation::CHECKED_OUT)->orderByDesc('departure')->first()) {
+            $mail($r, 'in', 'Gracias por todo', "Hola,\n\nSolo queríamos daros las gracias, la casa estaba perfecta. ¡Volveremos!\n\n".$r->holder_name, now()->subDay()->setTime(20, 10));
+            $mail($r, 'out', 'Re: Gracias por todo', "¡Muchas gracias a vosotros! Ha sido un placer. Os esperamos pronto.", now()->subHours(14));
+        }
     }
 
     /** Catálogo de ejemplo en los alojamientos que aún no tienen productos. */

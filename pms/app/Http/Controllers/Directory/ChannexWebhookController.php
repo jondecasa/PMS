@@ -39,6 +39,14 @@ class ChannexWebhookController extends Controller
             return response()->json(['received' => true, 'ignored' => 'propiedad desconocida']);
         }
 
+        // Mensaje del huésped en la OTA: se trae la conversación de esa reserva.
+        $bookingId = (string) ($request->input('payload.booking_id') ?? '');
+        if ($request->input('event') === 'message' && $bookingId !== '') {
+            $n = $context->run($tenant, fn () => app(\App\Modules\Messaging\Messaging::class)->onOtaWebhook($bookingId));
+
+            return response()->json(['received' => true, 'messages' => $n]);
+        }
+
         $result = $context->run($tenant, function () use ($propertyId, $importer) {
             $conn = ChannelConnection::where('channex_property_id', $propertyId)->where('active', true)->first();
 

@@ -45,8 +45,8 @@ class MailController extends Controller
                     ] : null,
                     'suggested_recipients' => MailAlerts::suggested($p),
                     'alerts' => collect(array_keys(MailAlerts::KINDS))->map(fn (string $k) => ['kind' => $k, ...$alerts->rule($p->id, $k)->only('enabled', 'recipients')])->values(),
-                    'unread' => MailMessage::where('property_id', $p->id)->whereNull('read_at')->count(),
-                    'messages' => MailMessage::with('reservation:id,code,holder_name')->where('property_id', $p->id)->latest('received_at')->limit(30)->get()
+                    'unread' => MailMessage::where('property_id', $p->id)->where('direction', 'in')->whereNull('read_at')->count(),
+                    'messages' => MailMessage::with('reservation:id,code,holder_name')->where('property_id', $p->id)->where('direction', 'in')->latest('received_at')->limit(30)->get()
                         ->map(fn (MailMessage $m) => [
                             'id' => $m->id, 'from_email' => $m->from_email, 'from_name' => $m->from_name, 'subject' => $m->subject,
                             'body' => mb_substr((string) $m->body, 0, 5000), 'received_at' => $m->received_at->toIso8601String(), 'read' => (bool) $m->read_at,
