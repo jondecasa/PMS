@@ -10,6 +10,7 @@ use App\Modules\Channels\Models\ChannelConnection;
 use App\Modules\Channels\Models\ChannelEvent;
 use App\Modules\Channels\Models\ChannelMapping;
 use App\Modules\Channels\Models\ChannelPending;
+use App\Modules\Rates\Models\ChannelTariff;
 use App\Modules\Rates\Models\RatePlan;
 use App\Modules\Rates\Models\RateSeason;
 use App\Modules\Reservations\Actions\CreateReservation;
@@ -119,6 +120,10 @@ class ChannexTest extends TestCase
         $new(1, '2027-02-10', '2027-02-12');
         $this->in(fn () => $this->assertSame(0, ChannelPending::count())); // sin conexión no se apunta nada
 
+        // Temporada pintada a 180 antes de conectar (no se apunta nada).
+        $types = collect($this->a['units'])->pluck('unit_type_id')->unique()->mapWithKeys(fn ($t) => [$t => 180])->all();
+        $this->paintSeason($this->a['tenant'], $this->a['property']->id, 'Carnaval', '2027-02-12', '2027-02-14', $types);
+
         $c = $this->connect();
         $new(1, '2027-02-20', '2027-02-22');
         $this->in(function () {
@@ -127,7 +132,7 @@ class ChannexTest extends TestCase
         });
 
         // Una temporada con restricciones cambia precios y restricciones de sus fechas.
-        $this->in(fn () => RateSeason::create(['property_id' => $this->a['property']->id, 'name' => 'Carnaval', 'starts_on' => '2027-02-12', 'ends_on' => '2027-02-14', 'price' => 180, 'min_stay' => 2, 'closed_to_arrival' => true]));
+        $this->in(fn () => RateSeason::create(['property_id' => $this->a['property']->id, 'name' => 'Carnaval', 'starts_on' => '2027-02-12', 'ends_on' => '2027-02-14', 'min_stay' => 2, 'closed_to_arrival' => true]));
         $this->in(fn () => $this->assertSame(2, app(ChannelManager::class)->pushPending($c->fresh())));
         $this->in(fn () => $this->assertSame(0, ChannelPending::count()));
 
@@ -253,5 +258,29 @@ class ChannexTest extends TestCase
         $this->actingAs($this->a['user'])->delete($url("/configuracion/canales/{$pid}"))->assertSessionHas('success');
         $this->in(fn () => $this->assertSame(0, ChannelConnection::count() + ChannelMapping::count()));
         $this->assertSame(0, DB::connection('directory')->table('channex_properties')->count());
+    }
+
+    public function test_cada_ota_con_tarifa_propia_tiene_su_rate_plan_con_sus_precios(): void
+    {
+        // Booking.com a +15 % sobre la base; el motor de reservas no pasa por Channex.
+        $this->in(function () {
+            ChannelTariff::create(['property_id' => $this->a['property']->id, 'channel' => 'booking', 'percent' => 15]);
+            ChannelTariff::create(['property_id' => $this->a['property']->id, 'channel' => 'web', 'percent' => -10]);
+        });
+        $c = $this->connect();
+
+        [$base, $booking] = $this->in(fn () => [
+            ChannelMapping::where('kind', 'rate')->where('tariff', 'base')->sole()->channex_id,
+            ChannelMapping::where('kind', 'rate')->where('tariff', 'booking')->sole()->channex_id,
+        ]);
+        $this->in(fn () => $this->assertSame(0, ChannelMapping::where('tariff', 'web')->count()));
+        $rates = $this->sim()->last($c->channex_property_id, 'restrictions');
+        $this->assertSame('100.00', $this->at($rates, '2027-02-03', 'rate', $base)); // miércoles
+        $this->assertSame('115.00', $this->at($rates, '2027-02-03', 'rate', $booking));
+
+        // Cambiar la tarifa del canal apunta los precios para enviarlos.
+        $this->in(fn () => ChannelTariff::where('channel', 'booking')->sole()->update(['percent' => 20]));
+        $this->in(fn () => $this->assertSame(1, app(ChannelManager::class)->pushPending($c->fresh())));
+        $this->assertSame('120.00', $this->at($this->sim()->last($c->channex_property_id, 'restrictions'), '2027-02-03', 'rate', $booking));
     }
 }

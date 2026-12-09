@@ -68,5 +68,12 @@ class ChannelHooks
         };
         RateSeason::saved($season);
         RateSeason::deleted($season);
+
+        // Precios por temporada y tarifas de canal (los días pintados se apuntan desde el controlador).
+        \App\Modules\Rates\Models\TariffPrice::saved($rates);
+        \App\Modules\Rates\Models\TariffPrice::deleted($rates);
+        \App\Modules\Rates\Models\ChannelTariff::saved($rates);
+        \App\Modules\Rates\Models\ChannelTariff::deleted($rates);
+        \App\Modules\Rates\Models\PriceSeason::deleted($rates);
     }
 }

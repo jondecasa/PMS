@@ -71,7 +71,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
   const [plans, setPlans] = useState<PlanQuote[] | null>(null)
   useEffect(() => {
     if (!data.unit_id) return
-    const q = new URLSearchParams({ unit_id: data.unit_id, arrival: data.arrival, departure: data.departure, adults: String(data.adults), children: String(data.children) })
+    const q = new URLSearchParams({ unit_id: data.unit_id, arrival: data.arrival, departure: data.departure, adults: String(data.adults), children: String(data.children), channel: data.channel })
     let live = true
     const timer = setTimeout(() => {
       getJson<{ plans: PlanQuote[] }>(`/presupuesto?${q}`).then(r => {
@@ -81,7 +81,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
       }).catch(() => live && setPlans(null))
     }, 250)
     return () => { live = false; clearTimeout(timer) }
-  }, [data.unit_id, data.arrival, data.departure, data.adults, data.children]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data.unit_id, data.arrival, data.departure, data.adults, data.children, data.channel]) // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = plans?.find(p => p.id === (data.rate_plan_id || null)) ?? plans?.[0]
   const total = chosen ? +chosen.total : 0
   const violations = chosen?.violations ?? []

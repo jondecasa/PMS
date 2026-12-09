@@ -131,10 +131,24 @@ Route::middleware('tenant')->group(function () {
         // Calendario de precios: precio por noche de cada tipología y fecha. Está dentro de
         // Configuración, pero con su propio permiso (recepción puede cambiar precios).
         Route::middleware('can:rates.manage')->group(function () {
-            Route::get('configuracion/precios', [\App\Http\Controllers\Web\RatesCalendarController::class, 'index'])->name('rates');
+            // Precios (ARI): temporadas pintadas, tarifas por canal, costes y calendario día a día.
+            Route::controller(\App\Http\Controllers\Web\PricesController::class)->prefix('configuracion/precios')->group(function () {
+                Route::get('/', 'seasons')->name('prices');
+                Route::post('temporadas', 'storeSeason');
+                Route::put('temporadas/{season}', 'updateSeason');
+                Route::delete('temporadas/{season}', 'destroySeason');
+                Route::post('pintar', 'paint');
+                Route::get('tarifas', 'tariffs');
+                Route::put('tarifas', 'saveTariff');
+                Route::get('costes', 'costs');
+                Route::post('costes', 'storeCost');
+                Route::put('costes/{cost}', 'updateCost');
+                Route::delete('costes/{cost}', 'destroyCost');
+            });
+            Route::get('configuracion/precios/calendario', [\App\Http\Controllers\Web\RatesCalendarController::class, 'index'])->name('rates');
             Route::post('configuracion/precios', [\App\Http\Controllers\Web\RatesCalendarController::class, 'update'])->name('rates.update');
             // Dirección antigua: los enlaces guardados siguen funcionando.
-            Route::get('tarifas', fn (\Illuminate\Http\Request $request) => redirect()->to('/configuracion/precios'.($request->getQueryString() ? '?'.$request->getQueryString() : '')));
+            Route::get('tarifas', fn (\Illuminate\Http\Request $request) => redirect()->to('/configuracion/precios/calendario'.($request->getQueryString() ? '?'.$request->getQueryString() : '')));
         });
 
         // Cobros con tarjeta (enlace de pago, fianzas).

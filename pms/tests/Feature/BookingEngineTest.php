@@ -209,4 +209,12 @@ class BookingEngineTest extends TestCase
         auth()->logout();
         $this->get($this->url('/booking-casa-a'))->assertInertia(fn ($p) => $p->where('css', 'h1{color:red}'));
     }
+
+    public function test_el_motor_cobra_con_la_tarifa_del_motor_de_reservas(): void
+    {
+        $this->in(fn () => \App\Modules\Rates\Models\ChannelTariff::create(['property_id' => $this->a['property']->id, 'channel' => 'web', 'percent' => -10]));
+        // Lunes y martes a 100 en la base: en la web, un 10 % menos.
+        $this->get($this->url('/booking-casa-a?arrival=2027-03-08&departure=2027-03-10'))
+            ->assertInertia(fn ($p) => $p->where('offers.0.total', '180.00')->where('offers.0.nightly', '90.00'));
+    }
 }

@@ -6,6 +6,8 @@ import { useUi } from './Layout'
 export interface ChannelRow {
   kind: 'room' | 'rate'; unit_type_id: string; unit_type: string; units: number
   rate_plan_id: string | null; rate_plan: string | null; active: boolean; channex_id: string | null
+  /** Tarifa que lleva el rate plan: la base o la de una OTA (Booking.com…). */
+  tariff: string; tariff_label: string | null
 }
 export interface ChannelEventRow {
   id: string; at: string; direction: 'in' | 'out'; kind: string; status: 'ok' | 'error'
@@ -148,7 +150,7 @@ function Mappings({ p }: { p: ChannelProperty }) {
       <table className="data">
         <thead><tr><th>{t('Tipología')}</th><th>{t('En Channex')}</th><th>{t('Id')}</th></tr></thead>
         <tbody>
-          {p.rows.map(r => <MappingRow key={`${r.kind}-${r.unit_type_id}-${r.rate_plan_id}`} p={p} r={r} />)}
+          {p.rows.map(r => <MappingRow key={`${r.kind}-${r.unit_type_id}-${r.rate_plan_id}-${r.tariff}`} p={p} r={r} />)}
         </tbody>
       </table>
     </div>
@@ -156,13 +158,13 @@ function Mappings({ p }: { p: ChannelProperty }) {
 }
 
 function MappingRow({ p, r }: { p: ChannelProperty; r: ChannelRow }) {
-  const f = useForm({ kind: r.kind, unit_type_id: r.unit_type_id, rate_plan_id: r.rate_plan_id, channex_id: r.channex_id ?? '' })
+  const f = useForm({ kind: r.kind, unit_type_id: r.unit_type_id, rate_plan_id: r.rate_plan_id, tariff: r.tariff, channex_id: r.channex_id ?? '' })
   return (
     <tr className={r.kind === 'rate' ? 'sub' : ''}>
       <td>
         {r.kind === 'room'
           ? <><b>{r.unit_type}</b> <small className="muted">{tn(r.units, ':n unidad', ':n unidades')}</small></>
-          : <span style={{ paddingLeft: 16 }}>{r.rate_plan ?? t('Precio de la noche (sin planes)')}{!r.active && <small className="muted"> · {t('desactivado: venta cerrada')}</small>}</span>}
+          : <span style={{ paddingLeft: 16 }}>{r.rate_plan ?? t('Precio de la noche (sin planes)')}{r.tariff_label && <span className="tag"> {r.tariff_label}</span>}{!r.active && <small className="muted"> · {t('desactivado: venta cerrada')}</small>}</span>}
       </td>
       <td>{r.kind === 'room' ? t('Tipo de habitación') : t('Tarifa')}</td>
       <td>

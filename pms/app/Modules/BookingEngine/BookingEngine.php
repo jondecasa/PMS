@@ -174,12 +174,12 @@ class BookingEngine
         $offers = [];
         foreach ($this->freeUnits($p, $arrival, $departure, $adults + $children)->groupBy('unit_type_id') as $typeId => $units) {
             // La unidad más barata de la tipología (con el plan principal) es la que se cotiza.
-            $unit = $units->sortBy(fn (Unit $u) => (float) $this->rates->quote($u, $arrival, $departure, $adults, $children, $default)['total'])->first();
+            $unit = $units->sortBy(fn (Unit $u) => (float) $this->rates->quote($u, $arrival, $departure, $adults, $children, $default, 'web')['total'])->first();
             $type = $unit->unitType;
             $violations = [];
             $rates = [];
             foreach ($plans as $plan) {
-                $quote = $this->rates->quote($unit, $arrival, $departure, $adults, $children, $plan);
+                $quote = $this->rates->quote($unit, $arrival, $departure, $adults, $children, $plan, 'web');
                 $violations = $violations ?: $quote['violations'];
                 $total = $promo ? $promo->apply($quote['total']) : $quote['total'];
                 $rates[] = [
@@ -260,7 +260,7 @@ class BookingEngine
         // Solo extras del catálogo de este alojamiento que se venden en la web; lo demás se ignora.
         $extras = $this->extras($p)->whereIn('id', array_values($data['extras'] ?? []))->values();
         // La más barata primero; si otra persona la acaba de coger, la siguiente.
-        $units = $units->sortBy(fn (Unit $u) => (float) $this->rates->quote($u, $data['arrival'], $data['departure'], $data['adults'], $data['children'], $plan)['total']);
+        $units = $units->sortBy(fn (Unit $u) => (float) $this->rates->quote($u, $data['arrival'], $data['departure'], $data['adults'], $data['children'], $plan, 'web')['total']);
 
         foreach ($units as $unit) {
             try {

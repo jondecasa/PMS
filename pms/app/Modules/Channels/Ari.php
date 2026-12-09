@@ -7,6 +7,7 @@ use App\Modules\Properties\Models\Unit;
 use App\Modules\Properties\Models\UnitType;
 use App\Modules\Rates\Models\RatePlan;
 use App\Modules\Rates\RateEngine;
+use App\Modules\Rates\Tariffs;
 use App\Modules\Reservations\Models\Reservation;
 use Carbon\CarbonImmutable;
 
@@ -54,20 +55,21 @@ class Ari
     }
 
     /**
-     * Precio por noche y restricciones de una tipología con un plan. El precio es
+     * Precio por noche y restricciones de una tipología con un plan y una tarifa
+     * (la base o la de un canal: cada rate plan de Channex lleva una). El precio es
      * el de la tipología (no el propio de cada unidad) para las personas que
      * incluye su tarifa.
      *
      * @return array<string, array{rate: string, min_stay: int, closed_to_arrival: bool, closed_to_departure: bool}>
      */
-    public function rates(Property $property, UnitType $type, ?RatePlan $plan, string $from, string $to): array
+    public function rates(Property $property, UnitType $type, ?RatePlan $plan, string $from, string $to, string $tariff = Tariffs::BASE): array
     {
         $unit = (new Unit(['property_id' => $property->id, 'unit_type_id' => $type->id]))
             ->setRelation('unitType', $type)->setRelation('property', $property);
         $adults = $type->included_guests ?? $type->capacity;
         $end = CarbonImmutable::parse($to)->addDay()->toDateString();
 
-        $prices = collect($this->rates->quote($unit, $from, $end, $adults, 0, $plan)['nights'])->pluck('price', 'date');
+        $prices = collect($this->rates->quote($unit, $from, $end, $adults, 0, $plan, $tariff)['nights'])->pluck('price', 'date');
         $restrictions = $this->rates->dailyRestrictions($property, $type->id, $from, $to);
 
         $out = [];

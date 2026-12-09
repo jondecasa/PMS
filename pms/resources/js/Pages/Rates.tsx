@@ -1,8 +1,7 @@
 import { router, useForm } from '@inertiajs/react'
 import { useMemo, type FormEvent } from 'react'
 import Layout from '../components/Layout'
-import SettingsTabs from '../components/SettingsTabs'
-import { useCan } from '../components/useCan'
+import PricesNav from '../components/PricesNav'
 import { PROPERTY_TYPES, dayOfMonth, eur, fmtRange, fromIso, isWeekend, monthShort, toIso, weekday, type PropertyRef } from '../lib'
 import { t, tn } from '../i18n'
 
@@ -36,7 +35,6 @@ const ISO_DAYS = [1, 2, 3, 4, 5, 6, 7]
  * temporada, fin de semana o precio fijado en el calendario) y restricciones.
  */
 export default function Rates({ today: todayIso, from: fromStr, days: span, properties, unit_types, cells }: Props) {
-  const can = useCan()
   const today = fromIso(todayIso)
   const from = fromIso(fromStr)
   const dayList = useMemo(() => Array.from({ length: span }, (_, i) => from + i), [from, span])
@@ -55,7 +53,7 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
   const formTypes = typesOf(data.property_id)
 
   const go = (params: { from?: number; days?: number }) =>
-    router.get('/configuracion/precios', { from: toIso(params.from ?? from), days: params.days ?? span }, { preserveState: true, preserveScroll: true, replace: true })
+    router.get('/configuracion/precios/calendario', { from: toIso(params.from ?? from), days: params.days ?? span }, { preserveState: true, preserveScroll: true, replace: true })
 
   const cellOf = (ty: RateType, n: number): Cell | undefined => cells[`${ty.property_id}:${ty.id}`]?.[toIso(n)]
 
@@ -76,8 +74,7 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
 
   return (
     <Layout title={t('Calendario de precios')}>
-      {/* Dentro de Configuración; quien solo puede tocar precios (recepción) no ve el resto. */}
-      {can('settings') && <SettingsTabs current="precios" />}
+      <PricesNav current="calendario" />
       <form className="panel-form rates-form" onSubmit={submit(false)} noValidate>
         <div className="rates-fields">
           {many && (
@@ -154,7 +151,7 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
           <span><i className="rate-key custom" />{t('Precio fijado en el calendario')}</span>
           <span><i className="rate-key season" />{t('Temporada')}</span>
           <span><i className="rate-key" />{t('Base de la tipología')}</span>
-          <span>{t('Precio para las personas incluidas, antes del plan de tarifa. Fin de semana, temporadas y restricciones: Configuración → Tarifas.')}</span>
+          <span>{t('Tarifa base para las personas incluidas, antes del plan de tarifa. Las temporadas se pintan en Temporadas y sus precios se ponen en Tarifas.')}</span>
         </div>
 
         <div className="rates-scroll">
