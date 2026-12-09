@@ -7,6 +7,7 @@ import InvoiceBox from './InvoiceBox'
 import CardPayments from './CardPayments'
 import SesReport from './SesReport'
 import GuestEmailsBox from './GuestEmailsBox'
+import WhatsAppBox from './WhatsAppBox'
 import { useCan } from './useCan'
 import { t, tn } from '../i18n'
 
@@ -119,6 +120,7 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
               )}
 
               <GuestEmailsBox r={r} onChanged={load} />
+              <WhatsAppBox r={r} onChanged={load} />
 
               <FolioSection r={{ ...r, folio_open: r.folio_open && can('folio.manage') }} busy={busy} act={act} errors={errors} />
               <CardPayments key={r.balance} r={r} onChanged={load} />

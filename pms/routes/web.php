@@ -6,6 +6,8 @@ use App\Http\Controllers\Web\GuestCheckinController;
 use App\Http\Controllers\Web\InvoiceController;
 use App\Http\Controllers\Web\SettingsController;
 use App\Http\Controllers\Web\SessionController;
+use App\Http\Controllers\Web\WhatsAppController;
+use App\Modules\WhatsApp\WhatsApp;
 use App\Modules\Access\Roles;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -112,6 +114,9 @@ Route::middleware('tenant')->group(function () {
             Route::post('reservas/{reservation}/enlace-checkin', [FrontDeskController::class, 'checkinLink'])->name('reservations.checkin-link');
             Route::post('reservas/{reservation}/parte-ses', [FrontDeskController::class, 'resendTravellerReport'])->name('reservations.ses');
             Route::post('reservas/{reservation}/emails', [\App\Http\Controllers\Web\GuestEmailsController::class, 'send'])->middleware('throttle:20,1');
+            Route::post('reservas/{reservation}/whatsapp', [WhatsAppController::class, 'send'])->middleware('throttle:20,1');
+            Route::post('reservas/{reservation}/whatsapp/respuesta', [WhatsAppController::class, 'reply'])->middleware('throttle:30,1');
+            Route::get('reservas/{reservation}/whatsapp/enlace', [WhatsAppController::class, 'link'])->middleware('throttle:30,1');
             Route::patch('reservas/{reservation}/idioma', [\App\Http\Controllers\Web\GuestEmailsController::class, 'locale']);
             Route::get('grupos/disponibles', [\App\Http\Controllers\Web\GroupsController::class, 'available'])->middleware('throttle:120,1');
             Route::post('grupos', [\App\Http\Controllers\Web\GroupsController::class, 'store']);
@@ -244,6 +249,10 @@ Route::middleware('tenant')->group(function () {
             Route::put('emails/{property}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateProperty']);
             Route::put('emails/{property}/{kind}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateKind'])->whereIn('kind', \App\Modules\GuestEmails\GuestEmails::KINDS);
             Route::post('emails/{property}/{kind}/vista-previa', [\App\Http\Controllers\Web\GuestEmailsController::class, 'preview'])->whereIn('kind', \App\Modules\GuestEmails\GuestEmails::KINDS)->middleware('throttle:60,1');
+            // WhatsApp al huésped: número de cada alojamiento y plantillas de Meta.
+            Route::put('whatsapp/{property}', [WhatsAppController::class, 'saveAccount'])->middleware('throttle:10,1');
+            Route::delete('whatsapp/{property}', [WhatsAppController::class, 'deleteAccount']);
+            Route::put('whatsapp/{property}/{kind}', [WhatsAppController::class, 'saveTemplate'])->whereIn('kind', WhatsApp::KINDS);
             // Canales: conexión con Channex de cada alojamiento.
             Route::prefix('canales/{property}')->controller(\App\Http\Controllers\Web\ChannelsController::class)->group(function () {
                 Route::post('/', 'connect')->middleware('throttle:10,1');

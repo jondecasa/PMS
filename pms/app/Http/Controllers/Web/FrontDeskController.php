@@ -141,6 +141,8 @@ class FrontDeskController extends Controller
             // Emails al huésped enviados (y los que fallaron).
             'emails' => \App\Modules\GuestEmails\Models\GuestEmailLog::with('user:id,name')->where('reservation_id', $reservation->id)->orderByDesc('created_at')->get()
                 ->map(fn ($l) => [...$l->only('id', 'kind', 'manual', 'to', 'subject', 'status', 'error'), 'user' => $l->user?->name, 'at' => $l->created_at->toIso8601String()]),
+            // WhatsApp al huésped: conversación y lo que se puede enviar.
+            'whatsapp' => WhatsAppController::forReservation($reservation),
             'balance' => $this->desk->balance($reservation),
             'folio_open' => in_array($reservation->status, Folio::OPEN, true) && ! $reservation->invoice_id,
             'invoice' => $reservation->invoice?->only('id', 'number', 'type', 'total', 'status'),

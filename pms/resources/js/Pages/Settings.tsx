@@ -4,6 +4,7 @@ import Layout from '../components/Layout'
 import RatesSettings, { type PropertyRates } from '../components/RatesSettings'
 import ChannelsSettings, { type ChannelsData } from '../components/ChannelsSettings'
 import GuestEmailsSettings, { type GuestEmailsData } from '../components/GuestEmailsSettings'
+import WhatsAppSettings, { type WhatsAppSettingsData } from '../components/WhatsAppSettings'
 import BookingSettings, { type BookingSettingsData } from '../components/BookingSettings'
 import ProductsSettings, { type ProductsData } from '../components/ProductsSettings'
 import TouristTaxSettings, { type TouristTaxData } from '../components/TouristTaxSettings'
@@ -330,13 +331,14 @@ interface Props {
   rates: PropertyRates[]
   channels: ChannelsData
   guest_emails: GuestEmailsData
+  whatsapp: WhatsAppSettingsData
   booking: BookingSettingsData
   products: ProductsData
   tourist_tax: TouristTaxData
   amenities: Record<string, string>
 }
 
-const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', tarifas: 'Tarifas', productos: 'Productos', tasa: 'Tasa turística', canales: 'Canales', emails: 'Emails', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
+const TAB_LABEL = lazy({ alojamientos: 'Alojamientos', tarifas: 'Tarifas', productos: 'Productos', tasa: 'Tasa turística', canales: 'Canales', emails: 'Emails', whatsapp: 'WhatsApp', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción' })
 type Tab = keyof typeof TAB_LABEL
 const TABS = Object.keys(TAB_LABEL) as Tab[]
 
@@ -356,6 +358,7 @@ export default function Settings(props: Props) {
       {tab === 'tasa' && <TouristTaxSettings data={props.tourist_tax} />}
       {tab === 'canales' && <ChannelsSettings data={props.channels} />}
       {tab === 'emails' && <GuestEmailsSettings data={props.guest_emails} />}
+      {tab === 'whatsapp' && <WhatsAppSettings data={props.whatsapp} />}
       {tab === 'web' && <BookingSettings data={props.booking} />}
       {tab === 'sociedades' && <Entities {...props} />}
       {tab === 'equipo' && <Team {...props} />}

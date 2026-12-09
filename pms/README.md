@@ -166,6 +166,19 @@ En **Configuración → Emails**, por alojamiento, se activan y se redactan los 
 - **Demo:** al regenerar las cuentas de demostración no se envía nada.
 - **Correo de verdad:** hay que configurar `MAIL_MAILER` (SMTP, SES, Postmark…) y `MAIL_FROM_ADDRESS`. Con `MAIL_MAILER=log` los emails solo se escriben en el registro, y la pantalla lo avisa.
 
+## WhatsApp al huésped
+
+Con la API oficial de WhatsApp Business (WhatsApp Cloud API de Meta). Se configura en «Configuración → WhatsApp», por alojamiento.
+
+- **Número:** el identificador del número de teléfono y un token de acceso permanente (usuario del sistema con `whatsapp_business_messaging`). Al guardar se comprueba con Meta. El token se guarda cifrado con la clave del cliente.
+- **Plantillas:** WhatsApp solo deja escribir primero con plantillas aprobadas en Meta. Para cada tipo de mensaje (los mismos que los emails) se indica el nombre de la plantilla y qué dato va en cada `{{1}}`, `{{2}}`… (`{nombre}`, `{llegada}`, `{enlace_checkin}`…). Se envía en el idioma de la reserva (`es` o `en`), así que la plantilla tiene que estar aprobada en los dos.
+- **Automáticos:** con «Enviar automáticamente», salen con los días y la hora del email del mismo tipo (aunque el email esté desactivado), desde el mismo comando `guest-emails:send`. Cada uno una sola vez por reserva; un fallo se reintenta hasta 3 veces.
+- **Desde la reserva:** se ve la conversación con el estado de cada mensaje (enviado, entregado, leído, no entregado), se envía una plantilla a mano y, durante 24 horas desde el último mensaje del huésped, se le contesta con texto libre.
+- **Sin API:** «Abrir en WhatsApp» abre WhatsApp en el equipo de recepción (enlace `wa.me`) con el texto del email ya escrito.
+- **Teléfonos:** se pasan a formato internacional; sin prefijo se toma el del país del alojamiento.
+
+**Webhook:** `POST /directory/webhooks/whatsapp`, suscrito al campo `messages` en la app de Meta. Se verifica con `WHATSAPP_VERIFY_TOKEN` y cada aviso con la firma `X-Hub-Signature-256` (`WHATSAPP_APP_SECRET`). Se enruta al cliente por el id del número, con la tabla `whatsapp_numbers` del directorio.
+
 ## Catálogo de productos y extras
 
 En **Configuración → Productos**, por alojamiento: desayuno, parking, cuna, salida tardía… (tabla `products`, `app/Modules/Products`).
@@ -438,7 +451,7 @@ php artisan demo:reset              # regenera las cuentas demo con las fechas d
 php artisan demo:reset olivar
 php artisan housekeeping:stayovers --now  # revisión nocturna ya, sin esperar a las 4:00
 php artisan channex:sync            # envía a Channex lo cambiado y recoge reservas (--all: todo el horizonte)
-php artisan guest-emails:send       # emails automáticos al huésped que tocan ahora
+php artisan guest-emails:send       # emails y WhatsApp automáticos al huésped que tocan ahora
 php artisan booking:expire          # cancela las reservas web no pagadas a tiempo
 php artisan customers:link          # crea las fichas de cliente de las reservas que aún no tienen
 php artisan activity:prune          # borra del registro de actividad lo de más de un año

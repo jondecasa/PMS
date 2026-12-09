@@ -36,10 +36,15 @@ class AppServiceProvider extends ServiceProvider
         // Registro de actividad: quién cambió qué (reservas, cobros, facturas, equipo…).
         \App\Modules\Activity\Activity::register();
 
-        // Confirmación automática al huésped, una vez guardada la reserva.
-        \App\Modules\Reservations\Models\Reservation::created(fn (\App\Modules\Reservations\Models\Reservation $r) => \Illuminate\Support\Facades\DB::afterCommit(
-            fn () => app(\App\Modules\GuestEmails\GuestEmails::class)->onCreated($r)
-        ));
+        // Confirmación automática al huésped (email y WhatsApp), una vez guardada la reserva.
+        \App\Modules\Reservations\Models\Reservation::created(fn (\App\Modules\Reservations\Models\Reservation $r) => \Illuminate\Support\Facades\DB::afterCommit(function () use ($r) {
+            app(\App\Modules\GuestEmails\GuestEmails::class)->onCreated($r);
+            try {
+                app(\App\Modules\WhatsApp\WhatsApp::class)->onCreated($r);
+            } catch (\Throwable $e) {
+                report($e); // un fallo de WhatsApp no impide la reserva
+            }
+        }));
 
         // Páginas de error: una ruta que no existe no pasa por SetLocale, así que
         // el idioma sale del navegador. Se fija antes de pintar los textos.
