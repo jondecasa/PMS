@@ -126,7 +126,6 @@
     "Estado de las unidades": "Unit status",
     "Facturas": "Invoices",
     "Configuración": "Settings",
-    "Sociedades, alojamientos y equipo": "Companies, properties and team",
     "Alojamiento": "Property",
     "Todos (:n)": "All (:n)",
     "Cuenta de demostración": "Demo account",
@@ -1315,7 +1314,6 @@
     "sin llegadas": "no arrivals",
     "sin salidas": "no departures",
     "fijado en el calendario": "set in the calendar",
-    "Calendario de precios por día": "Price calendar by day",
     "{1} :n noche vuelve al precio calculado.|[2,*] :n noches vuelven al precio calculado.": "{1} :n night goes back to the calculated price.|[2,*] :n nights go back to the calculated price.",
     "Toda la recepción, las tarifas y la facturación, también rectificar y anular, e informes. Sin configuración.": "All front desk, rates and invoicing, including corrections and voids, and reports. No settings.",
     "SES.Hospedajes": "SES.Hospedajes",
@@ -2295,5 +2293,6 @@
     "Limpieza extra": "Extra cleaning",
     "Set de baño": "Bathroom amenities",
     "Grifos": "Taps",
-    "Cristales": "Windows"
+    "Cristales": "Windows",
+    "Precios, alojamientos y equipo": "Prices, properties and team"
 }

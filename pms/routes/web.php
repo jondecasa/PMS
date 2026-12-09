@@ -128,10 +128,13 @@ Route::middleware('tenant')->group(function () {
             Route::post('clientes/{customer}/fusionar', [\App\Http\Controllers\Web\CustomersController::class, 'merge']);
         });
 
-        // Calendario de precios: precio por noche de cada tipología y fecha.
+        // Calendario de precios: precio por noche de cada tipología y fecha. Está dentro de
+        // Configuración, pero con su propio permiso (recepción puede cambiar precios).
         Route::middleware('can:rates.manage')->group(function () {
-            Route::get('tarifas', [\App\Http\Controllers\Web\RatesCalendarController::class, 'index'])->name('rates');
-            Route::post('tarifas', [\App\Http\Controllers\Web\RatesCalendarController::class, 'update'])->name('rates.update');
+            Route::get('configuracion/precios', [\App\Http\Controllers\Web\RatesCalendarController::class, 'index'])->name('rates');
+            Route::post('configuracion/precios', [\App\Http\Controllers\Web\RatesCalendarController::class, 'update'])->name('rates.update');
+            // Dirección antigua: los enlaces guardados siguen funcionando.
+            Route::get('tarifas', fn (\Illuminate\Http\Request $request) => redirect()->to('/configuracion/precios'.($request->getQueryString() ? '?'.$request->getQueryString() : '')));
         });
 
         // Cobros con tarjeta (enlace de pago, fianzas).
