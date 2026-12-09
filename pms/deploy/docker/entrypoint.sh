@@ -26,6 +26,16 @@ comprobar_env() {
       *'<<'*|*'>>'*) echo "$v aún tiene el texto de ejemplo <<...>>: rellénalo en el .env." >&2; exit 1 ;;
     esac
   done
+  # Las claves de cifrado: base64: + 32 bytes (si no, «Unsupported cipher or incorrect key length»).
+  for v in APP_KEY TENANT_MASTER_KEY; do
+    eval "valor=\${$v:-}"
+    bytes=$(printf '%s' "${valor#base64:}" | base64 -d 2>/dev/null | wc -c)
+    case "$valor" in
+      base64:*) [ "$bytes" -eq 32 ] && continue ;;
+    esac
+    echo "$v no es válida: debe ser base64: seguido de 32 bytes. Genera una con: echo \"base64:\$(openssl rand -base64 32)\"" >&2
+    exit 1
+  done
   # Un APP_URL mal escrito acaba en «Invalid URI: Host is malformed» en cada comando.
   if ! printf '%s' "${APP_URL:-}" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?/?$'; then
     echo "APP_URL no es válido: «${APP_URL:-}». Debe ser p. ej. https://${CENTRAL_DOMAIN} (sin <<>>, espacios ni comillas)." >&2
