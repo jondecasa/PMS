@@ -22,7 +22,15 @@ comprobar_env() {
       echo "Falta $v en el .env (ver deploy/docker/env.example)." >&2
       exit 1
     fi
+    case "$valor" in
+      *'<<'*|*'>>'*) echo "$v aún tiene el texto de ejemplo <<...>>: rellénalo en el .env." >&2; exit 1 ;;
+    esac
   done
+  # Un APP_URL mal escrito acaba en «Invalid URI: Host is malformed» en cada comando.
+  if ! printf '%s' "${APP_URL:-}" | grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?/?$'; then
+    echo "APP_URL no es válido: «${APP_URL:-}». Debe ser p. ej. https://${CENTRAL_DOMAIN} (sin <<>>, espacios ni comillas)." >&2
+    exit 1
+  fi
 }
 
 esperar_bd() {
