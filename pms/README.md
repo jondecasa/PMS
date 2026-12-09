@@ -693,7 +693,7 @@ Los administradores de la cuenta `plataforma` tienen en la barra lateral **Plata
 - **Una factura por alojamiento:** `billing:charge` emite una factura legal por alojamiento y mes, con su nombre en el concepto, y la cobra con Stripe aparte.
   - Clave de idempotencia por alojamiento; el índice único es `tenant_id + period + property_id`.
   - Las fotos y cobros de antes de este cambio (de todo el cliente) se quedan sin alojamiento y aparecen como «Todos».
-- **Pantallas:** el propietario ve en Configuración → Suscripción la cuota de cada alojamiento con su desglose, el total y un simulador. La web pública de precios está en `/precios`, en el dominio central.
+- **Pantallas:** el propietario ve en Configuración → Suscripción la cuota de cada alojamiento con su desglose, el total y un simulador. La web pública de precios es la sección «Precios» de la portada del dominio central (`/#precios`, con calculadora, tabla y ejemplos); la antigua `/precios` redirige allí.
 - **Pendiente:** el cobro (Stripe Billing o remesas SEPA a partir de las fotos mensuales) y la factura de la suscripción al cliente.
 
 ### Cobro con Stripe

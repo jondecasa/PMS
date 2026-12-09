@@ -2,13 +2,13 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react'
 import { useMemo, useState } from 'react'
 import { SiteFooter, SiteHeader } from '../../components/SiteChrome'
 import { BRAND } from '../../brand'
-import { quote, type PriceListData } from '../../components/PricingCalculator'
+import PricingCalculator, { quote, type PriceListData } from '../../components/PricingCalculator'
 import { lazy, t, tn } from '../../i18n'
 import { eur, type Shared } from '../../lib'
 
 interface Props {
   price_list: PriceListData
-  examples: { units: number; monthly: string }[]
+  examples: { units: number; monthly: string; per_unit: string }[]
   legal_name: string | null
 }
 
@@ -38,7 +38,7 @@ export default function Landing({ price_list, examples, legal_name }: Props) {
         <HowItWorks />
         <Calculator pl={price_list} />
         <Compliance />
-        <PricingTeaser pl={price_list} examples={examples} />
+        <Pricing pl={price_list} examples={examples} />
         <Faq />
         <DemoForm legalName={legal_name} />
       </main>
@@ -57,7 +57,7 @@ function Hero() {
           <p className="lp-lead">{t('Kaku une recepción, planning, channel manager, motor de reservas, cobros, facturación con Verifactu y TicketBAI y el parte de viajeros. Para que vendas directo, cobres antes y dediques menos horas a papeles.')}</p>
           <div className="lp-ctas">
             <a href="#demo" className="btn primary lg">{t('Pide una demo')}</a>
-            <Link href="/precios" className="btn ghost lg">{t('Ver precios')}</Link>
+            <a href="#precios" className="btn ghost lg">{t('Ver precios')}</a>
           </div>
           <ul className="lp-checks">
             <li>{t('0 % de comisión en tus reservas directas')}</li>
@@ -301,7 +301,7 @@ function Calculator({ pl }: { pl: PriceListData }) {
           <div><small>{t('Ahorro al año con tus reservas directas')}</small><b>{eur(Math.round(r.saved))}</b></div>
           <div><small>{tn(v.units, 'Kaku al año para :n unidad', 'Kaku al año para :n unidades')}</small><b className="muted-b">{eur(Math.round(r.kaku))}</b></div>
           <p className="small muted">{t('Estimación orientativa, sin IVA, con la tarifa vigente. El motor de reservas de Kaku no cobra comisión por reserva; la pasarela de pago cobra la suya.')}</p>
-          <Link href="/precios" className="btn ghost">{t('Ver la tarifa completa')}</Link>
+          <a href="#precios" className="btn ghost">{t('Ver la tarifa completa')}</a>
         </div>
       </div>
     </section>
@@ -328,28 +328,71 @@ function Compliance() {
   )
 }
 
-function PricingTeaser({ pl, examples }: { pl: PriceListData; examples: Props['examples'] }) {
+/**
+ * Precios, en la propia portada (antes era una página aparte, /precios, que
+ * ahora redirige aquí): cuota fija + precio por unidad, tabla, ejemplos y la
+ * calculadora con la curva. Todo de la tarifa vigente, la misma que se cobra.
+ */
+function Pricing({ pl, examples }: { pl: PriceListData; examples: Props['examples'] }) {
   const discount = parseFloat(pl.annual_discount)
+  const tierLabel = (i: number) => {
+    const from = i === 0 ? 1 : (pl.tiers[i - 1].up_to ?? 0) + 1
+    const to = pl.tiers[i].up_to
+    return to === null ? t('Desde la :from.ª unidad', { from }) : from === to ? t('La :from.ª unidad', { from }) : t('De la :from.ª a la :to.ª unidad', { from, to })
+  }
+  // Escalado habitación a habitación: muchas filas. Se muestran algunas habitaciones de muestra.
+  const ramp = pl.tiers.length > 8
+  const lastFrom = (pl.tiers[pl.tiers.length - 2]?.up_to ?? 0) + 1
+  const priceAt = (k: number) => pl.tiers.find(x => x.up_to === null || k <= x.up_to)!.price
+  const rows = ramp
+    ? [1, 2, 10, 20, 30, 40, 50].filter(k => k < lastFrom).map(k => ({ label: t('La :k.ª habitación', { k }), price: priceAt(k) }))
+      .concat([{ label: t('Desde la :lastFrom.ª', { lastFrom }), price: pl.tiers[pl.tiers.length - 1].price }])
+    : pl.tiers.map((_, i) => ({ label: tierLabel(i), price: pl.tiers[i].price }))
+
   return (
-    <section className="lp-section">
-      <div className="lp-wrap lp-price">
-        <div>
-          <SectionTitle kicker={t('Precios')} title={t('Pagas por habitación, no por reserva.')} text={t('Una cuota fija por alojamiento más un precio por unidad que baja cuantas más tienes. Todas las funciones incluidas.')} />
-          <ul className="lp-checks">
-            <li>{t('Sin comisión por reserva')}</li>
-            {discount > 0 && <li>{t('Pago anual con un :d % de descuento', { d: discount })}</li>}
-            <li>{t('Precios sin IVA (:vat %)', { vat: parseFloat(pl.vat_rate) })}</li>
-          </ul>
-          <Link href="/precios" className="btn primary">{t('Ver todos los precios')}</Link>
+    <section id="precios" className="lp-section">
+      <div className="lp-wrap lp-pricing">
+        <div className="lp-price">
+          <div>
+            <SectionTitle kicker={t('Precios')} title={t('Pagas por habitación, no por reserva.')} text={t('Una cuota fija por alojamiento más un precio por unidad que baja cuantas más tienes. Todas las funciones incluidas.')} />
+            <ul className="lp-checks">
+              <li>{t('Sin comisión por reserva')}</li>
+              <li>{t('Nunca menos de :floor por unidad', { floor: eur(pl.floor_per_unit) })}</li>
+              {discount > 0 && <li>{t('Pago anual con un :d % de descuento', { d: Math.round(discount * 100) })}</li>}
+              <li>{t('Precios sin IVA (:vat %)', { vat: parseFloat(pl.vat_rate) })}</li>
+            </ul>
+          </div>
+          <div className="lp-price-cards">
+            {examples.map(e => (
+              <div key={e.units} className="lp-price-card">
+                <small>{tn(e.units, ':n unidad', ':n unidades')}</small>
+                <b>{eur(e.monthly)}</b>
+                <small className="muted">{t('al mes')} · {t(':p por unidad', { p: eur(e.per_unit) })}</small>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="lp-price-cards">
-          {examples.map(e => (
-            <div key={e.units} className="lp-price-card">
-              <small>{tn(e.units, ':n unidad', ':n unidades')}</small>
-              <b>{eur(e.monthly)}</b>
-              <small className="muted">{t('al mes')}</small>
-            </div>
-          ))}
+
+        <div className="lp-price-detail">
+          <article className="lp-card">
+            <h3>{ramp ? t('Precio de cada habitación') : t('Tramos por unidad')}</h3>
+            <table className="folio tiers-table">
+              <tbody>
+                <tr><td>{t('Cuota fija por cuenta')}</td><td className="num">{eur(pl.base_fee)}{t('/mes')}</td></tr>
+                {rows.map(r => <tr key={r.label}><td>{r.label}</td><td className="num">{eur(r.price)}{t('/mes')}</td></tr>)}
+              </tbody>
+            </table>
+            <p className="small">
+              {ramp
+                ? t('Cada habitación cuesta un poco menos que la anterior, de :p0 la primera a :p1 desde la :lastFrom.ª. ', { p0: eur(pl.tiers[0].price), p1: eur(pl.floor_per_unit), lastFrom })
+                : t('Cada unidad paga el precio de su tramo. ')}
+              {t('Crecer nunca te sube el precio de las que ya tienes.')}
+            </p>
+          </article>
+          <article className="lp-card">
+            <h3>{t('Calcula tu cuota')}</h3>
+            <PricingCalculator pl={pl} initial={20} />
+          </article>
         </div>
       </div>
     </section>

@@ -26,8 +26,9 @@ class LandingTest extends TestCase
 
         $this->get(self::URL.'/')->assertOk()->assertInertia(fn ($p) => $p->component('Central/Landing')
             ->where('price_list.version', $list->version)
-            ->where('examples.0.units', 6)
-            ->where('examples.0.monthly', $list->quote(6)->monthly));
+            ->where('examples.0.units', 5)
+            ->where('examples.0.monthly', $list->quote(5)->monthly)
+            ->where('examples.0.per_unit', $list->quote(5)->perUnit));
     }
 
     public function test_la_entrada_de_clientes_pasa_a_entrar(): void
