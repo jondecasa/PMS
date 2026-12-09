@@ -309,7 +309,7 @@ interface PUnit {
   id: string; name: string; unit_type_id: string; base_rate: string | null; maintenance: boolean; maintenance_reason: string | null
   maintenance_since: string | null; housekeeping_status: string; upcoming_count: number; photos: Photo[]
 }
-interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; invoice_prefix: string | null; auto_inspect_stayovers: boolean; units: PUnit[] }
+interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; invoice_prefix: string | null; auto_inspect_stayovers: boolean; faucets_idle_days: number; units: PUnit[] }
 interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[]; locale: string | null; two_factor: boolean; two_factor_required: boolean }
 
 interface Role { label: string; description: string }
@@ -585,7 +585,7 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
   const f = useForm({
     name: p?.name ?? '', type: p?.type ?? 'hotel', legal_entity_id: p?.legal_entity_id ?? entities[0]?.id ?? '',
     ses_establishment_code: p?.ses_establishment_code ?? '', address: p?.address ?? '', city: p?.city ?? '', province: p?.province ?? '',
-    invoice_prefix: p?.invoice_prefix ?? '', auto_inspect_stayovers: p?.auto_inspect_stayovers ?? false,
+    invoice_prefix: p?.invoice_prefix ?? '', auto_inspect_stayovers: p?.auto_inspect_stayovers ?? false, faucets_idle_days: p?.faucets_idle_days ?? 7,
   })
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -623,6 +623,11 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
             {t('Revisión nocturna de habitaciones ocupadas')}
             <small className="muted">{t('Cada día a las 4:00, las unidades limpias con huésped que no sale ese día pasan a «Por revisar». Las que están por limpiar no se tocan.')}</small>
           </span>
+        </label>
+        <label>{t('Grifos: días sin alquilar')}
+          <input type="number" min={0} max={90} value={f.data.faucets_idle_days} onChange={e => f.setData('faucets_idle_days', Number(e.target.value))} />
+          <small className="muted">{t('Si una unidad pasa estos días sin alquilarse, el parte de gobernanta marca «Grifos» como pendiente en rojo. 0: nunca.')}</small>
+          <Err m={f.errors.faucets_idle_days} />
         </label>
       </div>
       <div className="row gap">

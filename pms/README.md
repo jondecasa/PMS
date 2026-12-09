@@ -399,6 +399,13 @@ php artisan serve --port=8000
      - Cada unidad muestra su último cambio, y abajo está el registro del día, con selector de fecha.
      - El nombre se guarda en el registro, así que se conserva aunque se borre el usuario.
      - **Revisión nocturna** (opcional, por alojamiento, en Configuración → editar alojamiento): cada día a las 4:00 de su zona horaria, las unidades limpias con huésped alojado que no sale ese día pasan a «Por revisar». Las que están por limpiar no se tocan. Lo hace `housekeeping:stayovers`, que el planificador lanza cada hora (necesita `* * * * * php artisan schedule:run` en producción); queda en el registro como «Revisión nocturna (4:00)».
+     - **Parte de gobernanta** (`/limpieza/parte`, botón «Parte del día» del tablero): una fila por unidad con:
+       - situación (ocupada, reservada, bloqueada por mantenimiento o libre) y su limpieza;
+       - personas, entrada (con la franja de llegada del huésped) y salida;
+       - hora prevista y observaciones;
+       - tareas: toallas, sábanas, limpieza extra, set de baño, grifos y cristales. Al marcar una queda apuntado quién y a qué hora; las tareas no se pueden marcar en días futuros.
+       - Se elige el día (se puede preparar el de mañana) y se imprime en A4 apaisado.
+       - **Grifos**: si la unidad lleva más días sin alquilarse (desde su última salida o desde que se abrieron los grifos) de los configurados en el alojamiento (7 por defecto; 0 para no avisar), la tarea sale pendiente en rojo.
    - **Check-in**: lectura del documento por OCR, firma y pago. Guarda los documentos cifrados y envía el parte a SES.
    - **OCR de documentos** (check-in en recepción y check-in online): se hace una foto de la parte de atrás del DNI o NIE, o de la página de la foto del pasaporte, y se rellenan nombre, apellidos, tipo y número de documento, soporte, nacionalidad, sexo y fecha de nacimiento.
      - Lee la MRZ (las líneas con «<<<», estándar ICAO 9303) y comprueba sus dígitos de control. Si alguno no cuadra, avisa de que hay que revisar el número y las fechas.

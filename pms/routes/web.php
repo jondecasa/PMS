@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\CentralLoginController;
 use App\Http\Controllers\Web\FrontDeskController;
 use App\Http\Controllers\Web\GuestCheckinController;
+use App\Http\Controllers\Web\HousekeepingReportController;
 use App\Http\Controllers\Web\InvoiceController;
 use App\Http\Controllers\Web\SettingsController;
 use App\Http\Controllers\Web\SessionController;
@@ -161,6 +162,10 @@ Route::middleware('tenant')->group(function () {
         Route::middleware('can:housekeeping')->group(function () {
             Route::get('limpieza', [FrontDeskController::class, 'housekeepingBoard'])->name('housekeeping');
             Route::patch('unidades/{unit}/limpieza', [FrontDeskController::class, 'housekeeping'])->name('units.housekeeping');
+            // Parte diario de gobernanta.
+            Route::get('limpieza/parte', [HousekeepingReportController::class, 'show'])->name('housekeeping.report');
+            Route::put('limpieza/parte/{unit}/tarea', [HousekeepingReportController::class, 'task'])->name('housekeeping.task');
+            Route::put('limpieza/parte/{unit}/nota', [HousekeepingReportController::class, 'note'])->name('housekeeping.note');
         });
 
         // Informes (y su exportación a CSV para Excel).
