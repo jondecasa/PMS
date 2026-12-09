@@ -26,7 +26,8 @@ use Illuminate\Support\Facades\Http;
  */
 class WhatsApp
 {
-    public const KINDS = GuestEmails::KINDS;
+    /** La encuesta de satisfacción va solo por email. */
+    public const KINDS = ['confirmation', 'reminder', 'arrival', 'review'];
 
     /** Horas que WhatsApp deja contestar con texto libre desde el último mensaje del huésped. */
     public const WINDOW_HOURS = 24;

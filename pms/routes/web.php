@@ -38,6 +38,9 @@ Route::middleware('tenant')->group(function () {
         Route::get('checkin/{token}', [GuestCheckinController::class, 'show'])->name('guest.checkin');
         Route::post('checkin/{token}', [GuestCheckinController::class, 'store']);
         Route::post('checkin/{token}/pagar', [GuestCheckinController::class, 'pay'])->middleware('throttle:10,1');
+        // Encuesta de satisfacción del huésped.
+        Route::get('encuesta/{token}', [\App\Http\Controllers\Web\GuestSurveyController::class, 'show']);
+        Route::post('encuesta/{token}', [\App\Http\Controllers\Web\GuestSurveyController::class, 'store'])->middleware('throttle:10,1');
     });
 
     // Pago con tarjeta del huésped: público, con enlace secreto.
@@ -273,6 +276,14 @@ Route::middleware('tenant')->group(function () {
             Route::delete('productos/{product}', [\App\Http\Controllers\Web\ProductsController::class, 'destroy']);
             // Emails al huésped: cuándo se envía cada uno y con qué texto.
             Route::put('emails/{property}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateProperty']);
+            // Encuesta de satisfacción: preguntas y resultados.
+            Route::prefix('encuestas/{property}')->controller(\App\Http\Controllers\Web\SurveysController::class)->group(function () {
+                Route::get('resultados', 'results');
+                Route::post('preguntas', 'store');
+                Route::put('preguntas/orden', 'reorder');
+                Route::put('preguntas/{question}', 'update');
+                Route::delete('preguntas/{question}', 'destroy');
+            });
             Route::put('emails/{property}/{kind}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateKind'])->whereIn('kind', \App\Modules\GuestEmails\GuestEmails::KINDS);
             Route::post('emails/{property}/{kind}/vista-previa', [\App\Http\Controllers\Web\GuestEmailsController::class, 'preview'])->whereIn('kind', \App\Modules\GuestEmails\GuestEmails::KINDS)->middleware('throttle:60,1');
             // WhatsApp al huésped: número de cada alojamiento y plantillas de Meta.

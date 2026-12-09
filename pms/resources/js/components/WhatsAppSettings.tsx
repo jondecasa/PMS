@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { GUEST_EMAIL_KINDS, type GuestEmailKind } from '../lib'
 import { lazy, t } from '../i18n'
 
-interface KindData { kind: GuestEmailKind; enabled: boolean; name: string; params: string[]; offset_days: number; send_hour: number; include_channels: boolean }
+interface KindData { kind: Exclude<GuestEmailKind, 'survey'>; enabled: boolean; name: string; params: string[]; offset_days: number; send_hour: number; include_channels: boolean }
 interface PropertyWa {
   id: string; name: string
   account: { phone_number_id: string; display_phone: string | null; active: boolean } | null
@@ -21,7 +21,7 @@ const when = (k: KindData) => k.kind === 'confirmation'
     ? t(':n días después de la salida, a partir de las :h:00 (como el email).', { n: k.offset_days, h: k.send_hour })
     : t('Hasta :n días antes de la llegada, a partir de las :h:00 (como el email).', { n: k.offset_days, h: k.send_hour })
 
-const EXAMPLE = lazy<Record<GuestEmailKind, string>>({
+const EXAMPLE = lazy<Record<Exclude<GuestEmailKind, 'survey'>, string>>({
   confirmation: 'Hola {{1}}, tu reserva {{2}} está confirmada. ¡Te esperamos!',
   reminder: 'Hola {{1}}, te esperamos el {{2}}. Haz el check-in online aquí: {{3}}',
   arrival: 'Hola {{1}}, todo listo para tu llegada. Dirección: {{2}}',

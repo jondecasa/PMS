@@ -108,7 +108,7 @@ export interface ReservationDetail extends Reservation {
   guests: { id: string; first_name: string; last_name: string; document_type: string; nationality: string; is_holder: boolean }[]
 }
 
-export type GuestEmailKind = 'confirmation' | 'reminder' | 'arrival' | 'review'
+export type GuestEmailKind = 'confirmation' | 'reminder' | 'arrival' | 'review' | 'survey'
 export interface GuestEmailLog {
   id: string; kind: GuestEmailKind; manual: boolean; to: string | null; subject: string | null
   status: 'sent' | 'failed' | 'skipped'; error: string | null; user: string | null; at: string
@@ -126,6 +126,7 @@ export const GUEST_EMAIL_KINDS: Record<GuestEmailKind, string> = lazy({
   reminder: 'Recordatorio y check-in online',
   arrival: 'Instrucciones de llegada',
   review: 'Petición de reseña',
+  survey: 'Encuesta de satisfacción',
 })
 
 export interface PropertyRef { id: string; name: string; type: string }

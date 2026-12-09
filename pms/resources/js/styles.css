@@ -1381,3 +1381,29 @@ label.extra-opt input { width: 18px; min-height: 0; flex: none; margin-top: 2px;
 .sales-ask { display: grid; gap: 8px }
 .channex-modal { width: min(1100px, 100%); height: calc(100vh - 32px) }
 .channex-modal iframe { flex: 1; width: 100%; border: 0; background: #fff }
+
+/* ---------- encuesta de satisfacción ---------- */
+.survey-list { display: grid; gap: 14px; margin: 14px 0 }
+fieldset.survey-q { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; margin: 0 }
+.survey-q legend { font-weight: 700; padding: 0 6px; color: var(--ink) }
+.score-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px }
+.score-row .score { min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-weight: 700; font-size: 16px; cursor: pointer }
+.score-row .score.on { color: #fff; border-color: transparent }
+.score-row .score.on.s0, .score-row .score.on.s1 { background: #c0392b }
+.score-row .score.on.s2, .score-row .score.on.s3 { background: #d68910 }
+.score-row .score.on.s4, .score-row .score.on.s5 { background: #2e8b57 }
+.survey-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 14px }
+.survey-kpis > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px }
+.survey-kpis dt { font-size: 12px; color: var(--muted) }
+.survey-kpis dd { margin: 2px 0 0; font-size: 22px; font-weight: 700 }
+.survey-bars { display: grid; gap: 6px; margin-bottom: 14px }
+.survey-bar { display: grid; grid-template-columns: minmax(120px, 220px) 1fr 40px; align-items: center; gap: 10px; font-size: 14px }
+.survey-bar .sbar { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden }
+.survey-bar .sbar i { display: block; height: 100% }
+.survey-bar b { text-align: right }
+i.tone-good { background: #2e8b57 } i.tone-warn { background: #d68910 } i.tone-bad { background: #c0392b }
+dd.tone-good { color: #2e8b57 } dd.tone-warn { color: #d68910 } dd.tone-bad { color: #c0392b }
+.survey-comment { white-space: pre-line }
+.survey-questions { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px }
+.survey-questions li.off input:not([type=checkbox]) { opacity: .55 }
+.survey-questions .reorder { display: inline-flex; gap: 2px }
