@@ -255,6 +255,17 @@ En **Configuración → Tasa turística** cada alojamiento elige su comunidad y 
   - El informe de facturación para la gestoría lleva una columna «No sujeto a IVA».
 - **Liquidación:** Informes → Tasa turística (por defecto, el trimestre pasado). Las estancias con llegada en el periodo (el impuesto se devenga al empezar la estancia), con personas, exentas, noches gravadas, estancias (persona × noche), importe y si está facturada. Totales por alojamiento y descarga en CSV.
 
+## Encuesta de ocupación del INE
+
+Informes → Encuesta del INE prepara la Encuesta de Ocupación Hotelera de un alojamiento y un mes, y genera el XML que se sube en IRIA (iria.ine.es) antes del día 5 del mes siguiente. El fichero se valida contra el esquema oficial (`resources/xsd/ine/SchemaHoteles.xsd`) antes de dejar descargarlo.
+
+- **Viajeros, salidas y pernoctaciones** por día y residencia: país (ISO alfa-3) o, si residen en España, provincia o isla en NUTS III (`IneSurvey\Nuts`; la isla sale del código postal). Salen de los huéspedes del check-in. Si faltan hasta completar adultos + niños, toman la residencia del titular, y si no hay ninguno, la provincia del establecimiento (la pantalla avisa de cuántos).
+- **Habitaciones** por día: dobles de uso doble o individual (unidades para dos personas) y otras. Las plazas supletorias son lo que pase de las plazas del establecimiento.
+- **Precios**: ADR sin IVA (solo alojamiento) y % de habitaciones por tipo de cliente, según el canal. Directa → particulares, web propia → contratación en la web, Booking/Expedia/Airbnb → agencia on-line, reservas de grupo → grupos. Las noches a 0 € no cuentan.
+- **Cabecera y personal**: tipo y categoría (los de `Tipo_Categoria.xml` del INE), n.º de registro, dirección, código postal, municipio, teléfono, web, plazas y personal ocupado. Se guardan por alojamiento (`properties.ine_survey`) desde la misma pantalla.
+- Cuenta las reservas confirmadas, en casa o terminadas. Avisa de las confirmadas que no hicieron el check-in, por si fueron no shows.
+- El envío por el servicio web de IRIA (número de orden y código de control de cada mes) no está hecho: el fichero se sube a mano.
+
 ## Cierre de caja (por turno y usuario)
 
 En **Caja** (permiso `folio.manage`) cada usuario lleva su turno de caja en cada alojamiento (`App\Modules\Cash\CashDrawer`):

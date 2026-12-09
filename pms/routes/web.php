@@ -155,6 +155,8 @@ Route::middleware('tenant')->group(function () {
         Route::middleware('can:reports.view')->group(function () {
             Route::get('informes', [\App\Http\Controllers\Web\ReportsController::class, 'index'])->name('reports');
             Route::get('informes/{report}.csv', [\App\Http\Controllers\Web\ReportsController::class, 'export'])->middleware('throttle:30,1');
+            Route::get('informes/ine/{property}.xml', [\App\Http\Controllers\Web\ReportsController::class, 'ineXml'])->middleware('throttle:30,1')->whereUuid('property');
+            Route::put('informes/ine/{property}', [\App\Http\Controllers\Web\ReportsController::class, 'ineSettings'])->middleware('can:settings')->whereUuid('property');
         });
 
         // Facturación (Verifactu).
