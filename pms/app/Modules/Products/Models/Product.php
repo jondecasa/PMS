@@ -39,7 +39,32 @@ class Product extends Model
 
     protected $guarded = ['id', 'tenant_id'];
 
-    protected $casts = ['price' => 'decimal:2', 'active' => 'boolean', 'online' => 'boolean', 'sort' => 'integer'];
+    protected $casts = ['price' => 'decimal:2', 'active' => 'boolean', 'online' => 'boolean', 'sort' => 'integer', 'upsell' => 'boolean', 'max_quantity' => 'integer'];
+
+    /** Lado mayor de la foto del producto (px). */
+    public const IMAGE_SIZE = 900;
+
+    /** Dirección pública de la foto (el nombre cambia con cada foto: caché larga). */
+    public function imageUrl(): ?string
+    {
+        return $this->image ? "/producto-foto/{$this->id}/{$this->image}" : null;
+    }
+
+    public function imagePath(): ?string
+    {
+        return $this->image ? "booking/{$this->property_id}/{$this->image}" : null;
+    }
+
+    /**
+     * Cantidad en una reserva del motor: los de por unidad, la que elige el
+     * huésped (de 1 al máximo); los demás, por noches o personas.
+     */
+    public function quantityForBooking(Reservation $r, ?int $chosen): int
+    {
+        return $this->pricing === 'unit' && $chosen !== null
+            ? max(1, min(max(1, (int) $this->max_quantity), $chosen))
+            : $this->quantityForReservation($r);
+    }
 
     public function property(): BelongsTo
     {
@@ -78,6 +103,7 @@ class Product extends Model
             'id' => $this->id, 'name' => $this->name, 'description' => $this->description, 'category' => $this->category,
             'price' => (string) $this->price, 'pricing' => $this->pricing, 'active' => $this->active, 'online' => $this->online,
             'vat_rate' => $this->vatRate(), 'meal' => $this->meal,
+            'upsell' => (bool) $this->upsell, 'image' => $this->imageUrl(), 'max_quantity' => max(1, (int) $this->max_quantity),
         ];
     }
 }

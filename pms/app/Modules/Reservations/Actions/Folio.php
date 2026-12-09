@@ -56,12 +56,13 @@ class Folio
      *
      * @param  iterable<Product>  $products
      */
-    public function addBookingExtras(Reservation $r, iterable $products): void
+    /** @param  array<string, int>  $quantities  producto => unidades elegidas (los de por unidad) */
+    public function addBookingExtras(Reservation $r, iterable $products, array $quantities = []): void
     {
         foreach ($products as $p) {
             $this->insert($r, [
                 'category' => $p->category, 'concept' => $p->name, 'product_id' => $p->id,
-                'quantity' => $p->quantityForReservation($r), 'unit_price' => (string) $p->price,
+                'quantity' => $p->quantityForBooking($r, isset($quantities[$p->id]) ? (int) $quantities[$p->id] : null), 'unit_price' => (string) $p->price,
                 'service_date' => $r->arrival->toDateString(),
             ], null);
         }

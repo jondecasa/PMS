@@ -65,6 +65,10 @@ Route::middleware('tenant')->group(function () {
     Route::get('booking-media/{property}/{file}', [\App\Http\Controllers\Web\BookingEngineController::class, 'media'])
         ->where('file', '(logo|hero)-[a-z0-9]{12}\.webp')->middleware('throttle:600,1');
 
+    // Fotos de los productos (venta cruzada en el motor de reservas).
+    Route::get('producto-foto/{product}/{file}', [\App\Http\Controllers\Web\ProductsController::class, 'photo'])
+        ->where('file', 'product-[a-z0-9]{12}\.webp')->middleware('throttle:600,1');
+
     // Fotos de las unidades: públicas para el motor de reservas.
     Route::get('fotos/{photo}/{size?}', [\App\Http\Controllers\Web\UnitPhotoController::class, 'show'])
         ->where('size', 'mini')->middleware('throttle:600,1');
@@ -280,6 +284,8 @@ Route::middleware('tenant')->group(function () {
             Route::put('productos/{product}', [\App\Http\Controllers\Web\ProductsController::class, 'update']);
             Route::patch('productos/{product}/orden', [\App\Http\Controllers\Web\ProductsController::class, 'move']);
             Route::delete('productos/{product}', [\App\Http\Controllers\Web\ProductsController::class, 'destroy']);
+            Route::post('productos/{product}/foto', [\App\Http\Controllers\Web\ProductsController::class, 'image'])->middleware('throttle:30,1');
+            Route::delete('productos/{product}/foto', [\App\Http\Controllers\Web\ProductsController::class, 'removeImage']);
             // Emails al huésped: cuándo se envía cada uno y con qué texto.
             Route::put('emails/{property}', [\App\Http\Controllers\Web\GuestEmailsController::class, 'updateProperty']);
             // Correo de cada alojamiento: cuenta (SMTP/IMAP), alertas y recibidos.

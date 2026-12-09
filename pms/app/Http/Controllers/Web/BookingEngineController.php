@@ -130,7 +130,7 @@ class BookingEngineController extends Controller
             'search_error' => $error,
             'payable' => $this->engine->payable($p),
             // Extras del catálogo que el huésped puede añadir (desayuno, parking, cuna...).
-            'extras' => $this->engine->extras($p)->map(fn ($x) => $x->only('id', 'name', 'description', 'price', 'pricing'))->values(),
+            'extras' => $this->engine->extras($p)->map(fn ($x) => [...$x->only('id', 'name', 'description', 'price', 'pricing', 'upsell'), 'image' => $x->imageUrl(), 'max_quantity' => max(1, (int) $x->max_quantity)])->values(),
             'today' => $this->engine->today($p),
             'hold_minutes' => BookingEngine::HOLD_MINUTES,
             'css' => $this->css(),
@@ -152,6 +152,9 @@ class BookingEngineController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
             'extras' => ['nullable', 'array', 'max:30'],
             'extras.*' => ['uuid'],
+            // Unidades de los extras que se cobran por unidad (botella, cuna…).
+            'quantities' => ['nullable', 'array', 'max:30'],
+            'quantities.*' => ['integer', 'between:1,20'],
             'rate_plan_id' => ['nullable', 'uuid'],
             'promo_code' => ['nullable', 'string', 'max:30'],
             'accept' => $p->booking_terms ? ['accepted'] : ['nullable'],
