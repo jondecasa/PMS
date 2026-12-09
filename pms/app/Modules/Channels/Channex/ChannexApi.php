@@ -52,6 +52,9 @@ interface ChannexApi
 
     public function deactivateChannel(string $channelId): void;
 
+    /** Actualiza la ficha de la propiedad (dirección, coordenadas, teléfono, descripción, fotos…). */
+    public function updateProperty(string $propertyId, array $data): void;
+
     /**
      * Mensajes con el huésped de una reserva de OTA (Airbnb, Booking.com…), del más antiguo al más reciente.
      *

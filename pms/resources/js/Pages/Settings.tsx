@@ -312,7 +312,7 @@ interface PUnit {
   id: string; name: string; unit_type_id: string; base_rate: string | null; maintenance: boolean; maintenance_reason: string | null
   maintenance_since: string | null; housekeeping_status: string; upcoming_count: number; photos: Photo[]
 }
-interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; invoice_prefix: string | null; auto_inspect_stayovers: boolean; faucets_idle_days: number; units: PUnit[] }
+interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; postal_code: string | null; latitude: string | null; longitude: string | null; description: string | null; invoice_prefix: string | null; auto_inspect_stayovers: boolean; faucets_idle_days: number; units: PUnit[] }
 interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[]; locale: string | null; two_factor: boolean; two_factor_required: boolean }
 
 interface Role { label: string; description: string }
@@ -590,7 +590,14 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
     name: p?.name ?? '', type: p?.type ?? 'hotel', legal_entity_id: p?.legal_entity_id ?? entities[0]?.id ?? '',
     ses_establishment_code: p?.ses_establishment_code ?? '', address: p?.address ?? '', city: p?.city ?? '', province: p?.province ?? '',
     invoice_prefix: p?.invoice_prefix ?? '', auto_inspect_stayovers: p?.auto_inspect_stayovers ?? false, faucets_idle_days: p?.faucets_idle_days ?? 7,
+    postal_code: p?.postal_code ?? '', latitude: p?.latitude ?? '', longitude: p?.longitude ?? '', description: p?.description ?? '',
   })
+  // Pegar «40.4168, -3.7038» (como lo copia Google Maps) en la latitud rellena las dos.
+  const pasteCoords = (v: string) => {
+    const m = v.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/)
+    if (m) f.setData(d => ({ ...d, latitude: m[1], longitude: m[2] }))
+    else f.setData('latitude', v)
+  }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const opts = { preserveScroll: true, onSuccess: onDone }
@@ -616,6 +623,18 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
         <label className="span2">{t('Dirección')}<input value={f.data.address} onChange={e => f.setData('address', e.target.value)} /></label>
         <label>{t('Localidad')}<input value={f.data.city} onChange={e => f.setData('city', e.target.value)} /></label>
         <label>{t('Provincia')}<input value={f.data.province} onChange={e => f.setData('province', e.target.value)} /></label>
+        <label>{t('Código postal')}<input value={f.data.postal_code} maxLength={10} onChange={e => f.setData('postal_code', e.target.value)} /></label>
+        <label>{t('Ubicación en el mapa')}
+          <span className="row gap">
+            <input inputMode="decimal" value={f.data.latitude} onChange={e => pasteCoords(e.target.value)} placeholder={t('Latitud')} aria-label={t('Latitud')} />
+            <input inputMode="decimal" value={f.data.longitude} onChange={e => f.setData('longitude', e.target.value)} placeholder={t('Longitud')} aria-label={t('Longitud')} />
+          </span>
+          <small className="muted">{t('En Google Maps, botón derecho sobre el alojamiento y copia las coordenadas; pégalas en la latitud.')}</small>
+          <Err m={f.errors.latitude || f.errors.longitude} />
+        </label>
+        <label className="span2">{t('Descripción')}
+          <textarea rows={3} maxLength={2000} value={f.data.description} onChange={e => f.setData('description', e.target.value)} placeholder={t('Cómo es el alojamiento y qué lo hace especial. Se publica en Google y en los canales.')} />
+        </label>
         <label>{t('Prefijo de facturas (opcional)')}
           <input value={f.data.invoice_prefix} maxLength={6} onChange={e => f.setData('invoice_prefix', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="PAJ" />
           <small className="muted">{f.data.invoice_prefix ? t('Sus facturas: :invoice_prefix-S:p1-000001', { invoice_prefix: f.data.invoice_prefix, p1: new Date().getFullYear() }) : t('Vacío: usa la serie general de su sociedad')}</small>

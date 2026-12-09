@@ -120,6 +120,11 @@ class ChannexClient implements ChannexApi
         $this->send('post', "channels/{$channelId}/deactivate");
     }
 
+    public function updateProperty(string $propertyId, array $data): void
+    {
+        $this->send('put', "properties/{$propertyId}", ['property' => $data]);
+    }
+
     public function bookingMessages(string $bookingId): array
     {
         $data = $this->send('get', "bookings/{$bookingId}/messages", ['pagination' => ['limit' => 100], 'order' => ['inserted_at' => 'asc']])['data'] ?? [];

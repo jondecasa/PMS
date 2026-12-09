@@ -29,6 +29,8 @@ class SalesChannels
         'airbnb' => ['label' => 'Airbnb', 'channex' => 'ABB', 'match' => ['airbnb', 'abb'], 'tariff' => 'airbnb', 'id_label' => 'Listing ID'],
         'agoda' => ['label' => 'Agoda', 'channex' => 'AGO', 'match' => ['agoda', 'ago'], 'tariff' => 'other', 'id_label' => 'Property ID'],
         'vrbo' => ['label' => 'Vrbo', 'channex' => 'VRB', 'match' => ['vrbo', 'homeaway', 'vrb'], 'tariff' => 'other', 'id_label' => 'Property ID'],
+        // Enlaces de reserva gratuitos y anuncios en Google: las reservas llegan al motor propio.
+        'google' => ['label' => 'Google Hotel Ads', 'channex' => 'GHA', 'match' => ['google', 'gha'], 'tariff' => 'other', 'id_label' => 'Hotel Center ID'],
     ];
 
     public function __construct(private ChannelManager $manager) {}
@@ -55,6 +57,7 @@ class SalesChannels
     public function connectUrl(Property $p, string $code, string $username, string $lang): string
     {
         $conn = $this->ensureConnection($p);
+        $this->beforeConnect($p, $code, $conn);
 
         return $this->manager->api()->channelIframeUrl($conn->channex_property_id, self::LIST[$code]['channex'], $username, $lang);
     }
@@ -62,12 +65,26 @@ class SalesChannels
     /** Modo simulado: el canal queda conectado con el id del alojamiento en la OTA. */
     public function connectSimulated(Property $p, string $code, string $externalId): SalesChannel
     {
-        $this->ensureConnection($p);
+        $this->beforeConnect($p, $code, $this->ensureConnection($p));
 
         return SalesChannel::updateOrCreate(['property_id' => $p->id, 'code' => $code], [
             'external_id' => $externalId, 'title' => self::LIST[$code]['label'].' · '.$externalId,
             'channex_channel_id' => 'sim-'.$code, 'active' => true, 'connected_at' => now(),
         ]);
+    }
+
+    /** Google comprueba la ficha del alojamiento: tiene que estar completa y se manda antes a Channex. */
+    private function beforeConnect(Property $p, string $code, ChannelConnection $conn): void
+    {
+        if ($code !== 'google') {
+            return;
+        }
+        $google = app(GoogleHotelAds::class);
+        $missing = collect($google->checklist($p))->reject(fn ($c) => $c['ok'])->pluck('label');
+        if ($missing->isNotEmpty()) {
+            throw new ChannelError(__('Para Google falta: :missing.', ['missing' => mb_strtolower($missing->implode(', '))]));
+        }
+        $this->manager->api()->updateProperty($conn->channex_property_id, $google->content($p));
     }
 
     /**
@@ -135,16 +152,19 @@ class SalesChannels
         $rows = SalesChannel::where('property_id', $p->id)->get()->keyBy('code');
         $tariffs = ChannelTariff::where('property_id', $p->id)->get()->keyBy('channel');
         $since = today()->subYear()->toDateString();
+        $google = Reservation::where('property_id', $p->id)->where('channel', 'web')->where('channel_ref', GoogleHotelAds::REF)
+            ->whereNotIn('status', [Reservation::CANCELLED, Reservation::NO_SHOW])->where('arrival', '>=', today()->subYear()->toDateString())
+            ->selectRaw('count(*) as n, coalesce(sum(total), 0) as revenue, sum(case when arrival >= ? then 1 else 0 end) as upcoming', [today()->toDateString()])->first();
         $stats = Reservation::where('property_id', $p->id)->whereIn('channel', ['booking', 'expedia', 'airbnb'])
             ->whereNotIn('status', [Reservation::CANCELLED, Reservation::NO_SHOW])
             ->where('arrival', '>=', $since)
             ->selectRaw('channel, count(*) as n, coalesce(sum(total), 0) as revenue, sum(case when arrival >= ? then 1 else 0 end) as upcoming', [today()->toDateString()])
             ->groupBy('channel')->get()->keyBy('channel');
 
-        return collect(self::LIST)->map(function (array $c, string $code) use ($rows, $tariffs, $stats) {
+        return collect(self::LIST)->map(function (array $c, string $code) use ($rows, $tariffs, $stats, $google, $p) {
             $row = $rows->get($code);
             $tariff = $c['tariff'] !== 'other' ? $tariffs->get($c['tariff']) : null;
-            $s = $c['tariff'] !== 'other' ? $stats->get($code) : null;
+            $s = $code === 'google' ? $google : ($c['tariff'] !== 'other' ? $stats->get($code) : null);
 
             return [
                 'code' => $code,
@@ -155,7 +175,11 @@ class SalesChannels
                 'external_id' => $row?->external_id,
                 'connected_at' => $row?->connected_at?->toIso8601String(),
                 'tariff' => $tariff ? ['percent' => (string) $tariff->percent, 'own_prices' => $tariff->own_prices, 'commission' => (string) $tariff->commission_percent] : null,
-                'stats' => $c['tariff'] !== 'other' ? ['reservations' => (int) ($s->n ?? 0), 'revenue' => number_format((float) ($s->revenue ?? 0), 2, '.', ''), 'upcoming' => (int) ($s->upcoming ?? 0)] : null,
+                'google' => $code === 'google' ? [
+                    'checklist' => app(GoogleHotelAds::class)->checklist($p),
+                    'booking_link' => app(GoogleHotelAds::class)->bookingLink($p),
+                ] : null,
+                'stats' => $c['tariff'] !== 'other' || $code === 'google' ? ['reservations' => (int) ($s->n ?? 0), 'revenue' => number_format((float) ($s->revenue ?? 0), 2, '.', ''), 'upcoming' => (int) ($s->upcoming ?? 0)] : null,
             ];
         })->values()->all();
     }

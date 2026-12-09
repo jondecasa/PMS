@@ -1490,3 +1490,11 @@ dd.tone-good { color: #2e8b57 } dd.tone-warn { color: #d68910 } dd.tone-bad { co
 .board-detail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
 .board-detail li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap }
 .board-meals { display: inline-flex; gap: 4px; flex-wrap: wrap; margin-left: auto }
+
+/* ---------- google hotel ads ---------- */
+.g-check { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12.5px }
+.g-check li.ok { color: var(--muted) }
+.g-check li.ok span { color: var(--ok) }
+.g-check li.no span { color: var(--hot); font-weight: 800 }
+.g-link summary { cursor: pointer; font-size: 12.5px; color: var(--brand) }
+.g-link code { display: block; font-size: 11px; word-break: break-all; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px; margin: 4px 0 }

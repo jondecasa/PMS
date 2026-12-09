@@ -230,6 +230,11 @@ class ChannelsController extends Controller
     {
         $label = SalesChannels::LIST[$code]['label'];
         try {
+            if ($sales->simulated() && $code === 'google') {
+                $sales->connectSimulated($property, $code, 'Channex');
+
+                return back()->with('success', __('Google Hotel Ads conectado: Google tarda al menos una semana en publicar el alojamiento.'));
+            }
             if ($sales->simulated()) {
                 $id = $request->validate(['external_id' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/']], [
                     'external_id.required' => __('Indica el id del alojamiento en :ota.', ['ota' => $label]),
