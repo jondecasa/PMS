@@ -550,8 +550,17 @@ php artisan activity:prune          # borra del registro de actividad lo de más
 
 Las cuentas de `DEMO_TENANTS` (por defecto `olivar` y `hostal-mar`) se pueden regenerar con las fechas de hoy. El propietario tiene el botón «Regenerar con fechas de hoy» en la barra lateral, y también existe el comando `demo:reset`.
 
-- **Qué borra:** reservas, huéspedes, cargos, cobros y facturas de esa cuenta.
-- **Qué crea:** el escenario de nuevo, con estancias en curso, llegadas y salidas de hoy y reservas para las próximas tres semanas.
+- **Qué borra:** la operativa de esa cuenta: reservas, grupos, huéspedes, cargos, cobros, facturas, caja, parte de limpieza, encuestas, mensajes y emails enviados.
+- **Qué crea:** el escenario de nuevo, para que cada pantalla tenga contenido (`DemoScenario` y `DemoExtras`):
+  - Reservas en todos los estados: en curso, llegadas de hoy (una con el check-in online hecho), salidas de hoy (una ya hecha), terminadas, una web pendiente de pago, una cancelada y un no presentado, y las de las próximas tres semanas.
+  - Huéspedes registrados con documento en las estancias en curso y terminadas, y consumos (desayuno, minibar, parking) en las fichas.
+  - Facturas de las estancias terminadas con su fecha de salida (simplificadas, alguna completa a empresa) y una rectificativa, con la cadena Verifactu íntegra.
+  - Dos grupos (una boda y un viaje de empresa) con la mitad pagada por transferencia.
+  - Una fianza retenida y un enlace de pago de señal pendiente.
+  - El turno de caja de ayer cerrado con un pequeño descuadre y uno abierto hoy.
+  - Parte de limpieza: unidades por limpiar y por revisar, tareas y notas.
+  - Encuestas contestadas (alguna con nota baja), registro de emails a huéspedes (con un fallo), club de fidelización, tasa turística e INE.
+  - Fotos de ejemplo en las unidades sin fotos y en los productos destacados.
 - **Qué conserva:** sociedades, alojamientos, tipologías, unidades, equipo y cuentas de cobro.
 - **Dónde funciona:** solo con `DEMO_RESET` activo, que por defecto lo está únicamente en `APP_ENV=local`. Nunca toca una cuenta que no esté en la lista.
 
