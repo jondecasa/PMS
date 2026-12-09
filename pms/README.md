@@ -419,6 +419,7 @@ php artisan serve --port=8000
      - El lector de la MRZ está en `resources/js/mrz.ts` y tiene tests (`npm run test:js`).
      - En las cuentas de demostración queda además el botón «Usar un documento de ejemplo».
    - **Check-in online del huésped**: desde la ficha de una reserva confirmada se envía por email (o se copia) un enlace `/checkin/{token}` en el subdominio del alojamiento. El huésped registra documentos, firma y hora de llegada desde el móvil, y recepción recibe los datos ya cargados en el check-in.
+     - **Todo antes de llegar:** después de la firma, si el alojamiento tiene extras «en la web» que la reserva aún no lleva, el huésped puede añadirlos (con su importe para esa estancia); se cargan en la ficha al enviar. Al terminar ve lo pendiente (estancia, tasa turística y extras) y, si la sociedad tiene cuenta de cobro activa, lo paga con tarjeta (`POST /checkin/{token}/pagar` crea un enlace de pago por el saldo y lleva a él). Si no, se le indica que pagará en recepción.
 
 Seguridad del enlace de check-in online:
 - Token aleatorio de 48 caracteres; en la base de datos solo se guarda su SHA-256.
