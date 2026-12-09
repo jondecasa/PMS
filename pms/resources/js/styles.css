@@ -534,7 +534,7 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .hk-log .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: middle }
 
 /* ---------- ficha de reserva: ventana centrada ---------- */
-.res-modal { width: min(760px, 100%) }
+.res-modal { width: min(1100px, 100%) }
 .res-modal .dr-head { align-items: flex-start; flex-shrink: 0 }
 .res-modal .dr-body { flex: 1; min-height: 0 }
 .res-modal .dr-foot { flex-shrink: 0 }
@@ -1305,3 +1305,10 @@ tr.clickable { cursor: pointer }
 .urow.hover .lab b { color: var(--brand) }
 .dh.hover:not(.today) { background: color-mix(in srgb, var(--brand) 16%, var(--bg)); border-radius: 8px 8px 0 0 }
 .dh.hover:not(.today) b { color: var(--brand) }
+
+/* Ficha de reserva: dos columnas en pantallas anchas (datos y comunicación | cuenta y factura). */
+.res-cols .res-main, .res-cols .res-side { display: grid; gap: 16px; align-content: start; min-width: 0 }
+@media (min-width: 980px) {
+  .res-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px }
+  .res-cols .res-side { border-left: 1px solid var(--line); padding-left: 24px }
+}

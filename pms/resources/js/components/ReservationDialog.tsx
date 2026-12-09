@@ -76,55 +76,60 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
               <button className="btn ghost icon" aria-label={t('Cerrar')} onClick={onClose}>✕</button>
             </header>
 
-            <div className="dr-body">
-              <div className="stay">
-                <div><small>{t('Llegada')}</small><b>{fmtDay(fromIso(r.arrival))}</b></div>
-                <div className="nights">{tn(r.nights, ':n noche', ':n noches')}</div>
-                <div><small>{t('Salida')}</small><b>{fmtDay(fromIso(r.departure))}</b></div>
+            <div className="dr-body res-cols">
+              <div className="res-main">
+                <div className="stay">
+                  <div><small>{t('Llegada')}</small><b>{fmtDay(fromIso(r.arrival))}</b></div>
+                  <div className="nights">{tn(r.nights, ':n noche', ':n noches')}</div>
+                  <div><small>{t('Salida')}</small><b>{fmtDay(fromIso(r.departure))}</b></div>
+                </div>
+
+                {r.group && (
+                  <p className="group-line"><span className="group-tag">{t('Grupo')}</span> <b>{r.group.name}</b> · {tn(r.group.rooms, ':n habitación', ':n habitaciones')} · <Link href={`/grupos/${r.group.id}`}>{t('Ver grupo')}</Link></p>
+                )}
+                {r.customer && <CustomerBox c={r.customer} />}
+
+                <dl className="kv">
+                  <dt>{t('Huéspedes')}</dt><dd>{r.adults} {t('adultos')}{r.children ? t(' · :children niños', { children: r.children }) : ''}</dd>
+                  <dt>{t('Email')}</dt><dd>{r.holder_email ?? '—'}</dd>
+                  <dt>{t('Teléfono')}</dt><dd>{r.holder_phone ?? '—'}</dd>
+                  {r.notes && (<><dt>{t('Notas')}</dt><dd className="note">{r.notes}</dd></>)}
+                  <dt>{t('Registrados')}</dt>
+                  <dd>{r.guests.length ? r.guests.map(g => `${g.first_name} ${g.last_name} (${g.document_type}, ${g.nationality})`).join(' · ') : t('Se registran en el check-in')}</dd>
+                  <dt>{t('Check-in online')}</dt>
+                  <dd>
+                    {r.online_checkin_at ? (r.eta ? t('Completado por el huésped · llega :eta', { eta: r.eta }) : t('Completado por el huésped'))
+                      : r.checkin_link_sent_at ? t('Enlace enviado, pendiente de completar') : t('Sin enviar')}
+                  </dd>
+                  <SesReport r={r} canManage={can('reservations.manage')} onDone={load} />
+                </dl>
+
+                {can('reservations.manage') && r.status === 'confirmed' && !r.online_checkin_at && r.departure >= todayIso() && (
+                  <div className="online-box">
+                    <div className="row gap wrap">
+                      <button className="btn sm ghost" disabled={busy || !r.holder_email} title={r.holder_email ? '' : t('La reserva no tiene email')} onClick={() => act(`/reservas/${r.id}/enlace-checkin`, { send: '1' })}>{t('Enviar enlace por email')}</button>
+                      <button className="btn sm ghost" disabled={busy} onClick={() => act(`/reservas/${r.id}/enlace-checkin`)}>{t('Generar enlace para copiar')}</button>
+                    </div>
+                    {link && (
+                      <div className="link-row">
+                        <input readOnly value={link} aria-label={t('Enlace de check-in online')} onFocus={e => e.target.select()} />
+                        <button className="btn sm primary" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true)).catch(() => setCopied(false))}>{copied ? t('Copiado') : t('Copiar')}</button>
+                      </div>
+                    )}
+                    <small className="muted">{t('El enlace caduca el día de salida. Generar uno nuevo anula el anterior.')}</small>
+                  </div>
+                )}
+
+                <GuestEmailsBox r={r} onChanged={load} />
+                <WhatsAppBox r={r} onChanged={load} />
               </div>
 
-              {r.group && (
-                <p className="group-line"><span className="group-tag">{t('Grupo')}</span> <b>{r.group.name}</b> · {tn(r.group.rooms, ':n habitación', ':n habitaciones')} · <Link href={`/grupos/${r.group.id}`}>{t('Ver grupo')}</Link></p>
-              )}
-              {r.customer && <CustomerBox c={r.customer} />}
-
-              <dl className="kv">
-                <dt>{t('Huéspedes')}</dt><dd>{r.adults} {t('adultos')}{r.children ? t(' · :children niños', { children: r.children }) : ''}</dd>
-                <dt>{t('Email')}</dt><dd>{r.holder_email ?? '—'}</dd>
-                <dt>{t('Teléfono')}</dt><dd>{r.holder_phone ?? '—'}</dd>
-                {r.notes && (<><dt>{t('Notas')}</dt><dd className="note">{r.notes}</dd></>)}
-                <dt>{t('Registrados')}</dt>
-                <dd>{r.guests.length ? r.guests.map(g => `${g.first_name} ${g.last_name} (${g.document_type}, ${g.nationality})`).join(' · ') : t('Se registran en el check-in')}</dd>
-                <dt>{t('Check-in online')}</dt>
-                <dd>
-                  {r.online_checkin_at ? (r.eta ? t('Completado por el huésped · llega :eta', { eta: r.eta }) : t('Completado por el huésped'))
-                    : r.checkin_link_sent_at ? t('Enlace enviado, pendiente de completar') : t('Sin enviar')}
-                </dd>
-                <SesReport r={r} canManage={can('reservations.manage')} onDone={load} />
-              </dl>
-
-              {can('reservations.manage') && r.status === 'confirmed' && !r.online_checkin_at && r.departure >= todayIso() && (
-                <div className="online-box">
-                  <div className="row gap wrap">
-                    <button className="btn sm ghost" disabled={busy || !r.holder_email} title={r.holder_email ? '' : t('La reserva no tiene email')} onClick={() => act(`/reservas/${r.id}/enlace-checkin`, { send: '1' })}>{t('Enviar enlace por email')}</button>
-                    <button className="btn sm ghost" disabled={busy} onClick={() => act(`/reservas/${r.id}/enlace-checkin`)}>{t('Generar enlace para copiar')}</button>
-                  </div>
-                  {link && (
-                    <div className="link-row">
-                      <input readOnly value={link} aria-label={t('Enlace de check-in online')} onFocus={e => e.target.select()} />
-                      <button className="btn sm primary" onClick={() => navigator.clipboard.writeText(link).then(() => setCopied(true)).catch(() => setCopied(false))}>{copied ? t('Copiado') : t('Copiar')}</button>
-                    </div>
-                  )}
-                  <small className="muted">{t('El enlace caduca el día de salida. Generar uno nuevo anula el anterior.')}</small>
-                </div>
-              )}
-
-              <GuestEmailsBox r={r} onChanged={load} />
-              <WhatsAppBox r={r} onChanged={load} />
-
-              <FolioSection r={{ ...r, folio_open: r.folio_open && can('folio.manage') }} busy={busy} act={act} errors={errors} />
-              <CardPayments key={r.balance} r={r} onChanged={load} />
-              <InvoiceBox r={{ ...r, can_invoice: r.can_invoice && can('invoices.issue') }} busy={busy} act={act} errors={errors} />
+              {/* En pantallas anchas, la cuenta va en una segunda columna. */}
+              <div className="res-side">
+                <FolioSection r={{ ...r, folio_open: r.folio_open && can('folio.manage') }} busy={busy} act={act} errors={errors} />
+                <CardPayments key={r.balance} r={r} onChanged={load} />
+                <InvoiceBox r={{ ...r, can_invoice: r.can_invoice && can('invoices.issue') }} busy={busy} act={act} errors={errors} />
+              </div>
             </div>
 
             <footer className="dr-foot">
