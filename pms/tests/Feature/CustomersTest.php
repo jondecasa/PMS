@@ -169,4 +169,55 @@ class CustomersTest extends TestCase
 
         $this->assertSame('antigua@example.com', $this->in(fn () => $r->fresh()->customer->email));
     }
+
+    private function holder(string $doc, string $type = 'DNI'): array
+    {
+        return ['first_name' => 'Pierre', 'last_name' => 'Lefèvre', 'document_type' => $type, 'document_number' => $doc, 'nationality' => 'FR', 'birth_date' => '1980-01-01'];
+    }
+
+    public function test_el_documento_del_titular_se_ve_junto_al_cliente(): void
+    {
+        $r = $this->reserve(['arrival' => '2027-03-01', 'departure' => '2027-03-03', 'holder_name' => 'Pierre Lefèvre', 'holder_email' => 'pierre@example.com']);
+        $id = $this->in(fn () => $r->fresh()->customer_id);
+
+        // Al registrar los huéspedes, el documento del primero (el titular) pasa a la ficha, cifrado.
+        $this->in(fn () => app(\App\Modules\Reservations\Actions\FrontDesk::class)->storeGuests($r->fresh(), [$this->holder(' x1234567l ', 'NIE'), ['document_number' => '99999999R'] + $this->holder('')]));
+        $this->in(function () use ($id) {
+            $c = Customer::find($id);
+            $this->assertSame(['NIE', 'X1234567L'], [$c->document_type, $c->document_number]);
+            $raw = \Illuminate\Support\Facades\DB::table('customers')->where('id', $id)->value('document_number');
+            $this->assertStringNotContainsString('X1234567L', $raw);
+        });
+
+        $this->actingAs($this->a['user']);
+        $this->get($this->url('/clientes'))->assertInertia(fn ($p) => $p->where('customers.0.document_number', 'X1234567L')->where('customers.0.document_type', 'NIE'));
+        $this->getJson($this->url("/clientes/{$id}"))->assertJsonPath('document_number', 'X1234567L');
+        $this->getJson($this->url("/reservas/{$r->id}"))->assertJsonPath('customer.document_number', 'X1234567L');
+        $this->getJson($this->url('/clientes/buscar?q=Pierre'))->assertJsonPath('0.document_type', 'NIE');
+
+        // Sin número (un menor) no se toca; con otro, se actualiza.
+        $this->in(fn () => app(\App\Modules\Reservations\Actions\FrontDesk::class)->storeGuests($r->fresh(), [$this->holder('')]));
+        $this->in(fn () => $this->assertSame('X1234567L', Customer::find($id)->document_number));
+        $this->in(fn () => app(\App\Modules\Reservations\Actions\FrontDesk::class)->storeGuests($r->fresh(), [$this->holder('48213765K')]));
+        $this->in(fn () => $this->assertSame(['DNI', '48213765K'], [Customer::find($id)->document_type, Customer::find($id)->document_number]));
+
+        // Al unir fichas, si la que se queda no tiene documento, toma el de la otra.
+        $other = $this->reserve(['arrival' => '2027-04-01', 'departure' => '2027-04-03', 'holder_name' => 'P. Lefèvre', 'holder_email' => 'otro@example.com']);
+        $keep = $this->in(fn () => $other->fresh()->customer_id);
+        $this->post($this->url("/clientes/{$keep}/fusionar"), ['other_id' => $id])->assertSessionHasNoErrors();
+        $this->in(fn () => $this->assertSame('48213765K', Customer::find($keep)->document_number));
+    }
+
+    public function test_la_migracion_rellena_el_documento_de_los_clientes(): void
+    {
+        $r = $this->reserve(['arrival' => '2027-03-01', 'departure' => '2027-03-03', 'holder_name' => 'Ana Ruiz', 'holder_email' => 'ana@example.com']);
+        $id = $this->in(fn () => $r->fresh()->customer_id);
+        $this->in(function () use ($r, $id) {
+            app(\App\Modules\Reservations\Actions\FrontDesk::class)->storeGuests($r->fresh(), [$this->holder('48213765K')]);
+            Customer::whereKey($id)->update(['document_type' => null, 'document_number' => null]);
+            $migration = require database_path('migrations/2027_01_06_100000_customer_document.php');
+            (fn () => $this->backfill())->call($migration);
+            $this->assertSame(['DNI', '48213765K'], [Customer::find($id)->document_type, Customer::find($id)->document_number]);
+        });
+    }
 }

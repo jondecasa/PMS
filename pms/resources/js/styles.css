@@ -1360,3 +1360,4 @@ tr.clickable { cursor: pointer }
 .legend i.min-key { background: color-mix(in srgb, #e0a400 60%, var(--bg)) }
 .legend i.cta-key { border-left: 3px solid var(--hot); background: var(--bg); border-radius: 0 }
 .legend i.ctd-key { border-right: 3px solid var(--hot); background: var(--bg); border-radius: 0 }
+.doc-tag { margin-left: 10px; font-size: 13px; font-weight: 600; color: var(--muted); font-family: ui-monospace, monospace; vertical-align: middle; white-space: nowrap }

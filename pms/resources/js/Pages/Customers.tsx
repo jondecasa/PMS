@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Layout from '../components/Layout'
 import ReservationDialog from '../components/ReservationDialog'
 import { useCan } from '../components/useCan'
-import { CHANNELS, STATUS_LABEL, eur, fmtDay, fromIso, getJson, type Channel, type CustomerSummary, type Status } from '../lib'
+import { CHANNELS, STATUS_LABEL, customerDocument, eur, fmtDay, fromIso, getJson, type Channel, type CustomerSummary, type Status } from '../lib'
 import { lazy, t, tn } from '../i18n'
 
 interface Stats { stays: number; nights: number; spent: string; last_stay: string | null; next_stay: string | null }
@@ -54,7 +54,7 @@ export default function Customers({ filters, customers, pagination, open }: Prop
                   <td>
                     <button type="button" className="link-btn strong" onClick={() => setOpenId(c.id)}>{c.name}</button>
                     {c.vip && <span className="vip-tag">VIP</span>}{c.blocked && <span className="blocked-tag">{t('Lista negra')}</span>}
-                    <br /><small className="muted">{[c.email, c.phone].filter(Boolean).join(' · ') || '—'}</small>
+                    <br /><small className="muted">{[customerDocument(c), c.email, c.phone].filter(Boolean).join(' · ') || '—'}</small>
                   </td>
                   <td className="num">{c.stays}</td>
                   <td className="num">{c.nights}</td>
@@ -107,7 +107,7 @@ function CustomerDialog({ id, onClose, onOpen }: { id: string; onClose: () => vo
               <div>
                 {c.vip && <span className="vip-tag">VIP</span>}{c.blocked && <span className="blocked-tag">{t('Lista negra')}</span>}
                 <h2>{c.name}</h2>
-                <p className="muted">{[c.email, c.phone, c.country].filter(Boolean).join(' · ') || t('Sin datos de contacto')}</p>
+                <p className="muted">{[customerDocument(c), c.email, c.phone, c.country].filter(Boolean).join(' · ') || t('Sin datos de contacto')}</p>
               </div>
               <button className="btn ghost icon" aria-label={t('Cerrar')} onClick={onClose}>✕</button>
             </header>
@@ -204,7 +204,7 @@ function MergeBox({ c, onMerged, onOpen }: { c: Detail; onMerged: () => void; on
       <label>{t('Busca la ficha duplicada')}<input value={q} onChange={e => setQ(e.target.value)} placeholder={t('Nombre, email o teléfono')} autoFocus /></label>
       {found.map(x => (
         <div key={x.id} className="row between merge-row">
-          <span><button type="button" className="link-btn inline" onClick={() => onOpen(x.id)}>{x.name}</button> <small className="muted">{[x.email, x.phone].filter(Boolean).join(' · ')} · {tn(x.stays, ':n estancia', ':n estancias')}</small></span>
+          <span><button type="button" className="link-btn inline" onClick={() => onOpen(x.id)}>{x.name}</button> <small className="muted">{[customerDocument(x), x.email, x.phone].filter(Boolean).join(' · ')} · {tn(x.stays, ':n estancia', ':n estancias')}</small></span>
           <button className="btn sm danger" onClick={() => confirm(t('¿Unir :other en :name? Sus reservas pasan a esta ficha y la otra desaparece.', { other: x.name, name: c.name }))
             && router.post(`/clientes/${c.id}/fusionar`, { other_id: x.id }, { preserveScroll: true, preserveState: true, onSuccess: () => { setOpen(false); setQ(''); onMerged() } })}>{t('Unir aquí')}</button>
         </div>

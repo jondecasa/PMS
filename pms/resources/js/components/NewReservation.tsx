@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
-import { CHANNELS, eur, fmtDay, fromIso, getJson, toIso, todayIso, type Channel, type CustomerSummary, type PropertyRef, type Unit, type UnitType } from '../lib'
+import { CHANNELS, customerDocument, eur, fmtDay, fromIso, getJson, toIso, todayIso, type Channel, type CustomerSummary, type PropertyRef, type Unit, type UnitType } from '../lib'
 import { BOARDS } from './RatesSettings'
 import { getLocale, t, tn } from '../i18n'
 
@@ -162,7 +162,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
                       <li key={c.id} role="option" aria-selected={false}>
                         <button type="button" onClick={() => pick(c)}>
                           <span><b>{c.name}</b>{c.vip && <span className="vip-tag">VIP</span>}{c.blocked && <span className="blocked-tag">{t('Lista negra')}</span>}</span>
-                          <small className="muted">{[c.email, c.phone].filter(Boolean).join(' · ')}{c.stays ? ` · ${t(':n estancias', { n: c.stays })}` : ''}</small>
+                          <small className="muted">{[customerDocument(c), c.email, c.phone].filter(Boolean).join(' · ')}{c.stays ? ` · ${t(':n estancias', { n: c.stays })}` : ''}</small>
                         </button>
                       </li>
                     ))}
