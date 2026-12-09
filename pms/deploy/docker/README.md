@@ -89,7 +89,34 @@ Copia de seguridad de la base de datos:
 docker compose -f docker-compose.pre.yml exec -T db pg_dumpall -U postgres | gzip > kaku-$(date +%F).sql.gz
 ```
 
-## 7. Si delante ya hay otro proxy
+## 7. Probarlo en tu ordenador (Docker Desktop)
+
+Sin dominio ni HTTPS, en `http://pre.localhost:8088` (los navegadores resuelven `*.localhost` solos). Usa otro fichero de entorno para no pisar el `.env` de desarrollo:
+
+```bash
+cp deploy/docker/env.example ../kaku-local.env
+```
+
+En `../kaku-local.env`, además de las claves del paso 3:
+
+```
+CENTRAL_DOMAIN=pre.localhost
+APP_URL=http://pre.localhost:8088
+TLS_MODE=proxy
+HTTP_PORT=8088
+HTTPS_PORT=8443
+SESSION_SECURE_COOKIE=false
+KAKU_ENV_FILE=../kaku-local.env
+```
+
+```bash
+docker compose --env-file ../kaku-local.env -f docker-compose.pre.yml up -d --build
+docker compose --env-file ../kaku-local.env -f docker-compose.pre.yml run --rm app primera-vez
+```
+
+Entra en `http://olivar.pre.localhost:8088` con `recepcion@olivar.test` / `password`. Para borrarlo todo, datos incluidos: `docker compose --env-file ../kaku-local.env -f docker-compose.pre.yml down -v`.
+
+## 8. Si delante ya hay otro proxy
 
 Si la máquina ya tiene un Nginx, Traefik o un túnel de Cloudflare que pone el HTTPS, Kaku no debe pedir certificados. En el `.env`:
 
@@ -101,7 +128,7 @@ TRUSTED_PROXIES=*       # o la IP del proxy
 
 El proxy debe reenviar el dominio central y `*.dominio` conservando la cabecera `Host` y enviando `X-Forwarded-Proto`.
 
-## 8. Antes de pasar a producción de verdad
+## 9. Antes de pasar a producción de verdad
 
 Esto es pre-producción: todas las integraciones están en **modo simulado** y los correos van al log. Para producción:
 
