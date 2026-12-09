@@ -1297,3 +1297,11 @@ tr.clickable { cursor: pointer }
 @media print { .hk-report-group .table-scroll { overflow: visible } }
 .hk-sheet td.task { min-width: 5.5em }
 .hk-sheet .hk-check .due-text { white-space: normal; text-align: center; line-height: 1.2 }
+
+/* Planning: al pasar el ratón se iluminan la columna del día y la fila de la unidad. */
+.plan-body .hover-col { position: absolute; top: 0; bottom: 0; z-index: 1; pointer-events: none; background: color-mix(in srgb, var(--brand) 16%, transparent); box-shadow: inset 1px 0 0 color-mix(in srgb, var(--brand) 55%, transparent), inset -1px 0 0 color-mix(in srgb, var(--brand) 55%, transparent) }
+.urow.hover .track { background-color: color-mix(in srgb, var(--brand) 16%, transparent) }
+.urow.hover .lab { background: color-mix(in srgb, var(--brand) 12%, var(--bg)) }
+.urow.hover .lab b { color: var(--brand) }
+.dh.hover:not(.today) { background: color-mix(in srgb, var(--brand) 16%, var(--bg)); border-radius: 8px 8px 0 0 }
+.dh.hover:not(.today) b { color: var(--brand) }
