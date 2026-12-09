@@ -142,7 +142,6 @@
     "Noches": "Nights",
     "Unidad": "Unit",
     ":name · :capacity pax": ":name · :capacity pax",
-    " · en mantenimiento": " · under maintenance",
     "Titular": "Lead guest",
     "Nombre y apellidos": "Full name",
     "Email": "Email",
@@ -2373,5 +2372,8 @@
     "Restricciones quitadas de esos días.": "Restrictions removed from those days.",
     "Esos días no tenían restricciones.": "Those days had no restrictions.",
     "noches mínimas": "minimum nights",
-    "Pon una estancia mínima de 2 noches o más, o cierra a llegadas o salidas.": "Set a minimum stay of 2 nights or more, or close to arrival or departure."
+    "Pon una estancia mínima de 2 noches o más, o cierra a llegadas o salidas.": "Set a minimum stay of 2 nights or more, or close to arrival or departure.",
+    "Unidad (:n libre en esas fechas)": "Unit (:n free on those dates)",
+    "Unidad (:n libres en esas fechas)": "Unit (:n free on those dates)",
+    "No hay ninguna unidad libre en esas fechas. Prueba con otras.": "No unit is free on those dates. Try others."
 }

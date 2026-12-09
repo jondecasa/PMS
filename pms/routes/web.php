@@ -107,6 +107,7 @@ Route::middleware('tenant')->group(function () {
         Route::middleware('can:reservations.manage')->group(function () {
             Route::post('reservas', [FrontDeskController::class, 'store'])->name('reservations.store');
             Route::get('presupuesto', [\App\Http\Controllers\Web\RatesController::class, 'quote'])->middleware('throttle:120,1');
+            Route::get('unidades-libres', \App\Http\Controllers\Web\AvailabilityController::class)->middleware('throttle:120,1');
             Route::patch('reservas/{reservation}/mover', [FrontDeskController::class, 'move'])->name('reservations.move');
             Route::post('reservas/{reservation}/checkin', [FrontDeskController::class, 'checkIn'])->name('reservations.checkin');
             Route::post('reservas/{reservation}/checkout', [FrontDeskController::class, 'checkOut'])->name('reservations.checkout');
