@@ -70,6 +70,10 @@ class BookingEngineController extends Controller
             'children' => ['nullable', 'integer', 'between:0,10'],
             'promo' => ['nullable', 'string', 'max:30'],
         ]);
+        // Viene de Google (enlace de reserva de Google Hotel Ads): la reserva lo recordará.
+        if ($request->query('src') === \App\Modules\Channels\GoogleHotelAds::SOURCE) {
+            $request->session()->put("booking_src.{$p->id}", \App\Modules\Channels\GoogleHotelAds::REF);
+        }
         $search = ['arrival' => $q['arrival'] ?? null, 'departure' => $q['departure'] ?? null, 'adults' => (int) ($q['adults'] ?? 2), 'children' => (int) ($q['children'] ?? 0), 'promo' => PromoCode::normalize($q['promo'] ?? null) ?: null];
 
         $offers = null;
@@ -142,7 +146,7 @@ class BookingEngineController extends Controller
         ]);
 
         try {
-            [, , $token] = $this->engine->book($p, [...$data, 'adults' => (int) $data['adults'], 'children' => (int) $data['children']]);
+            [, , $token] = $this->engine->book($p, [...$data, 'adults' => (int) $data['adults'], 'children' => (int) $data['children'], 'source' => $request->session()->get("booking_src.{$p->id}")]);
         } catch (UnitNotAvailable $e) {
             return back()->withErrors(['booking' => $e->getMessage()]);
         }

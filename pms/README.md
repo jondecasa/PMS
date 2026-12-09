@@ -110,6 +110,14 @@ Las reservas de Booking.com, Airbnb, Expedia y demás canales entran solas en el
   2. `CHANNEX_BASE_URL`: staging o `https://app.channex.io/api/v1`.
   3. En Channex, un webhook de reservas hacia `https://<directorio>/directory/webhooks/channex` con la cabecera `X-Channex-Secret`.
 
+### Google Hotel Ads
+
+En Configuración → Canales, **Google Hotel Ads** es un canal más: los enlaces de reserva gratuitos de Google (búsqueda de hoteles y Maps) a través de Channex (canal «Google Hotel Search», código `GHA`), con la cuenta de Google de Channex. Sin comisión: la reserva se hace en el motor de reservas propio.
+
+- **Antes de conectar** se comprueba lo que exige Google: dirección, localidad y código postal; coordenadas en el mapa; descripción; teléfono; alguna foto; motor de reservas activo; condiciones y un plan de tarifa (política de cancelación). Lo que falte sale en la tarjeta con un enlace para completarlo, y el botón no conecta hasta que esté. Dirección, coordenadas (se pueden pegar tal cual de Google Maps) y descripción están en la ficha del alojamiento.
+- **Al conectar** se manda a Channex la ficha (`PUT properties/{id}`: dirección, coordenadas, teléfono, email, web, descripción y fotos) y se abre su página para asociar habitaciones y tarifas. Google tarda al menos una semana en publicarlo. Las políticas y servicios que Channex pida aparte se completan en esa misma página.
+- **Enlace de reserva** (solo para quien tenga su propio Hotel Center): el motor con los marcadores de Channex, `…/booking-{slug}?arrival=(CHECKIN_DATE)&departure=(CHECKOUT_DATE)&adults=(ADULTS)&src=google`. Las reservas que llegan con `src=google` quedan como canal «Web propia» con origen «Google», y la tarjeta cuenta las del último año.
+
 ## Motor de reservas (web del alojamiento)
 
 Cada alojamiento tiene su página pública de reservas, sin login ni comisiones. La dirección es `{cliente}.dominio/booking-{alojamiento}`, por ejemplo `olivar.kaku.com/booking-apartamentos-el-pajar`. Si el cliente tiene varios alojamientos, `/booking` muestra la lista.

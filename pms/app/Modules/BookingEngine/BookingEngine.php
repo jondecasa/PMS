@@ -277,6 +277,7 @@ class BookingEngine
                         'holder_phone' => $data['holder_phone'] ?? null,
                         'notes' => $data['notes'] ?? null,
                         'channel' => 'web',
+                        'channel_ref' => $data['source'] ?? null, // p. ej. «Google»
                         'status' => Reservation::PENDING,
                         'hold_expires_at' => $hold,
                         'locale' => app()->getLocale(),

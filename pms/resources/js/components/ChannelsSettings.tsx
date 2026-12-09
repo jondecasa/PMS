@@ -16,10 +16,12 @@ export interface ChannelEventRow {
 }
 /** Canal de venta (OTA) en un alojamiento. */
 export interface SalesChannelRow {
-  code: 'booking' | 'expedia' | 'airbnb' | 'agoda' | 'vrbo'; label: string; id_label: string
+  code: 'booking' | 'expedia' | 'airbnb' | 'agoda' | 'vrbo' | 'google'; label: string; id_label: string
   status: 'none' | 'active' | 'inactive'; title: string | null; external_id: string | null; connected_at: string | null
   tariff: { percent: string; own_prices: boolean; commission: string } | null
   stats: { reservations: number; revenue: string; upcoming: number } | null
+  /** Solo Google: lo que pide antes de publicar y el enlace de reserva al motor propio. */
+  google: { checklist: { key: string; label: string; ok: boolean; where: 'alojamientos' | 'web' }[]; booking_link: string | null } | null
 }
 export interface ChannelProperty {
   id: string; name: string
@@ -88,6 +90,7 @@ const BRAND: Record<SalesChannelRow['code'], { bg: string; fg: string; mark: str
   airbnb: { bg: '#ff385c', fg: '#fff', mark: 'A' },
   agoda: { bg: '#5a2d82', fg: '#fff', mark: 'a' },
   vrbo: { bg: '#245abc', fg: '#fff', mark: 'V' },
+  google: { bg: '#fff', fg: '#4285f4', mark: 'G' },
 }
 
 /**
@@ -135,7 +138,12 @@ function SalesTile({ p, s, simulated }: { p: ChannelProperty; s: SalesChannelRow
   const f = useForm({ external_id: '' })
   const b = BRAND[s.code]
   const url = `/configuracion/canales/${p.id}/ventas/${s.code}`
-  const connect = () => (simulated ? setAsking(true) : f.post(url, opts))
+  // Google va con la cuenta de Channex: no hay id que pedir.
+  const google = s.google
+  const missing = google?.checklist.filter(c => !c.ok) ?? []
+  const connect = () => (simulated && !google ? setAsking(true) : f.post(url, opts))
+  const [copied, setCopied] = useState(false)
+  const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) })
 
   return (
     <div className={`sales-tile ${s.status}`}>
@@ -147,7 +155,29 @@ function SalesTile({ p, s, simulated }: { p: ChannelProperty; s: SalesChannelRow
         </div>
       </div>
       {s.status !== 'none' && <small className="muted">{s.external_id ? `${s.id_label}: ${s.external_id}` : s.title}</small>}
-      {s.status !== 'none' && (
+      {google && s.status !== 'active' && (
+        <>
+          <small className="muted">{t('Aparece gratis en la búsqueda de hoteles de Google y en Maps, y las reservas llegan a tu motor de reservas, sin comisión.')}</small>
+          <ul className="g-check">
+            {google.checklist.map(c => (
+              <li key={c.key} className={c.ok ? 'ok' : 'no'}>
+                <span aria-hidden>{c.ok ? '✓' : '✗'}</span> {c.label}
+                {!c.ok && <> · <Link href={`/configuracion?tab=${c.where}`}>{t('Completar')}</Link></>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {google && s.status === 'active' && <small className="muted">{t('Google tarda al menos una semana en publicar un alojamiento nuevo. Las reservas llegan al motor de reservas y se marcan con origen «Google».')}</small>}
+      {google?.booking_link && (
+        <details className="g-link">
+          <summary>{t('Enlace de reserva para Google')}</summary>
+          <small className="muted">{t('Con la cuenta de Channex no hace falta. Si tienes tu propio Hotel Center, ponlo como enlace de reserva:')}</small>
+          <code>{google.booking_link}</code>
+          <button type="button" className="btn ghost sm" onClick={() => copy(google.booking_link!)}>{copied ? t('Copiado') : t('Copiar')}</button>
+        </details>
+      )}
+      {s.status !== 'none' && !google && (
         <small>
           {s.tariff
             ? <>{s.tariff.own_prices ? t('Precios propios') : Number(s.tariff.percent) ? t('Tarifa base :p %', { p: (Number(s.tariff.percent) > 0 ? '+' : '') + Number(s.tariff.percent) }) : t('Tarifa base')}{Number(s.tariff.commission) ? ` · ${t('comisión :p %', { p: Number(s.tariff.commission) })}` : ''}</>
@@ -169,7 +199,7 @@ function SalesTile({ p, s, simulated }: { p: ChannelProperty; s: SalesChannelRow
       ) : (
         <div className="row gap wrap">
           {s.status !== 'active'
-            ? <button className="btn primary sm" disabled={f.processing} onClick={connect}>{f.processing ? t('Abriendo…') : t('Conectar')}</button>
+            ? <button className="btn primary sm" disabled={f.processing || missing.length > 0} title={missing.length ? t('Completa antes lo que pide Google.') : undefined} onClick={connect}>{f.processing ? t('Abriendo…') : t('Conectar')}</button>
             : !simulated && <button className="btn ghost sm" disabled={f.processing} onClick={connect}>{t('Gestionar')}</button>}
           {s.status === 'active' && (sure
             ? <><button className="btn danger sm" onClick={() => router.delete(url, { ...opts, onFinish: () => setSure(false) })}>{t('Sí, desconectar')}</button><button className="btn ghost sm" onClick={() => setSure(false)}>{t('No')}</button></>

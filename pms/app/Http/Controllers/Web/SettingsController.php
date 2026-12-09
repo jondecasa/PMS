@@ -44,7 +44,7 @@ class SettingsController extends Controller
             'properties' => Property::with(['units' => fn ($q) => $q->withCount(['reservations as upcoming_count' => fn ($r) => $r->upcoming()]), 'units.photos'])
                 ->orderBy('name')->get()
                 ->map(fn (Property $p) => [
-                    ...$p->only('id', 'name', 'type', 'legal_entity_id', 'ses_establishment_code', 'address', 'city', 'province', 'invoice_prefix', 'auto_inspect_stayovers', 'faucets_idle_days'),
+                    ...$p->only('id', 'name', 'type', 'legal_entity_id', 'ses_establishment_code', 'address', 'city', 'province', 'postal_code', 'latitude', 'longitude', 'description', 'invoice_prefix', 'auto_inspect_stayovers', 'faucets_idle_days'),
                     'units' => $p->units->map(fn (Unit $u) => [
                         ...$u->only('id', 'name', 'unit_type_id', 'base_rate', 'maintenance', 'maintenance_reason', 'housekeeping_status', 'upcoming_count'),
                         'maintenance_since' => $u->maintenance_since?->toDateString(),
@@ -226,6 +226,11 @@ class SettingsController extends Controller
             'address' => ['nullable', 'string', 'max:200'],
             'city' => ['nullable', 'string', 'max:100'],
             'province' => ['nullable', 'string', 'max:100'],
+            // Para Google (mapa y ficha del alojamiento).
+            'postal_code' => ['nullable', 'string', 'max:10'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            'description' => ['nullable', 'string', 'max:2000'],
             // Serie de facturas propia (PAJ-S2026-000001). Vacío = serie general de la sociedad.
             'invoice_prefix' => ['nullable', 'string', 'regex:/^[A-Za-z0-9]{1,6}$/', function (string $a, mixed $v, Closure $fail) use ($property) {
                 if ($v && Property::whereRaw('upper(invoice_prefix) = ?', [strtoupper((string) $v)])->when($property, fn ($q) => $q->whereKeyNot($property->id))->exists()) {
@@ -236,6 +241,11 @@ class SettingsController extends Controller
             'faucets_idle_days' => ['sometimes', 'integer', 'min:0', 'max:90'],
         ], ['invoice_prefix.regex' => 'De 1 a 6 letras o números, sin espacios ni guiones.']);
         $data['invoice_prefix'] = ! empty($data['invoice_prefix']) ? strtoupper($data['invoice_prefix']) : null;
+        foreach (['latitude', 'longitude'] as $k) {
+            if (array_key_exists($k, $data) && $data[$k] === '') {
+                $data[$k] = null;
+            }
+        }
         if ($request->has('auto_inspect_stayovers')) {
             $data['auto_inspect_stayovers'] = $request->boolean('auto_inspect_stayovers');
         }

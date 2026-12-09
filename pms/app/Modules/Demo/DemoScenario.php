@@ -242,6 +242,16 @@ class DemoScenario
                     ]);
                 }
             }
+            // Ficha completa para Google Hotel Ads.
+            $p->forceFill(array_filter([
+                'address' => $p->address ? null : 'Calle Mayor 12',
+                'city' => $p->city ? null : 'Burgos',
+                'postal_code' => $p->postal_code ? null : '09003',
+                'latitude' => $p->latitude !== null ? null : 42.3439,
+                'longitude' => $p->longitude !== null ? null : -3.6969,
+                'description' => $p->description ? null : $p->name.' es un alojamiento con encanto a un paso del casco histórico, con habitaciones amplias, desayuno casero y aparcamiento cercano.',
+                'booking_terms' => $p->booking_terms ? null : 'Entrada a partir de las 15:00 y salida hasta las 11:00. Cancelación gratuita hasta 3 días antes de la llegada en la tarifa estándar.',
+            ], fn ($v) => $v !== null))->save();
             if (! $p->booking_design) {
                 $p->forceFill(['booking_design' => [
                     'subtitle' => 'Descanso y buena mesa a un paso de todo',

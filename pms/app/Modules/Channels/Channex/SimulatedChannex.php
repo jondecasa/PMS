@@ -70,6 +70,11 @@ class SimulatedChannex implements ChannexApi
 
     public function deactivateChannel(string $channelId): void {}
 
+    public function updateProperty(string $propertyId, array $data): void
+    {
+        $this->remember($propertyId, 'property', $data);
+    }
+
     public function bookingMessages(string $bookingId): array
     {
         return array_values(Cache::get("channex-sim:msgs:{$bookingId}", []));
