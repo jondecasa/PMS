@@ -80,6 +80,8 @@ export interface Product {
   pricing: 'unit' | 'night' | 'person_night'; active: boolean; online: boolean; vat_rate: number
   /** Comida que es, para el informe de régimen. */
   meal: 'breakfast' | 'lunch' | 'dinner' | null
+  /** Venta cruzada: destacado en la ventana del motor de reservas, foto y unidades como mucho. */
+  upsell: boolean; image: string | null; max_quantity: number
 }
 
 export interface ReservationDetail extends Reservation {

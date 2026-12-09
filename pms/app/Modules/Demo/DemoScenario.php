@@ -197,9 +197,21 @@ class DemoScenario
             ['Cena', null, 'restauracion', '22.00', 'unit', false],
             ['Minibar', null, 'minibar', '4.50', 'unit', false],
             ['Lavandería', null, 'lavanderia', '8.00', 'unit', false],
+            ['Botella de cava', 'Cava brut bien frío esperándote en la habitación.', 'restauracion', '24.00', 'unit', true],
+            ['Mascota', 'Tu perro es bienvenido: cama, comedero y bolsas.', 'otros', '15.00', 'night', true],
         ];
+        // Venta cruzada: los que salen en la ventana «Completa tu estancia» y cuántos se pueden pedir.
+        $upsell = ['Desayuno' => 1, 'Parking' => 1, 'Cuna' => 2, 'Botella de cava' => 3, 'Mascota' => 1];
         foreach (Property::all() as $p) {
             if (Product::where('property_id', $p->id)->exists()) {
+                // Catálogos de antes: se completan con lo nuevo y se marcan los destacados.
+                foreach ($catalog as $n => [$name, $desc, $cat, $price, $pricing, $online]) {
+                    Product::firstOrCreate(['property_id' => $p->id, 'name' => $name], ['description' => $desc, 'category' => $cat, 'price' => $price, 'pricing' => $pricing, 'online' => $online, 'sort' => 10 + $n]);
+                }
+                foreach ($upsell as $name => $max) {
+                    Product::where('property_id', $p->id)->where('name', $name)->update(['upsell' => true, 'online' => true, 'max_quantity' => $max]);
+                }
+
                 continue;
             }
             foreach ($catalog as $n => [$name, $desc, $cat, $price, $pricing, $online]) {
@@ -207,6 +219,7 @@ class DemoScenario
                     'property_id' => $p->id, 'name' => $name, 'description' => $desc, 'category' => $cat,
                     'price' => $price, 'pricing' => $pricing, 'online' => $online, 'sort' => $n,
                     'meal' => ['Desayuno' => 'breakfast', 'Cena' => 'dinner'][$name] ?? null,
+                    'upsell' => isset($upsell[$name]), 'max_quantity' => $upsell[$name] ?? 1,
                 ]);
             }
         }

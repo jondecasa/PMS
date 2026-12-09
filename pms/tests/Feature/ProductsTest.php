@@ -142,4 +142,49 @@ class ProductsTest extends TestCase
         $this->assertStringContainsString('248', $text);
         $this->assertStringContainsString('124', $text);
     }
+    public function test_venta_cruzada_destacados_con_foto_y_unidades(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \App\Directory\Models\Cell::create(['id' => config('cells.id'), 'name' => 'local', 'region' => 'eu', 'base_url' => 'http://x', 'capacity' => 50]);
+        DirectoryTenant::create(['id' => $this->a['tenant']->id, 'slug' => 'a', 'name' => 'A', 'cell_id' => config('cells.id')]);
+        $entity = $this->a['property']->legal_entity_id;
+        $this->actingAs($this->a['user'])->post($this->url("/configuracion/cobros/{$entity}/stripe"));
+        $this->get($this->url("/configuracion/cobros/{$entity}/stripe/vuelta"));
+        $this->put($this->url("/configuracion/motor-reservas/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 100, 'terms' => null])->assertSessionHasNoErrors();
+
+        // Cava destacado, hasta 3 botellas; parking destacado (por noche: no se elige cantidad).
+        $cava = $this->create(['name' => 'Botella de cava', 'price' => '24', 'pricing' => 'unit', 'upsell' => true, 'max_quantity' => 3]);
+        $parking = $this->create(['name' => 'Parking', 'category' => 'parking', 'price' => '12', 'pricing' => 'night', 'upsell' => true]);
+        $this->assertSame([true, 3], [$cava->upsell, $cava->max_quantity]);
+        $this->put($this->url("/configuracion/productos/{$cava->id}"), ['max_quantity' => 50] + $this->product(['name' => 'Botella de cava', 'pricing' => 'unit']))->assertSessionHasErrors('max_quantity');
+
+        // Foto: se convierte a WebP y se sirve en público; la anterior se borra al cambiarla.
+        $this->post($this->url("/configuracion/productos/{$cava->id}/foto"), ['image' => \Illuminate\Http\UploadedFile::fake()->image('cava.jpg', 1600, 1200)])->assertSessionHasNoErrors();
+        $first = $this->in(fn () => $cava->fresh()->imageUrl());
+        $this->assertMatchesRegularExpression('#^/producto-foto/[0-9a-f-]{36}/product-[a-z0-9]{12}\.webp$#', $first);
+        $this->post($this->url("/configuracion/productos/{$cava->id}/foto"), ['image' => \Illuminate\Http\UploadedFile::fake()->image('cava2.png', 800, 800)])->assertSessionHasNoErrors();
+        $second = $this->in(fn () => $cava->fresh()->imageUrl());
+        $this->assertNotSame($first, $second);
+        auth()->logout();
+        $this->get($this->url($second))->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->get($this->url($first))->assertNotFound();
+
+        $this->get($this->url('/booking-casa-a?arrival=2027-03-01&departure=2027-03-03&adults=2'))->assertInertia(fn ($pg) => $pg
+            ->where('extras.0.upsell', true)->where('extras.0.max_quantity', 3)->where('extras.0.image', $second)->where('extras.1.image', null));
+
+        // Dos botellas (se recorta al máximo si piden de más) y el parking por noches.
+        $this->post($this->url('/booking-casa-a'), [
+            'unit_type_id' => $this->a['units'][0]->unit_type_id, 'arrival' => '2027-03-01', 'departure' => '2027-03-03',
+            'adults' => 2, 'children' => 0, 'holder_name' => 'Ana Web', 'holder_email' => 'ana@example.com',
+            'extras' => [$cava->id, $parking->id], 'quantities' => [$cava->id => 2, $parking->id => 5],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertSame(['Botella de cava' => '2.00', 'Parking' => '2.00'], $this->in(fn () => Charge::orderBy('concept')->pluck('quantity', 'concept')->map(fn ($q) => (string) $q)->all()));
+        $this->assertSame('72.00', $this->in(fn () => (string) Reservation::where('channel', 'web')->sole()->extras));
+        $this->assertSame(3, $this->in(fn () => $cava->fresh()->quantityForBooking(Reservation::where('channel', 'web')->sole(), 9)));
+
+        // Al borrar el producto se va su foto.
+        $this->actingAs($this->a['user'])->delete($this->url("/configuracion/productos/{$cava->id}"));
+        auth()->logout();
+        $this->get($this->url($second))->assertNotFound();
+    }
 }

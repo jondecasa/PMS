@@ -9,7 +9,11 @@ use App\Modules\Reservations\Models\Charge;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use App\Modules\Properties\Photos\UnitPhotos;
+use App\Tenancy\Support\TenantStorage;
+use Illuminate\Http\Response as HttpResponse;
 
 /**
  * Configuración → Productos: el catálogo de extras de cada alojamiento. Lo
@@ -19,6 +23,8 @@ use Illuminate\Validation\Rule;
 class ProductsController extends Controller
 {
     public const MAX_PER_PROPERTY = 60;
+
+    public function __construct(private TenantStorage $storage) {}
 
     public static function data(): array
     {
@@ -57,6 +63,9 @@ class ProductsController extends Controller
             'active' => ['required', 'boolean'],
             'online' => ['required', 'boolean'],
             'meal' => ['nullable', Rule::in(array_keys(Product::MEALS))],
+            // Venta cruzada: destacado en la ventana del motor y cuántas unidades como mucho.
+            'upsell' => ['sometimes', 'boolean'],
+            'max_quantity' => ['sometimes', 'integer', 'between:1,20'],
         ];
     }
 
@@ -97,8 +106,59 @@ class ProductsController extends Controller
         return back();
     }
 
+    /** Foto del producto (se ve en el motor de reservas). */
+    public function image(Request $request, Product $product): RedirectResponse
+    {
+        $request->validate(['image' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:15360']], [
+            'image.mimes' => __('La imagen tiene que ser JPG, PNG o WebP.'),
+            'image.max' => __('La imagen puede ocupar como mucho 15 MB.'),
+        ]);
+        try {
+            $encoded = app(UnitPhotos::class)->encode($request->file('image'), Product::IMAGE_SIZE);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['image' => $e->getMessage()]);
+        }
+        $old = $product->imagePath();
+        $name = 'product-'.Str::lower(Str::random(12)).'.webp';
+        $product->forceFill(['image' => $name])->save();
+        $this->storage->put($product->imagePath(), $encoded['bytes']);
+        if ($old) {
+            $this->storage->delete($old);
+        }
+
+        return back()->with('success', __('Foto de :name guardada.', ['name' => $product->name]));
+    }
+
+    public function removeImage(Product $product): RedirectResponse
+    {
+        if ($path = $product->imagePath()) {
+            $this->storage->delete($path);
+            $product->forceFill(['image' => null])->save();
+        }
+
+        return back()->with('success', __('Foto de :name quitada.', ['name' => $product->name]));
+    }
+
+    /** Foto pública del producto (para el motor de reservas). */
+    public function photo(string $product, string $file): HttpResponse
+    {
+        abort_unless(Str::isUuid($product), 404);
+        $p = Product::find($product);
+        abort_unless($p && $p->image === $file, 404);
+        $bytes = $this->storage->get($p->imagePath()) ?? abort(404);
+
+        return response($bytes, 200, [
+            'Content-Type' => 'image/webp',
+            'Cache-Control' => 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     public function destroy(Product $product): RedirectResponse
     {
+        if ($path = $product->imagePath()) {
+            $this->storage->delete($path);
+        }
         $product->delete();
 
         return back()->with('success', __('Producto borrado: :name. Los cargos ya hechos no cambian.', ['name' => $product->name]));

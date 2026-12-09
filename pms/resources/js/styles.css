@@ -1528,3 +1528,29 @@ dd.tone-good { color: #2e8b57 } dd.tone-warn { color: #d68910 } dd.tone-bad { co
 .club-box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; margin: 10px 0 }
 .club-box .row { align-items: center }
 .bk-club-note { margin: 4px 0 }
+
+/* ---------- productos: foto y destacado ---------- */
+.prod-cell { display: flex; gap: 10px; align-items: center }
+.prod-thumb { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; flex: none }
+.prod-thumb.lg { width: 84px; height: 84px; display: grid; place-items: center; background: var(--panel); border: 1px dashed var(--line); font-size: 22px }
+.prod-photo { display: flex; gap: 12px; align-items: center; grid-column: 1 / -1 }
+.ok-tag.hot { background: color-mix(in srgb, var(--hot) 18%, transparent); color: var(--hot) }
+
+/* ---------- motor: venta cruzada ---------- */
+.bk-overlay { position: fixed; inset: 0; background: rgba(15, 18, 22, .55); display: grid; place-items: center; padding: 16px; z-index: 60; animation: bk-fade .15s ease-out }
+@keyframes bk-fade { from { opacity: 0 } }
+.bk-upsell { background: #fff; color: #1d1d1f; border-radius: 16px; width: min(760px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 20px; display: grid; gap: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.3) }
+.bk-upsell header { display: flex; gap: 12px; justify-content: space-between; align-items: start }
+.bk-upsell h2 { margin: 0 0 2px }
+.bk-upsell .bk-x { border: 0; background: none; font-size: 18px; cursor: pointer; color: inherit }
+.bk-upsell-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px }
+.bk-upsell-item { border: 1px solid rgba(0,0,0,.12); border-radius: 12px; overflow: hidden; display: grid; grid-template-rows: auto 1fr; transition: box-shadow .15s, border-color .15s }
+.bk-upsell-item.on { border-color: var(--bk-primary); box-shadow: 0 0 0 2px var(--bk-primary) }
+.bk-upsell-item img, .bk-upsell-ph { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; display: grid; place-items: center; background: rgba(0,0,0,.05) }
+.bk-upsell-body { padding: 10px 12px 12px; display: grid; gap: 4px; align-content: start }
+.bk-upsell-ph { aspect-ratio: 16 / 5 }
+.bk-upsell-price { font-weight: 700 }
+.bk-upsell footer { display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap; border-top: 1px solid rgba(0,0,0,.1); padding-top: 12px }
+.bk-stepper { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgba(0,0,0,.15); border-radius: 999px; padding: 2px 6px }
+.bk-stepper button { border: 0; background: none; font-size: 16px; width: 24px; cursor: pointer; color: inherit }
+.bk-stepper button:disabled { opacity: .35; cursor: default }

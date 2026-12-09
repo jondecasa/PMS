@@ -47,12 +47,12 @@ export default function ProductsSettings({ data }: { data: ProductsData }) {
                       <button className="icon-btn" disabled={i === 0} aria-label={t('Subir :name', { name: x.name })} onClick={() => router.patch(`/configuracion/productos/${x.id}/orden`, { direction: 'up' }, opts)}>▲</button>
                       <button className="icon-btn" disabled={i === p.products.length - 1} aria-label={t('Bajar :name', { name: x.name })} onClick={() => router.patch(`/configuracion/productos/${x.id}/orden`, { direction: 'down' }, opts)}>▼</button>
                     </td>
-                    <td><b>{x.name}</b>{x.description && <><br /><small className="muted">{x.description}</small></>}</td>
+                    <td><div className="prod-cell">{x.image && <img src={x.image} alt="" className="prod-thumb" />}<span><b>{x.name}</b>{x.description && <><br /><small className="muted">{x.description}</small></>}</span></div></td>
                     <td>{CHARGE_CATEGORIES[x.category].label} <span className="muted small">· {t('IVA :rate %', { rate: x.vat_rate })}</span></td>
                     <td className="num"><b>{eur(x.price)}</b><br /><small className="muted">{data.pricing[x.pricing]}</small></td>
                     <td>
                       {!x.active ? <span className="muted small">{t('Desactivado')}</span> : (
-                        <><span className="ok-tag">{t('Ficha')}</span>{x.online && <> <span className="ok-tag">{t('En la web')}</span></>}</>
+                        <><span className="ok-tag">{t('Ficha')}</span>{x.online && <> <span className="ok-tag">{t('En la web')}</span></>}{x.online && x.upsell && <> <span className="ok-tag hot">{t('Destacado')}</span></>}</>
                       )}
                     </td>
                     <td className="num nowrap">
@@ -74,7 +74,15 @@ function ProductForm({ product: x, propertyId, pricing, meals, onDone }: { produ
     name: x?.name ?? '', description: x?.description ?? '', category: x?.category ?? ('restauracion' as ChargeCategory),
     price: x?.price ?? '', pricing: x?.pricing ?? ('unit' as Product['pricing']), active: x?.active ?? true, online: x?.online ?? false,
     meal: (x?.meal ?? '') as Product['meal'] | '',
+    upsell: x?.upsell ?? false, max_quantity: x?.max_quantity ?? 1,
   })
+  const photo = useForm<{ image: File | null }>({ image: null })
+  const upload = (file: File | undefined) => {
+    if (!file || !x) return
+    photo.setData('image', file)
+    photo.transform(() => ({ image: file }))
+    photo.post(`/configuracion/productos/${x.id}/foto`, { ...opts, forceFormData: true })
+  }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     f.transform(d => ({ ...d, price: String(d.price).replace(',', '.'), meal: d.meal || null }))
@@ -105,7 +113,30 @@ function ProductForm({ product: x, propertyId, pricing, meals, onDone }: { produ
       <div className="checks">
         <label className="check"><input type="checkbox" checked={f.data.active} onChange={e => f.setData('active', e.target.checked)} /> {t('Activo')}</label>
         <label className="check"><input type="checkbox" checked={f.data.online} onChange={e => f.setData('online', e.target.checked)} /> {t('Ofrecer al reservar en la web')}</label>
+        {f.data.online && (
+          <label className="check" title={t('Al elegir habitación en la web sale una ventana con los productos destacados para añadirlos de un clic.')}>
+            <input type="checkbox" checked={f.data.upsell} onChange={e => f.setData('upsell', e.target.checked)} /> {t('Destacarlo en la ventana de «Completa tu estancia»')}
+          </label>
+        )}
       </div>
+      {f.data.online && f.data.pricing === 'unit' && (
+        <label>{t('Unidades que puede pedir el huésped')}
+          <input type="number" min={1} max={20} value={f.data.max_quantity} onChange={e => f.setData('max_quantity', Math.min(20, Math.max(1, +e.target.value || 1)))} />
+          <small className="muted">{t('Por ejemplo, hasta 2 botellas de cava o 1 cuna.')}</small>
+        </label>
+      )}
+      {f.data.online && (
+        <div className="prod-photo">
+          {x?.image ? <img src={x.image} alt="" className="prod-thumb lg" /> : <span className="prod-thumb lg empty" aria-hidden>📷</span>}
+          {x ? (
+            <span className="row gap wrap">
+              <label className="btn ghost sm">{photo.processing ? t('Subiendo…') : x.image ? t('Cambiar foto') : t('Subir foto')}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => upload(e.target.files?.[0])} /></label>
+              {x.image && <button type="button" className="btn ghost sm" onClick={() => router.delete(`/configuracion/productos/${x.id}/foto`, opts)}>{t('Quitar foto')}</button>}
+              {photo.errors.image && <span className="err">{photo.errors.image}</span>}
+            </span>
+          ) : <small className="muted">{t('Guarda el producto para poder subir su foto.')}</small>}
+        </div>
+      )}
       <div className="row gap span2">
         <button className="btn primary sm" disabled={f.processing}>{x ? t('Guardar') : t('Añadir')}</button>
         <button type="button" className="btn ghost sm" onClick={onDone}>{t('Cancelar')}</button>

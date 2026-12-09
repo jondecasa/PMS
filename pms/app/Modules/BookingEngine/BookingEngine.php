@@ -237,7 +237,7 @@ class BookingEngine
     /**
      * Crea la reserva pendiente de pago y su enlace de pago.
      *
-     * @param  array{unit_type_id: string, arrival: string, departure: string, adults: int, children: int, holder_name: string, holder_email: string, holder_phone?: ?string, notes?: ?string, extras?: array<int, string>, rate_plan_id?: ?string, promo_code?: ?string}  $data
+     * @param  array{unit_type_id: string, arrival: string, departure: string, adults: int, children: int, holder_name: string, holder_email: string, holder_phone?: ?string, notes?: ?string, extras?: array<int, string>, quantities?: array<string, int>, rate_plan_id?: ?string, promo_code?: ?string}  $data
      * @return array{0: Reservation, 1: GuestPayment, 2: string} reserva, pago y token del enlace
      */
     public function book(Property $p, array $data): array
@@ -295,7 +295,7 @@ class BookingEngine
                         $promo?->increment('uses');
                     }
                     if ($extras->isNotEmpty()) {
-                        $this->folio->addBookingExtras($r, $extras);
+                        $this->folio->addBookingExtras($r, $extras, $data['quantities'] ?? []);
                     }
                     // El % de pago al reservar va sobre la estancia y los extras.
                     $total = number_format((float) $r->total + (float) $r->extras, 2, '.', '');

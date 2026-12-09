@@ -207,6 +207,13 @@ En **Configuración → Productos**, por alojamiento: desayuno, parking, cuna, s
 - **Lo cargado copia nombre y precio** (`charges.product_id` guarda el origen): cambiar o borrar un producto no toca cargos ni facturas.
 - **Demo:** las cuentas de demostración traen un catálogo de ejemplo.
 
+### Venta cruzada en el motor de reservas
+
+Cada producto que se ofrece en la web puede marcarse como **destacado**: al elegir habitación y tarifa en el motor de reservas sale la ventana **«Completa tu estancia»** con los destacados (cuna, botella de cava, parking, mascota…), cada uno con su **foto**, descripción y precio, para añadirlos de un clic. Los que se cobran por unidad admiten elegir **cuántas** (hasta el máximo que ponga el alojamiento; el servidor lo recorta); los de por noche o por persona se calculan solos. Lo añadido pasa al resumen, donde se puede cambiar, y se suma al pago y a la ficha como cargos.
+
+- Foto del producto: Configuración → Productos → Editar → «Subir foto». Se guarda como WebP (lado mayor 900 px) en el almacén del cliente y se sirve en público en `/producto-foto/{producto}/{fichero}` (el nombre cambia con cada foto: caché larga). Al cambiarla o borrar el producto, la anterior se borra.
+- Columnas `products.upsell`, `products.image` y `products.max_quantity`; el motor recibe `quantities[producto] = unidades`.
+
 ## Correo del alojamiento
 
 Configuración → **Correo** reúne todo lo del email, con cuatro subpestañas:

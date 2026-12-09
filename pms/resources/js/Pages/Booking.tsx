@@ -16,7 +16,7 @@ interface Offer {
   unit_type_id: string; name: string; description: string | null; capacity: number; size_m2: number | null; amenities: string[]
   available: number; from_nightly: string; total: string; rates: Rate[]; violations: string[]; photos: Photo[]
 }
-interface Extra { id: string; name: string; description: string | null; price: string; pricing: 'unit' | 'night' | 'person_night' }
+interface Extra { id: string; name: string; description: string | null; price: string; pricing: 'unit' | 'night' | 'person_night'; upsell: boolean; image: string | null; max_quantity: number }
 interface Search { arrival: string | null; departure: string | null; adults: number; children: number; promo: string | null }
 interface Property { name: string; city: string | null; address: string | null; province: string | null; country: string | null; path: string; terms: string | null; deposit_percent: number }
 interface Props {
@@ -48,7 +48,7 @@ const longDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(
 const fullDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(getLocale() === 'en' ? 'en-GB' : 'es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
 /** Cantidad de un extra en la estancia (igual que Product::quantityFor en el servidor). */
-const extraQty = (x: Extra, nights: number, guests: number) => x.pricing === 'night' ? nights : x.pricing === 'person_night' ? nights * guests : 1
+const extraQty = (x: Extra, nights: number, guests: number, units = 1) => x.pricing === 'night' ? nights : x.pricing === 'person_night' ? nights * guests : Math.max(1, Math.min(x.max_quantity || 1, units))
 const PRICING_SUFFIX: Record<Extra['pricing'], string> = lazy({ unit: '', night: ' / noche', person_night: ' / persona y noche' })
 
 /** Iconos de línea (24×24), del color del texto. */
@@ -326,17 +326,91 @@ function Room({ o, amenities, boards, search, payable, onPick }: Required<Props>
   )
 }
 
+/** − n + para elegir unidades. */
+function Stepper({ value, max, onChange, label }: { value: number; max: number; onChange: (n: number) => void; label: string }) {
+  return (
+    <span className="bk-stepper" onClick={e => e.preventDefault()}>
+      <button type="button" disabled={value <= 1} aria-label={t('Menos :name', { name: label })} onClick={() => onChange(value - 1)}>−</button>
+      <b aria-live="polite">{value}</b>
+      <button type="button" disabled={value >= max} aria-label={t('Más :name', { name: label })} onClick={() => onChange(value + 1)}>+</button>
+    </span>
+  )
+}
+
+/**
+ * Venta cruzada: al elegir habitación, una ventana con los productos
+ * destacados (cuna, cava, parking, mascota…) para añadirlos de un clic.
+ */
+function UpsellDialog({ items, picked, units, nights, guests, onToggle, onUnits, onClose }: {
+  items: Extra[]; picked: string[]; units: Record<string, number>; nights: number; guests: number
+  onToggle: (id: string, on: boolean) => void; onUnits: (x: Extra, n: number) => void; onClose: () => void
+}) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [onClose])
+  const added = items.filter(x => picked.includes(x.id))
+  const sum = round2(added.reduce((s, x) => s + extraQty(x, nights, guests, units[x.id]) * parseFloat(x.price), 0))
+  return (
+    <div className="bk-overlay" onPointerDown={e => e.target === e.currentTarget && onClose()}>
+      <div className="bk-upsell" role="dialog" aria-modal="true" aria-labelledby="upsell-title">
+        <header>
+          <div>
+            <h2 id="upsell-title">{t('Completa tu estancia')}</h2>
+            <p className="muted">{t('Añade lo que quieras ahora y lo tendrás preparado a tu llegada.')}</p>
+          </div>
+          <button type="button" className="bk-x" aria-label={t('Cerrar')} onClick={onClose}>✕</button>
+        </header>
+        <div className="bk-upsell-grid">
+          {items.map(x => {
+            const on = picked.includes(x.id)
+            const qty = extraQty(x, nights, guests, units[x.id])
+            return (
+              <article key={x.id} className={`bk-upsell-item ${on ? 'on' : ''}`}>
+                {x.image ? <img src={x.image} alt="" loading="lazy" /> : <div className="bk-upsell-ph" aria-hidden><Icon name="tag" size={28} /></div>}
+                <div className="bk-upsell-body">
+                  <b>{x.name}</b>
+                  {x.description && <small className="muted">{x.description}</small>}
+                  <span className="bk-upsell-price">{eur(x.price)}<small className="muted">{PRICING_SUFFIX[x.pricing]}</small></span>
+                  <div className="row gap">
+                    {on && x.pricing === 'unit' && x.max_quantity > 1 && <Stepper value={units[x.id] ?? 1} max={x.max_quantity} onChange={n => onUnits(x, n)} label={x.name} />}
+                    <button type="button" className={`btn sm ${on ? 'ghost' : 'primary'}`} aria-pressed={on} onClick={() => onToggle(x.id, !on)}>
+                      {on ? t('Quitar') : x.pricing === 'unit' ? t('Añadir') : t('Añadir · :p', { p: eur(round2(qty * parseFloat(x.price))) })}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+        <footer>
+          <span className="muted">{added.length ? tn(added.length, ':n extra añadido · :p', ':n extras añadidos · :p', { p: eur(sum) }) : t('Puedes cambiarlo luego en el resumen.')}</span>
+          <button type="button" className="btn primary" onClick={onClose}>{added.length ? t('Continuar con la reserva') : t('No, gracias')}</button>
+        </footer>
+      </div>
+    </div>
+  )
+}
+
 /** Paso 2: datos del huésped, extras, condiciones y lo que se paga ahora. */
 function GuestStep({ property: p, search, extras, hold_minutes, promo, club, chosen, onBack }: Required<Props> & { chosen: { offer: Offer; rate: Rate }; onBack: () => void }) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props
   const { offer, rate } = chosen
   const [guest, setGuest] = useState({ holder_name: '', holder_email: '', holder_phone: '', notes: '', accept: false })
   const [picked, setPicked] = useState<string[]>([])
+  // Unidades elegidas de los extras por unidad (botella, cuna…).
+  const [units, setUnits] = useState<Record<string, number>>({})
+  // Venta cruzada: al llegar a este paso, ventana con los productos destacados.
+  const featured = (extras ?? []).filter(x => x.upsell)
+  const [upsell, setUpsell] = useState(featured.length > 0)
   const [busy, setBusy] = useState(false)
+  const toggle = (id: string, on: boolean) => setPicked(on ? [...picked.filter(x => x !== id), id] : picked.filter(x => x !== id))
+  const setUnit = (x: Extra, n: number) => setUnits({ ...units, [x.id]: Math.max(1, Math.min(x.max_quantity || 1, n)) })
   const nights = nightsBetween(search.arrival!, search.departure!)
   const guests = search.adults + search.children
   const extraLines = (extras ?? []).filter(x => picked.includes(x.id)).map(x => {
-    const qty = extraQty(x, nights, guests)
+    const qty = extraQty(x, nights, guests, units[x.id])
     return { ...x, qty, amount: round2(qty * parseFloat(x.price)) }
   })
   const grand = round2(parseFloat(rate.total) + extraLines.reduce((s, x) => s + x.amount, 0))
@@ -350,11 +424,16 @@ function GuestStep({ property: p, search, extras, hold_minutes, promo, club, cho
     router.post(p.path, {
       unit_type_id: offer.unit_type_id, rate_plan_id: rate.plan_id, promo_code: promo?.code ?? null,
       arrival: search.arrival!, departure: search.departure!, adults: search.adults, children: search.children, ...guest, extras: picked,
+      quantities: Object.fromEntries(picked.filter(id => units[id] && (extras ?? []).find(x => x.id === id)?.pricing === 'unit').map(id => [id, units[id]])),
     }, { onFinish: () => setBusy(false), preserveScroll: true, preserveState: true })
   }
 
   return (
     <form id="booking-form" className="bk-card bk-guest" onSubmit={book}>
+      {upsell && (
+        <UpsellDialog items={featured} picked={picked} units={units} nights={nights} guests={guests}
+          onToggle={toggle} onUnits={setUnit} onClose={() => setUpsell(false)} />
+      )}
       <button type="button" className="bk-back" onClick={onBack}><Icon name="back" size={14} /> {t('Cambiar habitación o tarifa')}</button>
       <div className="bk-chosen">
         {offer.photos[0] && <img src={offer.photos[0].thumb} alt="" />}
@@ -385,7 +464,8 @@ function GuestStep({ property: p, search, extras, hold_minutes, promo, club, cho
                 <b>{x.name}</b> <span className="muted">· {eur(x.price)}{PRICING_SUFFIX[x.pricing]}</span>
                 {x.description && <small className="muted block">{x.description}</small>}
               </span>
-              <span className="num">{eur(round2(extraQty(x, nights, guests) * parseFloat(x.price)))}</span>
+              {x.pricing === 'unit' && x.max_quantity > 1 && picked.includes(x.id) && <Stepper value={units[x.id] ?? 1} max={x.max_quantity} onChange={n => setUnit(x, n)} label={x.name} />}
+              <span className="num">{eur(round2(extraQty(x, nights, guests, units[x.id]) * parseFloat(x.price)))}</span>
             </label>
           ))}
         </fieldset>
