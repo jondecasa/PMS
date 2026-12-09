@@ -22,6 +22,7 @@ const WHEN = lazy<Record<GuestEmailKind, string>>({
   reminder: 'Unos días antes de la llegada, con el enlace del check-in online. No se envía si ya lo hizo.',
   arrival: 'Antes de la llegada: dirección, horarios, llaves, aparcamiento, wifi…',
   review: 'Después de la salida, con el enlace para dejar una opinión.',
+  survey: 'Después de la salida, con el enlace a la encuesta de satisfacción (las preguntas, en la pestaña Encuestas).',
 })
 
 const PLACEHOLDER_HELP = lazy<Record<string, string>>({
@@ -108,7 +109,7 @@ function KindCard({ p, k, placeholders }: { p: PropertyEmails; k: KindData; plac
   }
 
   const when = k.kind === 'confirmation' ? t('Al crear la reserva')
-    : k.kind === 'review' ? t(':n día(s) después de la salida, a partir de las :h:00', { n: f.data.offset_days, h: f.data.send_hour })
+    : k.kind === 'review' || k.kind === 'survey' ? t(':n día(s) después de la salida, a partir de las :h:00', { n: f.data.offset_days, h: f.data.send_hour })
       : t(':n día(s) antes de la llegada, a partir de las :h:00', { n: f.data.offset_days, h: f.data.send_hour })
 
   return (
@@ -126,7 +127,7 @@ function KindCard({ p, k, placeholders }: { p: PropertyEmails; k: KindData; plac
         {errors.enabled && <span className="err">{errors.enabled}</span>}
         <div className="row gap wrap">
           {scheduled && <>
-            <label>{k.kind === 'review' ? t('Días después de la salida') : t('Días antes de la llegada')}
+            <label>{k.kind === 'review' || k.kind === 'survey' ? t('Días después de la salida') : t('Días antes de la llegada')}
               <input type="number" min={0} max={30} value={f.data.offset_days} onChange={e => f.setData('offset_days', Math.max(0, Math.min(30, +e.target.value || 0)))} style={{ maxWidth: 100 }} />
             </label>
             <label>{t('A partir de las')}

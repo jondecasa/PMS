@@ -9,6 +9,8 @@ use App\Modules\Properties\Models\Property;
 use App\Modules\Reservations\Actions\FrontDesk;
 use App\Modules\Reservations\Actions\OnlineCheckin;
 use App\Modules\Reservations\Models\Reservation;
+use App\Modules\Surveys\Models\Survey;
+use App\Modules\Surveys\Surveys;
 use App\Support\Locale;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,7 +18,8 @@ use Illuminate\Support\Facades\Mail;
 
 /**
  * Emails al huésped: confirmación (al crear la reserva), recordatorio con el
- * check-in online, instrucciones de llegada y petición de reseña.
+ * check-in online, instrucciones de llegada, petición de reseña y encuesta de
+ * satisfacción.
  *
  * Cada alojamiento decide cuáles se envían, cuándo y con qué texto (por
  * idioma). Los textos llevan marcadores como {nombre} o {llegada} que se
@@ -25,7 +28,10 @@ use Illuminate\Support\Facades\Mail;
  */
 class GuestEmails
 {
-    public const KINDS = ['confirmation', 'reminder', 'arrival', 'review'];
+    public const KINDS = ['confirmation', 'reminder', 'arrival', 'review', 'survey'];
+
+    /** Los que se envían después de la salida. */
+    public const AFTER_STAY = ['review', 'survey'];
 
     /** Valores por defecto de cada tipo: días (antes de la llegada o después de la salida) y si va a reservas de canales. */
     public const DEFAULTS = [
@@ -33,16 +39,17 @@ class GuestEmails
         'reminder' => ['offset_days' => 3, 'include_channels' => true],
         'arrival' => ['offset_days' => 1, 'include_channels' => true],
         'review' => ['offset_days' => 1, 'include_channels' => true],
+        'survey' => ['offset_days' => 1, 'include_channels' => true],
     ];
 
     public const MAX_ATTEMPTS = 3;
 
     /** Marcadores que se pueden usar en los textos. */
-    public const PLACEHOLDERS = ['nombre', 'titular', 'codigo', 'alojamiento', 'unidad', 'llegada', 'salida', 'noches', 'personas', 'total', 'pendiente', 'direccion', 'enlace_checkin', 'enlace_resena'];
+    public const PLACEHOLDERS = ['nombre', 'titular', 'codigo', 'alojamiento', 'unidad', 'llegada', 'salida', 'noches', 'personas', 'total', 'pendiente', 'direccion', 'enlace_checkin', 'enlace_resena', 'enlace_encuesta'];
 
     private static bool $muted = false;
 
-    public function __construct(private OnlineCheckin $online, private FrontDesk $desk) {}
+    public function __construct(private OnlineCheckin $online, private FrontDesk $desk, private Surveys $surveys) {}
 
     /** Ejecuta sin enviar ninguna confirmación automática (p. ej. al regenerar la demo). */
     public static function muted(callable $fn): mixed
@@ -81,6 +88,10 @@ class GuestEmails
                 '¿Qué tal tu estancia en {alojamiento}?',
                 "Hola, {nombre}:\n\nGracias por alojarte con nosotros. Nos ayudaría mucho que dejases tu opinión, es solo un minuto:\n\n{enlace_resena}\n\n¡Esperamos volver a verte!\n{alojamiento}",
             ],
+            'survey' => [
+                '¿Cómo valoras tu estancia en {alojamiento}?',
+                "Hola, {nombre}:\n\nQueremos mejorar y tu opinión nos importa. ¿Nos dices qué tal fue tu estancia? Son unas pocas preguntas, puntuando de 0 a 5:\n\n{enlace_encuesta}\n\nMuchas gracias.\n{alojamiento}",
+            ],
         };
     }
 
@@ -117,7 +128,7 @@ class GuestEmails
     public function render(Reservation $r, string $kind, ?array $template = null, bool $preview = false): array
     {
         $template ??= $this->template($r->property_id, $kind, self::localeOf($r));
-        [$values, $link] = $this->values($r, str_contains($template['body'], '{enlace_checkin}'), $preview);
+        [$values, $link] = $this->values($r, str_contains($template['body'], '{enlace_checkin}'), $preview, str_contains($template['subject'].$template['body'], '{enlace_encuesta}'));
         $replace = fn (string $text) => strtr($text, collect($values)->mapWithKeys(fn ($v, $k) => ['{'.$k.'}' => (string) $v])->all());
 
         return ['subject' => $replace($template['subject']), 'body' => $replace($template['body']), 'checkin_link' => $link];
@@ -125,11 +136,12 @@ class GuestEmails
 
     /**
      * Valor de cada marcador para una reserva (también para WhatsApp). Solo con
-     * $withLink se genera el enlace del check-in online.
+     * $withLink se genera el enlace del check-in online, y solo con $withSurvey
+     * el de la encuesta (generarlo anula el anterior).
      *
      * @return array{0: array<string, string>, 1: bool} valores y si lleva un enlace de check-in nuevo
      */
-    public function values(Reservation $r, bool $withLink = false, bool $preview = false): array
+    public function values(Reservation $r, bool $withLink = false, bool $preview = false, bool $withSurvey = false): array
     {
         $locale = self::localeOf($r);
         $r->loadMissing('property', 'unit.unitType');
@@ -146,6 +158,12 @@ class GuestEmails
             };
         }
 
+        $survey = match (true) {
+            ! $withSurvey => '',
+            $preview => url('/encuesta/').'/…',
+            default => $this->surveys->issueLink($r) ?? '',
+        };
+
         $values = [
             'nombre' => explode(' ', trim($r->holder_name))[0],
             'titular' => $r->holder_name,
@@ -161,6 +179,7 @@ class GuestEmails
             'direccion' => implode(', ', array_filter([$p->address, $p->city])),
             'enlace_checkin' => $link ?? '',
             'enlace_resena' => (string) $p->review_url,
+            'enlace_encuesta' => $survey,
         ];
 
         return [array_map('strval', $values), (bool) $link && ! $preview && ! $r->online_checkin_at];
@@ -179,6 +198,9 @@ class GuestEmails
         }
         if ($kind === 'reminder' && $r->online_checkin_at && ! $manual) {
             return $log('skipped', null, __('El huésped ya hizo el check-in online.'));
+        }
+        if ($kind === 'survey' && Survey::where('reservation_id', $r->id)->whereNotNull('answered_at')->exists()) {
+            return $log('skipped', null, __('El huésped ya contestó la encuesta.'));
         }
 
         try {
@@ -221,7 +243,7 @@ class GuestEmails
         $today = $now->startOfDay();
         $sent = 0;
 
-        foreach (['reminder', 'arrival', 'review'] as $kind) {
+        foreach (['reminder', 'arrival', 'review', 'survey'] as $kind) {
             $rule = $this->rule($p->id, $kind);
             if (! $rule->enabled || $now->hour < $rule->send_hour) {
                 continue;
@@ -243,7 +265,7 @@ class GuestEmails
     public function due(Property $p, string $kind, GuestEmailRule $rule, CarbonImmutable $today): Builder
     {
         $q = Reservation::where('property_id', $p->id);
-        if ($kind === 'review') {
+        if (in_array($kind, self::AFTER_STAY, true)) {
             // Las salidas de hace N días (con dos de margen por si el servidor estuvo parado).
             $q->where('status', Reservation::CHECKED_OUT)
                 ->whereDate('departure', '>=', $today->subDays($rule->offset_days + 2)->toDateString())

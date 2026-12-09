@@ -8,7 +8,7 @@ import { lazy } from '../i18n'
  */
 export const TAB_LABEL = lazy({
   alojamientos: 'Alojamientos', precios: 'Precios', tarifas: 'Planes de tarifa', productos: 'Productos', tasa: 'Tasa turística', canales: 'Canales',
-  emails: 'Emails', whatsapp: 'WhatsApp', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción',
+  emails: 'Emails', encuestas: 'Encuestas', whatsapp: 'WhatsApp', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción',
 })
 export type SettingsTab = keyof typeof TAB_LABEL
 export const SETTINGS_TABS = Object.keys(TAB_LABEL) as SettingsTab[]

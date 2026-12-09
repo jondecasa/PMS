@@ -157,6 +157,7 @@ En **Configuración → Emails**, por alojamiento, se activan y se redactan los 
 | Recordatorio y check-in online | N días antes de la llegada | 3 días; no sale si ya hizo el check-in online |
 | Instrucciones de llegada | N días antes de la llegada | 1 día |
 | Petición de reseña | N días después de la salida | 1 día; necesita el enlace de reseña |
+| Encuesta de satisfacción | N días después de la salida | 1 día; con `{enlace_encuesta}`. No sale si ya la contestó |
 
 - **Todos salen desactivados** hasta que el alojamiento los activa.
 - **Textos:** cada uno tiene asunto y texto propios por idioma (español e inglés) con marcadores como `{nombre}`, `{llegada}`, `{enlace_checkin}` o `{enlace_resena}`.
@@ -196,6 +197,16 @@ En **Configuración → Productos**, por alojamiento: desayuno, parking, cuna, s
 - **En el motor de reservas**, los marcados «Ofrecer al reservar en la web» aparecen como «Añade a tu estancia». Se cargan en la ficha al crear la reserva, el % de pago al reservar se aplica a estancia + extras y salen en el email de confirmación. El servidor ignora cualquier extra que no sea de ese alojamiento, activo y de la web.
 - **Lo cargado copia nombre y precio** (`charges.product_id` guarda el origen): cambiar o borrar un producto no toca cargos ni facturas.
 - **Demo:** las cuentas de demostración traen un catálogo de ejemplo.
+
+## Encuesta de satisfacción
+
+Pestaña **Configuración → Encuestas** (tablas `survey_questions`, `surveys` y `survey_answers`, `app/Modules/Surveys`).
+
+- **Preguntas** por alojamiento, en español y (opcional) en inglés, que se puntúan de 0 a 5. Se pueden añadir, editar, ordenar, desactivar y borrar. Cada alojamiento empieza con seis: limpieza, atención del personal, comodidad, ubicación, relación calidad-precio y si nos recomendaría. Al final, el huésped puede dejar un comentario.
+- **Envío:** es un email automático más (Emails → Encuesta de satisfacción, desactivado por defecto), N días después de la salida, o a mano desde la ficha de la reserva. El marcador `{enlace_encuesta}` genera el enlace. Por WhatsApp no se ofrece.
+- **Enlace** `/encuesta/{token}` en el subdominio del alojamiento: token aleatorio de 48 caracteres, solo se guarda su SHA-256, un envío nuevo anula el anterior y caduca a los 60 días. Se contesta una sola vez y la página solo muestra el nombre de pila, el alojamiento y las fechas.
+- **Respuestas:** cada puntuación guarda el texto de la pregunta tal cual se hizo, así que editar o borrar preguntas no cambia las respuestas ya recibidas. Con una nota media de 4 o más, la página de agradecimiento invita a dejar también una reseña (si el alojamiento tiene enlace de reseñas).
+- **Resultados** de los últimos 30, 90 o 365 días: nota media, respuestas, tasa de respuesta, media de cada pregunta y las últimas respuestas con su comentario y la reserva.
 
 ## Fichas de cliente
 

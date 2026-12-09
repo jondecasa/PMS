@@ -4,6 +4,7 @@ import Layout from '../components/Layout'
 import SettingsTabs, { SETTINGS_TABS, type SettingsTab } from '../components/SettingsTabs'
 import RatesSettings, { type PropertyRates } from '../components/RatesSettings'
 import ChannelsSettings, { type ChannelsData } from '../components/ChannelsSettings'
+import SurveysSettings, { type SurveysData } from '../components/SurveysSettings'
 import GuestEmailsSettings, { type GuestEmailsData } from '../components/GuestEmailsSettings'
 import WhatsAppSettings, { type WhatsAppSettingsData } from '../components/WhatsAppSettings'
 import BookingSettings, { type BookingSettingsData } from '../components/BookingSettings'
@@ -332,6 +333,7 @@ interface Props {
   rates: PropertyRates[]
   channels: ChannelsData
   guest_emails: GuestEmailsData
+  surveys: SurveysData
   whatsapp: WhatsAppSettingsData
   booking: BookingSettingsData
   products: ProductsData
@@ -355,6 +357,7 @@ export default function Settings(props: Props) {
       {tab === 'tasa' && <TouristTaxSettings data={props.tourist_tax} />}
       {tab === 'canales' && <ChannelsSettings data={props.channels} />}
       {tab === 'emails' && <GuestEmailsSettings data={props.guest_emails} />}
+      {tab === 'encuestas' && <SurveysSettings data={props.surveys} />}
       {tab === 'whatsapp' && <WhatsAppSettings data={props.whatsapp} />}
       {tab === 'web' && <BookingSettings data={props.booking} />}
       {tab === 'sociedades' && <Entities {...props} />}
