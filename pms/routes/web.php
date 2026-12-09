@@ -153,6 +153,7 @@ Route::middleware('tenant')->group(function () {
                 Route::post('costes', 'storeCost');
                 Route::put('costes/{cost}', 'updateCost');
                 Route::delete('costes/{cost}', 'destroyCost');
+                Route::get('comparador', 'compare');
                 Route::get('restricciones', 'restrictions');
                 Route::post('restricciones', 'storeRestriction');
                 Route::post('restricciones/quitar', 'clearRestrictions');

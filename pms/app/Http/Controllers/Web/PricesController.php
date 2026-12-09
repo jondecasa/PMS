@@ -14,6 +14,7 @@ use App\Modules\Rates\Models\PriceSeasonDay;
 use App\Modules\Rates\Models\RateSeason;
 use App\Modules\Rates\Models\TariffPrice;
 use App\Modules\Rates\Models\UnitCost;
+use App\Modules\Rates\PriceComparison;
 use App\Modules\Rates\Tariffs;
 use App\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -213,6 +214,46 @@ class PricesController extends Controller
         });
 
         return back()->with('success', __('Tarifa guardada.'));
+    }
+
+    // ---------- Comparador ----------
+
+    /**
+     * La misma estancia en cada tipología, plan y canal (lo que paga el cliente
+     * y lo que queda tras la comisión), y una tipología día a día.
+     */
+    public function compare(Request $request, PriceComparison $compare): Response
+    {
+        $p = $this->property($request);
+        $data = $request->validate([
+            'arrival' => ['nullable', 'date_format:Y-m-d'],
+            'nights' => ['nullable', 'integer', 'between:1,30'],
+            'adults' => ['nullable', 'integer', 'between:1,20'],
+            'children' => ['nullable', 'integer', 'between:0,10'],
+            'type' => ['nullable', 'uuid'],
+            'plan' => ['nullable', 'uuid'],
+        ]);
+        $arrival = $data['arrival'] ?? now()->toDateString();
+        $nights = (int) ($data['nights'] ?? 2);
+        $adults = (int) ($data['adults'] ?? 2);
+        $children = (int) ($data['children'] ?? 0);
+        $departure = CarbonImmutable::parse($arrival)->addDays($nights)->toDateString();
+        $common = $this->common($request, $p);
+        $types = collect($common['unit_types'])->where('units', '>', 0);
+        $type = $types->firstWhere('id', $data['type'] ?? null)['id'] ?? $types->first()['id'] ?? null;
+        $plans = $compare->plans($p);
+        $plan = $plans->filter()->firstWhere('id', $data['plan'] ?? null) ?? $plans->first();
+        $typeCapacity = (int) ($types->firstWhere('id', $type)['capacity'] ?? 2);
+
+        return Inertia::render('Prices/Compare', [
+            ...$common,
+            'search' => ['arrival' => $arrival, 'nights' => $nights, 'adults' => $adults, 'children' => $children, 'type' => $type, 'plan' => $plan?->id],
+            'channels' => $compare->channels($p),
+            'plans' => $plans->filter()->map(fn ($pl) => $pl->only('id', 'name', 'percent', 'per_guest', 'refundable', 'board'))->values(),
+            'rows' => $compare->stay($p, $arrival, $departure, $adults, $children),
+            'days' => $type ? (object) $compare->days($p, $type, $plan, $arrival, 14, min($adults, $typeCapacity)) : (object) [],
+            'today' => now()->toDateString(),
+        ]);
     }
 
     // ---------- Costes ----------
