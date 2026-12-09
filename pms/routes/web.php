@@ -26,7 +26,8 @@ Route::domain(config('cells.central_domain'))->group(function () {
     // Aviso legal y política de privacidad.
     Route::get('aviso-legal', [\App\Http\Controllers\Web\LegalController::class, 'notice'])->name('legal.notice');
     Route::get('privacidad', [\App\Http\Controllers\Web\LegalController::class, 'privacy'])->name('legal.privacy');
-    Route::get('precios', \App\Http\Controllers\Web\PricingController::class)->name('pricing');
+    // Los precios están en la portada; la antigua página lleva a su sección.
+    Route::get('precios', fn () => redirect('/#precios', 301))->name('pricing');
 });
 
 /*

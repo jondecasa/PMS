@@ -120,9 +120,10 @@ class SubscriptionBillingTest extends TestCase
 
     public function test_la_pagina_publica_de_precios_usa_la_tarifa_vigente(): void
     {
-        $this->get('http://pms.test/precios')
+        $this->get('http://pms.test/precios')->assertRedirect('/#precios'); // la antigua página lleva a la sección de la portada
+        $this->get('http://pms.test/')
             ->assertOk()
-            ->assertInertia(fn (Assert $p) => $p->component('Pricing')
+            ->assertInertia(fn (Assert $p) => $p->component('Central/Landing')
                 ->where('price_list.version', \App\Modules\Billing\PriceList::currentVersion())
                 ->where('examples.0.units', 5)
                 ->where('examples.0.monthly', '135.90')); // 99 + 7,50 + 7,44 + 7,38 + 7,32 + 7,26 (5 habitaciones)

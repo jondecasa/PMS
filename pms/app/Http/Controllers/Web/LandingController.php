@@ -25,7 +25,7 @@ class LandingController extends Controller
         return Inertia::render('Central/Landing', [
             // La misma tarifa que se cobra: la calculadora y los ejemplos no inventan precios.
             'price_list' => $list->toArray(),
-            'examples' => collect([6, 15, 40])->map(fn ($n) => ['units' => $n, 'monthly' => $list->quote($n)->monthly]),
+            'examples' => collect([5, 10, 20, 40, 80, 150])->map(fn ($n) => ['units' => $n, 'monthly' => $list->quote($n)->monthly, 'per_unit' => $list->quote($n)->perUnit]),
             // Responsable del tratamiento, para la información básica bajo el formulario.
             'legal_name' => app(LegalInfo::class)->get()['name'],
         ]);

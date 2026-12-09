@@ -11,7 +11,7 @@ import LangSwitch from './LangSwitch'
 export function SiteHeader({ home = false }: { home?: boolean }) {
   const [open, setOpen] = useState(false)
   const base = home ? '' : '/'
-  const links: [string, string][] = [[`${base}#funciones`, t('Funciones')], [`${base}#como-funciona`, t('Cómo funciona')], [`${base}#normativa`, t('Normativa')], ['/precios', t('Precios')], [`${base}#preguntas`, t('Preguntas')]]
+  const links: [string, string][] = [[`${base}#funciones`, t('Funciones')], [`${base}#como-funciona`, t('Cómo funciona')], [`${base}#normativa`, t('Normativa')], [`${base}#precios`, t('Precios')], [`${base}#preguntas`, t('Preguntas')]]
   return (
     <header className="lp-header">
       <div className="lp-wrap lp-header-in">
@@ -42,7 +42,7 @@ export function SiteFooter({ home = false }: { home?: boolean }) {
         <span className="lp-brand"><Logo className="logo" /><b>{BRAND}</b></span>
         <nav aria-label={t('Enlaces')}>
           <a href={`${base}#funciones`}>{t('Funciones')}</a>
-          <Link href="/precios">{t('Precios')}</Link>
+          <a href={`${base}#precios`}>{t('Precios')}</a>
           <a href={`${base}#demo`}>{t('Pide una demo')}</a>
           <Link href="/entrar">{t('Entrar')}</Link>
           <Link href="/aviso-legal">{t('Aviso legal')}</Link>

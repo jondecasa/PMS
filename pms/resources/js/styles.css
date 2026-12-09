@@ -473,11 +473,6 @@ fieldset.access legend { font-size: 13px; font-weight: 700; color: var(--muted);
 .calc-chart .dot-sel { fill: var(--brand); stroke: var(--bg); stroke-width: 2 }
 .calc-chart .dot-current { fill: var(--hot) }
 .sub-head { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px }
-.pricing-page { min-height: 100vh; background: var(--bg) }
-.pricing-hero { background: #3d5a48; color: #fff; padding: clamp(28px, 5vw, 56px) max(5vw, 16px) }
-.pricing-hero h1 { font-size: clamp(28px, 4vw, 42px); max-width: 760px; text-wrap: balance }
-.pricing-hero p { max-width: 640px; opacity: .9; margin-top: 10px }
-.pricing-body { padding: clamp(20px, 4vw, 48px) max(5vw, 16px); display: grid; gap: 28px; max-width: 1100px }
 .tiers-table { max-width: 520px }
 @media (max-width: 600px) { .calc-input, .calc-result { grid-template-columns: 1fr } }
 
@@ -870,9 +865,13 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px }
 
 /* precios */
 .lp-price { display: grid; grid-template-columns: 1.1fr 1fr; gap: 48px; align-items: center }
+.lp-pricing { display: grid; gap: 40px }
 .lp-price-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px }
 .lp-price-card { border: 1px solid var(--line); border-radius: 14px; padding: 22px 16px; text-align: center; display: grid; gap: 4px; background: var(--panel) }
 .lp-price-card b { font-size: 28px; letter-spacing: -.02em }
+.lp-price-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 18px; align-items: start }
+.lp-price-detail .tiers-table { max-width: none }
+.lp-price-detail .lp-card p.small { color: var(--muted) }
 
 /* preguntas */
 .lp-faq { display: grid; grid-template-columns: 1fr 1.6fr; gap: 48px }
@@ -909,7 +908,7 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px }
   .lp-header nav a { padding: 12px 0; border-bottom: 1px solid var(--line) }
   .lp-menu-btn { display: block }
   .lp-header-in { gap: 12px }
-  .lp-hero-in, .lp-what-in, .lp-feature, .lp-calc, .lp-price, .lp-faq, .lp-demo-in { grid-template-columns: 1fr; gap: 32px }
+  .lp-hero-in, .lp-what-in, .lp-feature, .lp-calc, .lp-price, .lp-price-detail, .lp-faq, .lp-demo-in { grid-template-columns: 1fr; gap: 32px }
   .lp-cards.three, .lp-strip-in { grid-template-columns: 1fr 1fr }
   .lp-steps { grid-template-columns: 1fr }
   .lp-calc-result { position: static }
