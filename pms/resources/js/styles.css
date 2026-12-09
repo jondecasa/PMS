@@ -1252,3 +1252,5 @@ tr.clickable { cursor: pointer }
 .wa-reply { display: flex; gap: 8px; align-items: flex-end }
 .wa-reply textarea { flex: 1 }
 .wa-label { display: block; margin-bottom: 4px }
+.warn-text { color: light-dark(#8a5a00, #e0b45a) }
+.ok-text { color: var(--ok) }

@@ -11,5 +11,6 @@
     "isolatedModules": true,
     "types": ["vite/client"]
   },
-  "include": ["resources/js"]
+  "include": ["resources/js"],
+  "exclude": ["resources/js/**/*.test.ts"]
 }

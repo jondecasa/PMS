@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { lazy, t } from '../i18n'
+import type { MrzResult } from '../mrz'
+import type { OcrProgress } from '../ocr'
 
 export interface GuestForm {
   first_name: string
@@ -62,7 +64,7 @@ const HOME = { address: 'C/ Mayor 12, 3º B', postal_code: '28013', country: 'ES
 const HOME_DE = { address: 'Hauptstraße 5', postal_code: '10115', country: 'DE', municipality_code: '', municipality_name: 'Berlin' }
 const CONTACT = { phone: '', email: '', kinship: '' }
 
-// Documentos de ejemplo para el OCR simulado (datos inventados).
+// Documentos de ejemplo para las cuentas de demostración (datos inventados).
 const SAMPLES: GuestForm[] = [
   { first_name: 'Lucía', last_name: 'Martín', second_last_name: 'Herrero', document_type: 'DNI', document_number: '48213765K', document_support: 'BAA123456', nationality: 'ES', birth_date: '1988-04-12', document_issued_at: '2021-06-03', sex: 'F', ...HOME, ...CONTACT, phone: '600123456' },
   { first_name: 'Javier', last_name: 'Ortega', second_last_name: 'Ruiz', document_type: 'DNI', document_number: '50981234T', document_support: 'BAB654321', nationality: 'ES', birth_date: '1986-11-30', document_issued_at: '2020-02-17', sex: 'M', ...HOME, ...CONTACT },
@@ -80,44 +82,82 @@ export function sampleGuest(index: number, holder?: string): GuestForm {
   return g
 }
 
-/** Escaneo de documento con OCR simulado. */
-export function DocScanner({ onScan }: { onScan: () => void }) {
+/** Datos leídos del documento sobre el formulario del huésped (se conservan domicilio y contacto). */
+export function applyMrz(g: GuestForm, m: MrzResult): GuestForm {
+  return {
+    ...g,
+    first_name: m.first_name || g.first_name,
+    last_name: m.last_name || g.last_name,
+    second_last_name: m.second_last_name,
+    document_type: m.document_type,
+    document_number: m.document_number,
+    document_support: m.document_support,
+    nationality: m.nationality || g.nationality,
+    birth_date: m.birth_date || g.birth_date,
+    document_issued_at: m.document_issued_at || g.document_issued_at,
+    sex: m.sex === 'X' ? g.sex : m.sex,
+  }
+}
+
+/**
+ * Lectura del documento con OCR en el propio dispositivo: foto de la parte de
+ * atrás del DNI (o de la página de la foto del pasaporte) y se rellenan los
+ * datos con lo que dice la MRZ. En las cuentas de demostración queda además
+ * un documento de ejemplo.
+ */
+export function DocScanner({ onScan, onSample }: { onScan: (m: MrzResult) => void; onSample?: () => void }) {
   const [img, setImg] = useState<string | null>(null)
-  const [progress, setProgress] = useState<number | null>(null)
+  const [progress, setProgress] = useState<OcrProgress | null>(null)
+  const [msg, setMsg] = useState<{ kind: 'err' | 'warn' | 'ok'; text: string } | null>(null)
+  const cameraRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => () => { if (img) URL.revokeObjectURL(img) }, [img])
 
-  const run = () => {
-    setProgress(0)
-    const t0 = performance.now()
-    const tick = () => {
-      const p = Math.min(1, (performance.now() - t0) / 1200)
-      setProgress(p)
-      if (p < 1) requestAnimationFrame(tick)
-      else { setProgress(null); onScan() }
+  const read = async (file: File) => {
+    setImg(URL.createObjectURL(file))
+    setMsg(null)
+    setProgress({ stage: 'loading', progress: 0 })
+    try {
+      const { readDocument } = await import('../ocr')
+      const m = await readDocument(file, setProgress)
+      if (!m) {
+        setMsg({ kind: 'err', text: t('No encuentro las líneas con «<<<» del documento. Haz la foto de la parte de atrás del DNI (o de la página de la foto del pasaporte), de cerca, recta y con buena luz.') })
+        return
+      }
+      onScan(m)
+      setMsg(m.valid
+        ? { kind: 'ok', text: t('Documento leído. Comprueba los datos y completa lo que falte.') }
+        : { kind: 'warn', text: t('Algún carácter no se ha leído bien: revisa con cuidado el número de documento y las fechas, o repite la foto.') })
+    } catch {
+      setMsg({ kind: 'err', text: t('No se pudo leer el documento en este dispositivo. Escribe los datos a mano.') })
+    } finally {
+      setProgress(null)
     }
-    requestAnimationFrame(tick)
   }
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (f) void read(f); e.target.value = '' }
+  const pct = progress ? Math.round(progress.progress * 100) : 0
 
   return (
     <div className="scanner">
-      <div className={`doc-frame ${progress !== null ? 'scanning' : ''}`}>
+      <div className={`doc-frame ${progress ? 'scanning' : ''}`}>
         {img ? <img src={img} alt={t('Documento subido')} /> : <DocIllustration />}
-        {progress !== null && <div className="scanline" style={{ top: `${progress * 100}%` }} />}
+        {progress?.stage === 'reading' && <div className="scanline" style={{ top: `${pct}%` }} />}
       </div>
       <div className="scan-actions">
-        {progress !== null ? (
-          <p className="muted">{t('Leyendo documento…')} {Math.round(progress * 100)} %</p>
+        {progress ? (
+          <p className="muted" role="status">{progress.stage === 'loading' ? t('Preparando el lector…') : t('Leyendo documento…')} {pct} %</p>
         ) : (
           <>
-            <button type="button" className="btn primary" onClick={run}>{t('Escanear documento')}</button>
+            <button type="button" className="btn primary" onClick={() => cameraRef.current?.click()}>{t('Hacer foto del documento')}</button>
             <button type="button" className="btn ghost" onClick={() => fileRef.current?.click()}>{t('Subir foto')}</button>
-            <input ref={fileRef} type="file" accept="image/*" hidden
-              onChange={e => { const f = e.target.files?.[0]; if (f) { setImg(URL.createObjectURL(f)); run() } e.target.value = '' }} />
+            {onSample && <button type="button" className="btn ghost sm" onClick={onSample}>{t('Usar un documento de ejemplo (demo)')}</button>}
+            <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={pick} />
           </>
         )}
-        <small className="muted">{t('OCR simulado con un documento de ejemplo. Pendiente: proveedor de OCR real.')}</small>
+        {msg && <small className={msg.kind === 'err' ? 'err' : msg.kind === 'warn' ? 'warn-text' : 'ok-text'} role="alert">{msg.text}</small>}
+        <small className="muted">{t('Foto de la parte de atrás del DNI o de la página de la foto del pasaporte. Se lee en este dispositivo: la foto no se envía ni se guarda.')}</small>
       </div>
     </div>
   )

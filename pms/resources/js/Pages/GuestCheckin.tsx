@@ -1,7 +1,7 @@
-import { Head, router } from '@inertiajs/react'
+import { Head, router, usePage } from '@inertiajs/react'
 import { Fragment, useState } from 'react'
 import { fmtDay, fromIso } from '../lib'
-import { DocScanner, GuestFields, SignaturePad, emptyGuest, guestOk, sampleGuest, type GuestForm } from '../components/checkinParts'
+import { DocScanner, GuestFields, SignaturePad, applyMrz, emptyGuest, guestOk, sampleGuest, type GuestForm } from '../components/checkinParts'
 import { t, tn } from '../i18n'
 import LangSwitch from '../components/LangSwitch'
 
@@ -18,9 +18,12 @@ const STEPS = 4
 /** Check-in online desde el móvil del huésped. No muestra datos guardados: solo permite enviarlos. */
 export default function GuestCheckin({ token, property, reservation: r, etas, errors }: Props) {
   const [step, setStep] = useState(r.completed ? STEPS : 0)
+  const demo = usePage<{ demo_account?: boolean }>().props.demo_account
   const [eta, setEta] = useState(etas[2])
   const [guests, setGuests] = useState<GuestForm[]>(() => Array.from({ length: Math.max(1, r.adults) }, emptyGuest))
   const [current, setCurrent] = useState(0)
+  // Huéspedes con el documento ya leído: el lector sigue a la vista con su aviso.
+  const [scanned, setScanned] = useState<number[]>([])
   const [signed, setSigned] = useState(false)
   const [consent, setConsent] = useState(false)
   const [sending, setSending] = useState(false)
@@ -81,7 +84,8 @@ export default function GuestCheckin({ token, property, reservation: r, etas, er
           {step === 1 && (
             <>
               <h1>{guests.length > 1 ? t('Huésped :p0 de :length', { p0: current + 1, length: guests.length }) : t('Tu documento')}</h1>
-              {!g.document_number && <DocScanner onScan={() => { const s = sampleGuest(current); if (current === 0) s.first_name = r.first_name; setGuest(s) }} />}
+              {(!g.document_number || scanned.includes(current)) && <DocScanner key={current} onScan={m => { setScanned(s => [...s, current]); setGuest(applyMrz(g, m)) }}
+                onSample={demo ? () => { const s = sampleGuest(current); if (current === 0) s.first_name = r.first_name; setGuest(s) } : undefined} />}
               <GuestFields g={g} onChange={setGuest} errors={guestErrors} arrival={r.arrival} first={guests[0]} contactRequired={current === 0} />
               <div className="row gap">
                 {current > 0 && <button className="btn ghost" onClick={() => setCurrent(c => c - 1)}>{t('Anterior')}</button>}

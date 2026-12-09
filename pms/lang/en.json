@@ -25,9 +25,7 @@
     "No": "No",
     "Documento subido": "Document uploaded",
     "Leyendo documento…": "Reading document…",
-    "Escanear documento": "Scan document",
     "Subir foto": "Upload photo",
-    "OCR simulado con un documento de ejemplo. Pendiente: proveedor de OCR real.": "Simulated OCR with a sample document. Pending: a real OCR provider.",
     "Documento de identidad de ejemplo": "Sample ID document",
     "DOCUMENTO DE IDENTIDAD": "IDENTITY DOCUMENT",
     "Nombre": "Name",
@@ -2256,5 +2254,13 @@
     "El alojamiento no tiene WhatsApp configurado o la reserva no tiene un móvil válido.": "The property has no WhatsApp set up or the reservation has no valid mobile number.",
     "Han pasado más de 24 horas desde el último mensaje del huésped: WhatsApp solo deja enviar una plantilla.": "More than 24 hours have passed since the guest's last message: WhatsApp only allows sending a template.",
     "Plantilla": "Template",
-    "Texto del email": "Email text"
+    "Texto del email": "Email text",
+    "No encuentro las líneas con «<<<» del documento. Haz la foto de la parte de atrás del DNI (o de la página de la foto del pasaporte), de cerca, recta y con buena luz.": "I can't find the lines with «<<<» on the document. Take the photo of the back of the ID card (or of the passport photo page), up close, straight on and in good light.",
+    "Documento leído. Comprueba los datos y completa lo que falte.": "Document read. Check the details and fill in anything missing.",
+    "Algún carácter no se ha leído bien: revisa con cuidado el número de documento y las fechas, o repite la foto.": "Some characters were not read correctly: check the document number and dates carefully, or take the photo again.",
+    "No se pudo leer el documento en este dispositivo. Escribe los datos a mano.": "The document could not be read on this device. Please type the details in by hand.",
+    "Preparando el lector…": "Getting the reader ready…",
+    "Hacer foto del documento": "Take a photo of the document",
+    "Usar un documento de ejemplo (demo)": "Use a sample document (demo)",
+    "Foto de la parte de atrás del DNI o de la página de la foto del pasaporte. Se lee en este dispositivo: la foto no se envía ni se guarda.": "Photo of the back of the ID card or of the passport photo page. It is read on this device: the photo is neither sent nor stored."
 }

@@ -1,7 +1,7 @@
-import { router } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
-import { eur, fmtDay, fromIso, getJson, type ReservationDetail } from '../lib'
-import { DocScanner, GuestFields, SignaturePad, emptyGuest, guestOk, sampleGuest, type GuestForm } from './checkinParts'
+import { eur, fmtDay, fromIso, getJson, type ReservationDetail, type Shared } from '../lib'
+import { DocScanner, GuestFields, SignaturePad, applyMrz, emptyGuest, guestOk, sampleGuest, type GuestForm } from './checkinParts'
 import { lazy, t, tn } from '../i18n'
 
 const STEPS = lazy(['Huéspedes', 'Firma', 'Pago', 'Listo'])
@@ -9,8 +9,11 @@ type Pay = 'card' | 'cash' | 'later'
 
 export default function CheckinWizard({ id, onClose }: { id: string; onClose: () => void }) {
   const [r, setR] = useState<ReservationDetail | null>(null)
+  const demo = usePage<Shared>().props.demo_account
   const [step, setStep] = useState(0)
   const [guests, setGuests] = useState<GuestForm[]>([])
+  // Huéspedes con el documento ya leído: el lector sigue a la vista con su aviso.
+  const [scanned, setScanned] = useState<number[]>([])
   const [signed, setSigned] = useState(false)
   const [pay, setPay] = useState<Pay>('card')
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -82,7 +85,8 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
               {guests.map((g, i) => (
                 <section key={i} className="guest-card">
                   <h3>{t('Huésped')} {i + 1}{i === 0 ? t(' · titular') : ''} {guestOk(g, r.arrival, i === 0) && <span className="ok">{t('Datos completos')}</span>}</h3>
-                  {!g.document_number && <DocScanner onScan={() => setGuests(gs => gs.map((x, j) => (j === i ? sampleGuest(i, r.holder_name) : x)))} />}
+                  {(!g.document_number || scanned.includes(i)) && <DocScanner onScan={m => { setScanned(s => [...s, i]); setGuests(gs => gs.map((x, j) => (j === i ? applyMrz(x, m) : x))) }}
+                    onSample={demo ? () => setGuests(gs => gs.map((x, j) => (j === i ? sampleGuest(i, r.holder_name) : x))) : undefined} />}
                   <GuestFields g={g} errors={guestErrors(i)} arrival={r.arrival} first={guests[0]} contactRequired={i === 0} onChange={ng => setGuests(gs => gs.map((x, j) => (j === i ? ng : x)))} />
                 </section>
               ))}

@@ -142,6 +142,7 @@ export interface Shared {
   selected_property: string | null
   billing_alert: boolean
   demo: boolean
+  demo_account: boolean
   flash: {
     id: string | null
     success: string | null
