@@ -64,6 +64,8 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
   const [drag, setDrag] = useState<Drag | null>(null)
   const [pending, setPending] = useState<Record<string, { start: number; nights: number; unitId: string }>>({})
   const [query, setQuery] = useState('')
+  // Celda bajo el ratón: se iluminan la columna de su día y la fila de su unidad.
+  const [hover, setHover] = useState<{ day: number; unitId: string } | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
 
@@ -176,6 +178,15 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
   const match = (r: Reservation) => !q || r.holder_name.toLowerCase().includes(q) || r.code.toLowerCase().includes(q)
   const todayX = (today - from) * cw
 
+  const trackHover = (e: React.MouseEvent<HTMLDivElement>) => {
+    const box = bodyRef.current!.getBoundingClientRect()
+    const x = e.clientX - box.left - LW, y = e.clientY - box.top
+    const row = x >= 0 ? unitRows.find(r => y >= r.y && y < r.y + RH) : undefined
+    const day = from + Math.floor(x / cw)
+    if (!row || day >= from + span) return hover && setHover(null)
+    if (hover?.day !== day || hover.unitId !== row.id) setHover({ day, unitId: row.id })
+  }
+
   return (
     <section className="planning">
       <div className="toolbar">
@@ -207,7 +218,7 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
           <div className="plan-head" style={{ gridTemplateColumns: `${LW}px repeat(${span}, ${cw}px)` }}>
             <div className="corner">{t('Unidad')}</div>
             {dayList.map(d => (
-              <div key={d} className={`dh ${isWeekend(d) ? 'we' : ''} ${d === today ? 'today' : ''}`}>
+              <div key={d} className={`dh ${isWeekend(d) ? 'we' : ''} ${d === today ? 'today' : ''} ${hover?.day === d ? 'hover' : ''}`}>
                 <small>{weekday(d)}</small>
                 <b>{dayOfMonth(d)}</b>
                 <small className="mo">{dayOfMonth(d) === 1 || d === from ? monthShort(d) : ' '}</small>
@@ -222,14 +233,14 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
             ))}
           </div>
 
-          <div className="plan-body" ref={bodyRef} style={{ height: rows.height }}>
+          <div className="plan-body" ref={bodyRef} style={{ height: rows.height }} onMouseMove={trackHover} onMouseLeave={() => setHover(null)}>
             {rows.list.map(r =>
               r.kind === 'property' ? (
                 <div key={r.id} className="prow" style={{ top: r.y, height: PH }}><span className="lab">{r.label}</span></div>
               ) : r.kind === 'type' ? (
                 <div key={r.id} className="trow" style={{ top: r.y, height: TH }}><span className="lab">{r.label}</span></div>
               ) : (
-                <div key={r.id} className={`urow ${r.mnt ? 'mnt' : ''}`} style={{ top: r.y, height: RH }} title={r.mnt ? t('En mantenimiento: :mnt', { mnt: r.mnt }) : undefined}>
+                <div key={r.id} className={`urow ${r.mnt ? 'mnt' : ''} ${hover?.unitId === r.id ? 'hover' : ''}`} style={{ top: r.y, height: RH }} title={r.mnt ? t('En mantenimiento: :mnt', { mnt: r.mnt }) : undefined}>
                   <div className="lab">
                     <span className={`dot ${r.hk}`} title={HK_LABEL[r.hk]} />
                     <span><b>{r.label}</b><small>{r.mnt ? t('En mantenimiento') : r.sub}</small></span>
@@ -240,6 +251,8 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
                 </div>
               ),
             )}
+
+            {hover && !drag && <div className="hover-col" style={{ left: LW + (hover.day - from) * cw, width: cw }} aria-hidden />}
 
             {todayX >= 0 && todayX <= span * cw && <div className="today-line" style={{ left: LW + todayX + cw / 2 }} />}
 
