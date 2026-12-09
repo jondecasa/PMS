@@ -157,7 +157,7 @@ jobs:
       - name: Comprobar que responde
         run: |
           curl -fsS -o /dev/null -w "portada %{http_code}\n" -H "Host: pre.localhost" http://127.0.0.1:8080/
-          curl -fsS -o /dev/null -w "entrar olivar %{http_code}\n" -H "Host: olivar.pre.localhost" http://127.0.0.1:8080/entrar
+          curl -fsS -o /dev/null -w "acceso olivar %{http_code}\n" -H "Host: olivar.pre.localhost" http://127.0.0.1:8080/login
           docker compose -f docker-compose.pre.yml exec -T app php -r "exit(file_get_contents('http://127.0.0.1:8081/_tls/permitido?domain=olivar.pre.localhost') === false ? 1 : 0);"
           docker compose -f docker-compose.pre.yml ps
           test "$(docker compose -f docker-compose.pre.yml ps --status running --services | sort | tr '\n' ' ')" = "app db scheduler worker "
