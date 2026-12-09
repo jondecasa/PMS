@@ -144,8 +144,12 @@ jobs:
             -e "s|<<[^>]*>>|example.com|g" \
             .env
 
-      - name: Construir y arrancar
-        run: docker compose -f docker-compose.pre.yml up -d --build --wait --wait-timeout 300
+      - name: Construir la imagen
+        shell: bash
+        run: docker compose -f docker-compose.pre.yml build --progress plain 2>&1 | tee docker-build.log; exit ${PIPESTATUS[0]}
+
+      - name: Arrancar
+        run: docker compose -f docker-compose.pre.yml up -d --wait --wait-timeout 300
 
       - name: Datos base y cuentas demo
         run: docker compose -f docker-compose.pre.yml run --rm app primera-vez
@@ -158,9 +162,19 @@ jobs:
           docker compose -f docker-compose.pre.yml ps
           test "$(docker compose -f docker-compose.pre.yml ps --status running --services | sort | tr '\n' ' ')" = "app db scheduler worker "
 
+      # Los errores como anotaciones: se ven en el resumen sin abrir el log.
       - name: Logs si algo falla
         if: failure()
-        run: docker compose -f docker-compose.pre.yml logs --tail 200
+        shell: bash
+        run: |
+          esc() { sed -e 's/%/%25/g' | sed -e ':a;N;$!ba;s/\r//g;s/\n/%0A/g'; }
+          if [ -f docker-build.log ]; then
+            echo "::error title=docker build::$(tail -n 60 docker-build.log | esc)"
+          fi
+          echo "::error title=docker ps::$(docker compose -f docker-compose.pre.yml ps -a 2>&1 | esc)"
+          for s in app db worker scheduler; do
+            echo "::error title=logs $s::$(docker compose -f docker-compose.pre.yml logs --no-color --tail 60 $s 2>&1 | esc)"
+          done
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/pre'
