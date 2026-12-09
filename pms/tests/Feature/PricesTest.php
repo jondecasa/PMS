@@ -233,4 +233,52 @@ class PricesTest extends TestCase
         });
         $this->assertSame('250.00', $this->in(fn () => app(RateEngine::class)->quote($this->a['units'][1]->fresh(), '2027-08-04', '2027-08-06', 2, 0)['total'])); // mié 125 + jue 125
     }
+
+    public function test_restricciones_por_periodos_en_el_calendario(): void
+    {
+        $pid = $this->pid();
+        $r = fn (array $x) => $this->post($this->url('/configuracion/precios/restricciones'), ['property_id' => $pid, 'starts_on' => '2027-05-01', 'ends_on' => '2027-05-15', 'min_stay' => 4, ...$x]);
+
+        $r([])->assertSessionHasNoErrors();
+        $r(['min_stay' => 1])->assertSessionHasErrors('min_stay'); // sin nada que restringir
+        $r(['ends_on' => '2027-04-01'])->assertSessionHasErrors('ends_on');
+        // Solapada y más corta: manda la estancia mínima más alta; cierre a llegadas solo de la tipología.
+        $r(['starts_on' => '2027-05-10', 'ends_on' => '2027-05-12', 'min_stay' => 2, 'closed_to_arrival' => true, 'unit_type_id' => $this->typeId(), 'name' => 'Feria'])->assertSessionHasNoErrors();
+
+        $this->in(fn () => $this->assertSame(['Mínimo 4 noches', 'Feria'], RateSeason::orderBy('starts_on')->pluck('name')->all()));
+        $this->get($this->url('/configuracion/precios/restricciones?year=2027'))->assertInertia(fn (Assert $p) => $p
+            ->component('Prices/Restrictions')
+            ->where('days.2027-05-01.min', 4)
+            ->where('days.2027-05-11.min', 4)
+            ->where('days.2027-05-11.cta', false) // sin elegir tipología: solo las de todas
+            ->missing('days.2027-05-16')
+            ->has('periods', 2));
+        $this->get($this->url("/configuracion/precios/restricciones?year=2027&type={$this->typeId()}"))
+            ->assertInertia(fn (Assert $p) => $p->where('days.2027-05-11.cta', true)->where('days.2027-05-11.min', 4));
+
+        // En la reserva: llegar el 10 por 2 noches incumple el mínimo.
+        $this->assertNotEmpty($this->in(fn () => app(RateEngine::class)->quote($this->a['units'][1]->fresh(), '2027-05-05', '2027-05-07', 2, 0)['violations']));
+
+        // Quitar del 5 al 8: el periodo de todas se parte en dos; la de la tipología no se toca.
+        $this->post($this->url('/configuracion/precios/restricciones/quitar'), ['property_id' => $pid, 'from' => '2027-05-05', 'to' => '2027-05-08'])->assertSessionHasNoErrors();
+        $this->in(function () {
+            $all = RateSeason::whereNull('unit_type_id')->orderBy('starts_on')->get()
+                ->map(fn ($s) => [$s->starts_on->toDateString(), $s->ends_on->toDateString(), $s->min_stay])->all();
+            $this->assertSame([['2027-05-01', '2027-05-04', 4], ['2027-05-09', '2027-05-15', 4]], $all);
+            $this->assertSame(1, RateSeason::whereNotNull('unit_type_id')->count());
+        });
+        $this->assertSame([], $this->in(fn () => app(RateEngine::class)->quote($this->a['units'][1]->fresh(), '2027-05-05', '2027-05-07', 2, 0)['violations']));
+
+        // Quitar de la tipología el periodo entero lo borra; editar y borrar uno.
+        $this->post($this->url('/configuracion/precios/restricciones/quitar'), ['property_id' => $pid, 'unit_type_id' => $this->typeId(), 'from' => '2027-05-01', 'to' => '2027-05-31']);
+        $first = $this->in(fn () => RateSeason::orderBy('starts_on')->first());
+        $this->put($this->url("/configuracion/precios/restricciones/{$first->id}"), ['starts_on' => '2027-05-01', 'ends_on' => '2027-05-04', 'min_stay' => 3, 'name' => 'Puente'])->assertSessionHasNoErrors();
+        $this->in(fn () => $this->assertSame([3, 'Puente', 2], [$first->fresh()->min_stay, $first->fresh()->name, RateSeason::count()]));
+        $this->delete($this->url("/configuracion/precios/restricciones/{$first->id}"))->assertSessionHas('success');
+        $this->in(fn () => $this->assertSame(1, RateSeason::count()));
+
+        // Recepción (sin permiso de precios) no entra.
+        $rec = $this->in(fn () => User::create(['name' => 'Rec', 'email' => 'rec2@a.test', 'password' => 'x', 'role' => 'recepcion', 'all_properties' => true]));
+        $this->actingAs($rec)->post($this->url('/configuracion/precios/restricciones'), ['property_id' => $pid, 'starts_on' => '2027-06-01', 'ends_on' => '2027-06-02', 'min_stay' => 3])->assertForbidden();
+    }
 }

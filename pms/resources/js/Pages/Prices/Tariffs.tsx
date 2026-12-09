@@ -73,7 +73,7 @@ export default function Tariffs(props: Props) {
           <div>
             <h3>{isBase ? t('Tarifa base') : channel?.label}</h3>
             <small className="muted">{isBase
-              ? t('La de recepción y reservas directas, y de la que parten los canales. Viernes y sábado llevan un :p % más (en Planes y restricciones).', { p: +property.weekend_percent })
+              ? t('La de recepción y reservas directas, y de la que parten los canales. Viernes y sábado llevan un :p % más (en Planes de tarifa).', { p: +property.weekend_percent })
               : t('Lo que se cobra en este canal. Las reservas que llegan de él y los precios que se le envían usan esta tarifa.')}</small>
           </div>
           <button className="btn primary sm" disabled={f.processing || !f.isDirty}>{t('Guardar')}</button>

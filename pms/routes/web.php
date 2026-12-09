@@ -144,6 +144,11 @@ Route::middleware('tenant')->group(function () {
                 Route::post('costes', 'storeCost');
                 Route::put('costes/{cost}', 'updateCost');
                 Route::delete('costes/{cost}', 'destroyCost');
+                Route::get('restricciones', 'restrictions');
+                Route::post('restricciones', 'storeRestriction');
+                Route::post('restricciones/quitar', 'clearRestrictions');
+                Route::put('restricciones/{restriction}', 'updateRestriction');
+                Route::delete('restricciones/{restriction}', 'destroyRestriction');
             });
             Route::get('configuracion/precios/calendario', [\App\Http\Controllers\Web\RatesCalendarController::class, 'index'])->name('rates');
             Route::post('configuracion/precios', [\App\Http\Controllers\Web\RatesCalendarController::class, 'update'])->name('rates.update');
@@ -244,14 +249,11 @@ Route::middleware('tenant')->group(function () {
             Route::post('unidades/{unit}/fotos', [\App\Http\Controllers\Web\UnitPhotoController::class, 'store'])->middleware('throttle:30,1');
             Route::patch('fotos/{photo}/orden', [\App\Http\Controllers\Web\UnitPhotoController::class, 'move']);
             Route::delete('fotos/{photo}', [\App\Http\Controllers\Web\UnitPhotoController::class, 'destroy']);
-            // Tarifas: recargo de fin de semana, planes y temporadas de cada alojamiento.
+            // Planes de tarifa y recargo de fin de semana de cada alojamiento.
             Route::put('tarifas/alojamiento/{property}', [\App\Http\Controllers\Web\RatesController::class, 'updateProperty']);
             Route::post('tarifas/planes', [\App\Http\Controllers\Web\RatesController::class, 'storePlan']);
             Route::put('tarifas/planes/{plan}', [\App\Http\Controllers\Web\RatesController::class, 'updatePlan']);
             Route::delete('tarifas/planes/{plan}', [\App\Http\Controllers\Web\RatesController::class, 'destroyPlan']);
-            Route::post('tarifas/temporadas', [\App\Http\Controllers\Web\RatesController::class, 'storeSeason']);
-            Route::put('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'updateSeason']);
-            Route::delete('tarifas/temporadas/{season}', [\App\Http\Controllers\Web\RatesController::class, 'destroySeason']);
             // Motor de reservas de la web de cada alojamiento.
             Route::put('motor-reservas/{property}', [\App\Http\Controllers\Web\BookingSettingsController::class, 'update']);
             Route::put('motor-reservas/{property}/diseno', [\App\Http\Controllers\Web\BookingSettingsController::class, 'design']);

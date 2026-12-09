@@ -7,7 +7,7 @@ import { lazy } from '../i18n'
  * salir de la pantalla de Configuración.
  */
 export const TAB_LABEL = lazy({
-  alojamientos: 'Alojamientos', precios: 'Precios', tarifas: 'Planes y restricciones', productos: 'Productos', tasa: 'Tasa turística', canales: 'Canales',
+  alojamientos: 'Alojamientos', precios: 'Precios', tarifas: 'Planes de tarifa', productos: 'Productos', tasa: 'Tasa turística', canales: 'Canales',
   emails: 'Emails', whatsapp: 'WhatsApp', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción',
 })
 export type SettingsTab = keyof typeof TAB_LABEL

@@ -60,12 +60,6 @@ class SettingsController extends Controller
                         ...$plan->only('id', 'name', 'board', 'refundable', 'percent', 'per_guest', 'is_default', 'active', 'online', 'description', 'cancel_days'),
                         'reservations' => \App\Modules\Reservations\Models\Reservation::where('rate_plan_id', $plan->id)->count(),
                     ]),
-                'seasons' => \App\Modules\Rates\Models\RateSeason::where('property_id', $p->id)->orderBy('starts_on')->get()
-                    ->map(fn ($s) => [
-                        ...$s->only('id', 'name', 'unit_type_id', 'price', 'percent', 'min_stay', 'closed_to_arrival', 'closed_to_departure'),
-                        'starts_on' => $s->starts_on->toDateString(),
-                        'ends_on' => $s->ends_on->toDateString(),
-                    ]),
             ]),
             'amenities' => collect(UnitType::AMENITIES)->map(fn ($l) => __($l)),
             // Catálogo de tipologías de la cuenta, común a todos los alojamientos.

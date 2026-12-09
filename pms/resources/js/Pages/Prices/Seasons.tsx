@@ -1,9 +1,10 @@
 import { router, useForm } from '@inertiajs/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import Layout from '../../components/Layout'
+import YearCalendar from '../../components/YearCalendar'
 import PricesNav, { DeleteButton, Err, formOpts, num, type PriceSeasonRow, type PricesCommon } from '../../components/PricesNav'
-import { dayOfMonth, fmtDay, fromIso, toIso, weekday } from '../../lib'
-import { getLocale, t, tn } from '../../i18n'
+import { fmtDay, fromIso, toIso } from '../../lib'
+import { t, tn } from '../../i18n'
 
 interface Props extends PricesCommon {
   year: number
@@ -18,13 +19,6 @@ interface Props extends PricesCommon {
 /** Pincel: una temporada, borrar o precio manual. */
 type Brush = { kind: 'season'; id: string } | { kind: 'erase' } | { kind: 'manual' }
 
-const MONTHS = Array.from({ length: 12 }, (_, i) => i)
-/** Lunes de referencia para las iniciales de los días. */
-const MONDAY = fromIso('2024-01-01')
-const monthName = (year: number, month: number) => {
-  const name = new Date(Date.UTC(year, month, 1)).toLocaleDateString(getLocale(), { month: 'long', timeZone: 'UTC' })
-  return name.charAt(0).toUpperCase() + name.slice(1)
-}
 
 /**
  * Temporadas: se crean con un color y se pintan en el calendario del año
@@ -33,39 +27,22 @@ const monthName = (year: number, month: number) => {
  */
 export default function Seasons(props: Props) {
   const { properties, property, seasons, unit_types: types, year, days, manual, colors } = props
-  const today = fromIso(props.today)
   const [chosen, setBrush] = useState<Brush | null>(null)
   // Sin elegir (o si se borró la elegida), la primera temporada.
   const brush: Brush | null = chosen && (chosen.kind !== 'season' || seasons.some(s => s.id === chosen.id))
     ? chosen
     : seasons[0] ? { kind: 'season', id: seasons[0].id } : null
-  const [drag, setDrag] = useState<{ a: number; b: number } | null>(null)
-  const [selection, setSelection] = useState<{ a: number; b: number } | null>(null) // para el precio manual
+  const [selection, setSelection] = useState<{ from: string; to: string } | null>(null) // para el precio manual
   const [editing, setEditing] = useState<PriceSeasonRow | 'new' | null>(seasons.length ? null : 'new')
   const byId = useMemo(() => Object.fromEntries(seasons.map(s => [s.id, s])), [seasons])
 
-  const lo = drag ? Math.min(drag.a, drag.b) : 0
-  const hi = drag ? Math.max(drag.a, drag.b) : -1
-  const selLo = selection ? Math.min(selection.a, selection.b) : 0
-  const selHi = selection ? Math.max(selection.a, selection.b) : -1
-
-  // Aplica el pincel a los días de a a b (en cualquier orden).
-  const apply = (range: { a: number; b: number }) => {
-    setDrag(null)
+  // Aplica el pincel a los días elegidos.
+  const apply = (from: string, to: string) => {
     if (!brush) return
-    if (brush.kind === 'manual') { setSelection(range); return }
-    const from = toIso(Math.min(range.a, range.b))
-    const to = toIso(Math.max(range.a, range.b))
+    if (brush.kind === 'manual') { setSelection({ from, to }); return }
+    setSelection(null)
     router.post('/configuracion/precios/pintar', { property_id: property.id, price_season_id: brush.kind === 'season' ? brush.id : null, from, to }, formOpts)
   }
-
-  // Soltar en cualquier parte de la página termina el trazo.
-  useEffect(() => {
-    if (!drag) return
-    const up = () => apply(drag)
-    window.addEventListener('pointerup', up)
-    return () => window.removeEventListener('pointerup', up)
-  }, [drag, brush, property.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const goYear = (y: number) => router.get('/configuracion/precios', { property: property.id, year: y }, { preserveScroll: true, preserveState: true })
 
@@ -99,7 +76,7 @@ export default function Seasons(props: Props) {
         </div>
         {brush?.kind === 'manual' && !selection && <p className="muted small">{t('Arrastra sobre los días a los que quieras poner un precio a mano: manda sobre la temporada.')}</p>}
         {brush?.kind === 'manual' && selection && (
-          <ManualPrice key={`${selLo}-${selHi}`} propertyId={property.id} from={selLo} to={selHi} types={types} onDone={() => setSelection(null)} />
+          <ManualPrice key={`${selection.from}-${selection.to}`} propertyId={property.id} from={fromIso(selection.from)} to={fromIso(selection.to)} types={types} onDone={() => setSelection(null)} />
         )}
       </section>
 
@@ -116,39 +93,15 @@ export default function Seasons(props: Props) {
             <span><i className="erase-key" />{t('Sin temporada: precio base')}</span>
           </div>
         </header>
-        <div className="year-cal">
-          {MONTHS.map(mi => {
-            const first = fromIso(`${year}-${String(mi + 1).padStart(2, '0')}-01`)
-            const last = fromIso(mi === 11 ? `${year + 1}-01-01` : `${year}-${String(mi + 2).padStart(2, '0')}-01`) - 1
-            const offset = (new Date(first * 86400000).getUTCDay() + 6) % 7
-            const cells = Array.from({ length: last - first + 1 }, (_, i) => first + i)
-            return (
-              <div key={mi} className="month">
-                <b>{monthName(year, mi)}</b>
-                <div className="mgrid">
-                  {[0, 1, 2, 3, 4, 5, 6].map(i => <small key={i} className="wd">{weekday(MONDAY + i).slice(0, 2)}</small>)}
-                  {Array.from({ length: offset }, (_, i) => <span key={`e${i}`} />)}
-                  {cells.map(n => {
-                    const iso = toIso(n)
-                    const s = days[iso] ? byId[days[iso]] : undefined
-                    const sel = (drag && n >= lo && n <= hi) || (selection && n >= selLo && n <= selHi)
-                    const label = [fmtDay(n), s?.name ?? t('Sin temporada'), manual[iso] ? t('precio manual') : null].filter(Boolean).join(' · ')
-                    return (
-                      <button key={n} type="button" title={label} aria-label={label}
-                        className={`day ${manual[iso] ? 'manual' : ''} ${sel ? 'sel' : ''} ${n === today ? 'today' : ''} ${n < today ? 'past' : ''}`}
-                        style={s ? { background: s.color, color: '#fff' } : undefined}
-                        onPointerDown={e => { if (!brush) return; e.preventDefault(); (e.target as HTMLElement).releasePointerCapture?.(e.pointerId); setSelection(null); setDrag({ a: n, b: n }) }}
-                        onPointerEnter={() => drag && setDrag({ ...drag, b: n })}
-                        onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && brush) { e.preventDefault(); apply({ a: n, b: n }) } }}>
-                        {dayOfMonth(n)}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )
-          })}
-        </div>
+        <YearCalendar year={year} today={props.today} disabled={!brush} selected={brush?.kind === 'manual' ? selection : null} onRange={apply}
+          look={iso => {
+            const s = days[iso] ? byId[days[iso]] : undefined
+            return {
+              className: manual[iso] ? 'manual' : '',
+              style: s ? { background: s.color, color: '#fff' } : undefined,
+              label: [s?.name ?? t('Sin temporada'), manual[iso] ? t('precio manual') : null].filter(Boolean).join(' · '),
+            }
+          }} />
         {!brush && <p className="muted small">{t('Crea una temporada para empezar a pintar.')}</p>}
       </section>
     </Layout>
