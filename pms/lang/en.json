@@ -2376,5 +2376,15 @@
     "Unidad (:n libre en esas fechas)": "Unit (:n free on those dates)",
     "Unidad (:n libres en esas fechas)": "Unit (:n free on those dates)",
     "No hay ninguna unidad libre en esas fechas. Prueba con otras.": "No unit is free on those dates. Try others.",
-    "Documento registrado del titular": "Registered ID of the lead guest"
+    "Documento registrado del titular": "Registered ID of the lead guest",
+    "¿Quieres añadir algo?": "Would you like to add anything?",
+    "Lo dejamos preparado para tu llegada. Es opcional.": "We'll have it ready when you arrive. It's optional.",
+    "Añadir y continuar · :amount": "Add and continue · :amount",
+    "Continuar sin extras": "Continue without extras",
+    "Pendiente de pago:": "Amount due:",
+    "Abriendo el pago…": "Opening payment…",
+    "Pagar ahora · :amount": "Pay now · :amount",
+    "Pago seguro con tarjeta. Si lo prefieres, puedes pagar en recepción al llegar.": "Secure card payment. If you prefer, you can pay at reception when you arrive.",
+    "Lo pagarás en recepción al llegar.": "You'll pay at reception when you arrive.",
+    "Ahora no se puede pagar online: lo harás en recepción al llegar.": "Online payment isn't available right now: you'll pay at reception when you arrive."
 }

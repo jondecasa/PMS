@@ -37,6 +37,7 @@ Route::middleware('tenant')->group(function () {
     Route::middleware('throttle:30,1')->group(function () {
         Route::get('checkin/{token}', [GuestCheckinController::class, 'show'])->name('guest.checkin');
         Route::post('checkin/{token}', [GuestCheckinController::class, 'store']);
+        Route::post('checkin/{token}/pagar', [GuestCheckinController::class, 'pay'])->middleware('throttle:10,1');
     });
 
     // Pago con tarjeta del huésped: público, con enlace secreto.

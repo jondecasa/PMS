@@ -1361,3 +1361,13 @@ tr.clickable { cursor: pointer }
 .legend i.cta-key { border-left: 3px solid var(--hot); background: var(--bg); border-radius: 0 }
 .legend i.ctd-key { border-right: 3px solid var(--hot); background: var(--bg); border-radius: 0 }
 .doc-tag { margin-left: 10px; font-size: 13px; font-weight: 600; color: var(--muted); font-family: ui-monospace, monospace; vertical-align: middle; white-space: nowrap }
+
+/* ---------- check-in online: extras y pago ---------- */
+.extra-list { display: grid; gap: 8px; margin: 12px 0 18px }
+label.extra-opt { display: flex; align-items: flex-start; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; color: var(--ink); font-weight: 400; font-size: 14px }
+.extra-opt.on { border-color: var(--brand); background: var(--brand-soft) }
+label.extra-opt input { width: 18px; min-height: 0; flex: none; margin-top: 2px; accent-color: var(--brand) }
+.extra-opt .grow { flex: 1; display: grid; gap: 2px }
+.extra-opt .num { display: grid; gap: 2px; text-align: right; white-space: nowrap }
+.pay-box { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 16px 0; text-align: left }
+.pay-box p { margin: 0 0 10px }

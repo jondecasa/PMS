@@ -2,7 +2,9 @@
 
 namespace App\Modules\Reservations\Actions;
 
+use App\Modules\Products\Models\Product;
 use App\Modules\Reservations\Exceptions\UnitNotAvailable;
+use App\Modules\Reservations\Models\Charge;
 use App\Modules\Reservations\Mail\CheckinLinkMail;
 use App\Modules\Reservations\Models\Reservation;
 use App\Tenancy\TenantContext;
@@ -19,10 +21,27 @@ use Illuminate\Support\Str;
  *  - Vive en el subdominio del alojamiento y se busca filtrado por cliente.
  *  - Caduca con la fecha de salida; generar uno nuevo invalida el anterior.
  *  - La página nunca muestra datos personales guardados: solo permite enviarlos.
+ *
+ * Además de registrarse, el huésped puede añadir extras y pagar lo pendiente,
+ * así al llegar solo recoge la llave.
  */
 class OnlineCheckin
 {
-    public function __construct(private FrontDesk $desk, private TenantContext $context) {}
+    public function __construct(private FrontDesk $desk, private TenantContext $context, private Folio $folio) {}
+
+    /**
+     * Extras que el huésped puede añadir antes de llegar: los del catálogo que
+     * se venden en la web y que aún no lleva su ficha.
+     *
+     * @return \Illuminate\Support\Collection<int, Product>
+     */
+    public function extras(Reservation $r)
+    {
+        $taken = Charge::where('reservation_id', $r->id)->active()->whereNotNull('product_id')->pluck('product_id')->all();
+
+        return Product::active()->where('online', true)->where('property_id', $r->property_id)
+            ->whereNotIn('id', $taken)->orderBy('sort')->orderBy('name')->get();
+    }
 
     /** Genera (o regenera) el enlace. Devuelve la URL con el token en claro: no se puede recuperar después. */
     public function issueLink(Reservation $r): string
@@ -61,15 +80,21 @@ class OnlineCheckin
             ->first();
     }
 
-    /** @param  array<int, array<string, mixed>>  $guests */
-    public function complete(Reservation $r, array $guests, string $eta): Reservation
+    /**
+     * @param  array<int, array<string, mixed>>  $guests
+     * @param  array<int, string>  $extraIds  extras elegidos; los que no se ofrecen se ignoran
+     */
+    public function complete(Reservation $r, array $guests, string $eta, array $extraIds = []): Reservation
     {
         if ($r->online_checkin_at) {
             throw new UnitNotAvailable(__('El check-in online ya se completó. Si hay algún cambio, se revisa en recepción.'));
         }
 
-        DB::transaction(function () use ($r, $guests, $eta) {
+        DB::transaction(function () use ($r, $guests, $eta, $extraIds) {
             $this->desk->storeGuests($r, $guests);
+            foreach ($this->extras($r)->whereIn('id', $extraIds) as $product) {
+                $this->folio->addProduct($r, $product, null, null);
+            }
             $r->forceFill(['online_checkin_at' => now(), 'signed_at' => now(), 'eta' => $eta])->save();
         });
 

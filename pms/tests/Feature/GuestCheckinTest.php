@@ -182,4 +182,63 @@ class GuestCheckinTest extends TestCase
     {
         $this->getJson($this->url('a', "/reservas/{$this->r->id}/huespedes"))->assertUnauthorized();
     }
+
+    private function product(string $name, string $pricing = 'unit', bool $online = true): \App\Modules\Products\Models\Product
+    {
+        return $this->ctx()->run($this->a['tenant'], fn () => \App\Modules\Products\Models\Product::create([
+            'property_id' => $this->a['property']->id, 'name' => $name, 'category' => 'otros', 'price' => '12.00', 'pricing' => $pricing, 'online' => $online,
+        ]));
+    }
+
+    public function test_el_huesped_anade_extras_antes_de_llegar(): void
+    {
+        $desayuno = $this->product('Desayuno', 'person_night');
+        $parking = $this->product('Parking', 'night');
+        $this->product('Minibar', 'unit', false); // no se vende online
+        $token = $this->token();
+
+        // Ofrece los extras de la web con su importe para esta estancia (2 noches, 2 personas).
+        $this->get($this->url('a', "/checkin/{$token}"))->assertOk()->assertInertia(fn (Assert $p) => $p
+            ->has('extras', 2)->where('extras.0.name', 'Desayuno')->where('extras.0.amount', '48.00')->where('extras.1.amount', '24.00')
+            ->where('reservation.balance', '220.00')->where('can_pay', false));
+
+        // Solo se cargan los ofrecidos; un id ajeno se ignora.
+        $this->post($this->url('a', "/checkin/{$token}"), $this->payload(['extras' => [$desayuno->id, (string) \Illuminate\Support\Str::uuid()]]))
+            ->assertSessionHasNoErrors();
+        $this->ctx()->run($this->a['tenant'], function () use ($desayuno) {
+            $charges = \App\Modules\Reservations\Models\Charge::where('reservation_id', $this->r->id)->whereNotNull('product_id')->get();
+            $this->assertSame([$desayuno->id], $charges->pluck('product_id')->all());
+            $this->assertSame('4.00', number_format((float) $charges[0]->quantity, 2));
+            $this->assertSame('48.00', number_format((float) $this->r->fresh()->extras, 2));
+        });
+
+        // Completado: ya no ofrece extras y muestra lo pendiente (estancia, tasa turística y extras).
+        $this->get($this->url('a', "/checkin/{$token}"))->assertInertia(fn (Assert $p) => $p
+            ->has('extras', 0)->where('reservation.completed', true)->where('reservation.balance', '268.00'));
+    }
+
+    public function test_el_huesped_paga_lo_pendiente_desde_el_check_in(): void
+    {
+        $token = $this->token();
+        $this->post($this->url('a', "/checkin/{$token}"), $this->payload())->assertSessionHasNoErrors();
+
+        // Sin cuenta de cobro: no se puede pagar online.
+        $this->post($this->url('a', "/checkin/{$token}/pagar"))->assertSessionHasErrors('pay');
+
+        $this->actingAs($this->a['user'])->put($this->url('a', "/configuracion/cobros/{$this->a['property']->legal_entity_id}/redsys"), ['use_test' => true])
+            ->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->get($this->url('a', "/checkin/{$token}"))->assertInertia(fn (Assert $p) => $p->where('can_pay', true));
+
+        $res = $this->post($this->url('a', "/checkin/{$token}/pagar"), [], ['X-Inertia' => 'true']);
+        $res->assertStatus(409);
+        $this->assertMatchesRegularExpression('#/pago/[A-Za-z0-9]{48}$#', $res->headers->get('X-Inertia-Location'));
+        $this->ctx()->run($this->a['tenant'], function () {
+            $p = \App\Modules\Payments\Models\GuestPayment::where('reservation_id', $this->r->id)->sole();
+            $this->assertSame(['charge', '220.00', 'pending'], [$p->kind, number_format((float) $p->amount, 2, '.', ''), $p->status]);
+        });
+
+        // Un token falso no paga nada.
+        $this->post($this->url('a', '/checkin/'.str_repeat('x', 48).'/pagar'))->assertNotFound();
+    }
 }
