@@ -3,6 +3,8 @@
 # - tests:     la suite completa en SQLite y en PostgreSQL (con RLS: el rol de
 #              la aplicación no es superusuario, como en producción).
 # - frontend:  tipos de TypeScript, build de Vite, diccionario de traducciones y tests de JS.
+# - docker:    construye la imagen (Dockerfile) y arranca el docker-compose de
+#              pre-producción: migra, crea las cuentas demo y comprueba que responde.
 # - deploy:    solo en la rama `pre` y si los dos anteriores pasan: llama al
 #              webhook de despliegue de Forge/Ploi (secreto DEPLOY_HOOK_URL).
 name: CI
@@ -116,6 +118,49 @@ jobs:
         run: npm run i18n:check
       - name: Tests de JavaScript (lector de la MRZ)
         run: npm run test:js
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Preparar .env de prueba
+        run: |
+          cp deploy/docker/env.example .env
+          pw=$(openssl rand -hex 16)
+          sed -i \
+            -e "s|^CENTRAL_DOMAIN=.*|CENTRAL_DOMAIN=pre.localhost|" \
+            -e "s|^APP_URL=.*|APP_URL=http://pre.localhost|" \
+            -e "s|^TLS_MODE=.*|TLS_MODE=proxy|" \
+            -e "s|^HTTP_PORT=.*|HTTP_PORT=8080|" \
+            -e "s|^HTTPS_PORT=.*|HTTPS_PORT=8443|" \
+            -e "s|^SESSION_SECURE_COOKIE=.*|SESSION_SECURE_COOKIE=false|" \
+            -e "s|^APP_KEY=.*|APP_KEY=base64:$(openssl rand -base64 32)|" \
+            -e "s|^TENANT_MASTER_KEY=.*|TENANT_MASTER_KEY=base64:$(openssl rand -base64 32)|" \
+            -e "s|^CELL_INTERNAL_TOKEN=.*|CELL_INTERNAL_TOKEN=$(openssl rand -hex 32)|" \
+            -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 16)|" \
+            -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$pw|" \
+            -e "s|^DIRECTORY_DB_PASSWORD=.*|DIRECTORY_DB_PASSWORD=$pw|" \
+            -e "s|<<[^>]*>>|example.com|g" \
+            .env
+
+      - name: Construir y arrancar
+        run: docker compose -f docker-compose.pre.yml up -d --build --wait --wait-timeout 300
+
+      - name: Datos base y cuentas demo
+        run: docker compose -f docker-compose.pre.yml run --rm app primera-vez
+
+      - name: Comprobar que responde
+        run: |
+          curl -fsS -o /dev/null -w "portada %{http_code}\n" -H "Host: pre.localhost" http://127.0.0.1:8080/
+          curl -fsS -o /dev/null -w "entrar olivar %{http_code}\n" -H "Host: olivar.pre.localhost" http://127.0.0.1:8080/entrar
+          docker compose -f docker-compose.pre.yml exec -T app php -r "exit(file_get_contents('http://127.0.0.1:8081/_tls/permitido?domain=olivar.pre.localhost') === false ? 1 : 0);"
+          docker compose -f docker-compose.pre.yml ps
+          test "$(docker compose -f docker-compose.pre.yml ps --status running --services | sort | tr '\n' ' ')" = "app db scheduler worker "
+
+      - name: Logs si algo falla
+        if: failure()
+        run: docker compose -f docker-compose.pre.yml logs --tail 200
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/pre'

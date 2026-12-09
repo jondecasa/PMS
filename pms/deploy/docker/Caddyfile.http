@@ -1,0 +1,19 @@
+# Kaku sin HTTPS propio: para cuando delante hay otro proxy (Nginx, Traefik,
+# Cloudflare Tunnel…) que pone el certificado. Se usa con TLS_MODE=proxy.
+# Acuérdate de TRUSTED_PROXIES en el .env para que Laravel vea el HTTPS.
+{
+	frankenphp
+	auto_https off
+}
+
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	root * /app/public
+	php_server
+}
+
+:80 {
+	root * /app/public
+	encode zstd gzip
+	php_server
+}

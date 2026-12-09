@@ -1,0 +1,74 @@
+# Kaku en pre-producción con Docker: base de datos, web, cola y planificador.
+# Guía completa: deploy/docker/README.md
+#
+#   cp deploy/docker/env.example .env        # y rellénalo
+#   docker compose -f docker-compose.pre.yml up -d --build
+#   docker compose -f docker-compose.pre.yml run --rm app primera-vez
+
+name: kaku-pre
+
+x-app: &app
+  image: kaku-pms:pre
+  env_file: .env
+  restart: unless-stopped
+  volumes:
+    - storage:/app/storage   # fotos, documentos y logs: sobreviven a cada despliegue
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en el .env}
+      APP_DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD en el .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./deploy/docker/postgres-init.sh:/docker-entrypoint-initdb.d/10-kaku.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pms"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    # Sin puertos publicados: solo la ven los contenedores de Kaku.
+
+  app:
+    <<: *app
+    build: .
+    command: ["web"]
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - storage:/app/storage
+      - caddy_data:/data        # certificados de Let's Encrypt
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8081/up') === false ? 1 : 0);"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    depends_on:
+      app:
+        condition: service_healthy   # espera a que la web haya migrado
+
+  scheduler:
+    <<: *app
+    command: ["scheduler"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  storage:
+  caddy_data:
+  caddy_config:
