@@ -138,7 +138,7 @@ class GuestEmailsTest extends TestCase
         $this->rule('reminder');
         $r = $this->book();
         $this->in(fn () => GuestEmailTemplate::create(['property_id' => $this->a['property']->id, 'kind' => 'reminder', 'locale' => 'es', 'subject' => 'x', 'body' => 'y']));
-        Mail::shouldReceive('to')->andThrow(new \RuntimeException('SMTP caído'));
+        Mail::shouldReceive('mailer')->andThrow(new \RuntimeException('SMTP caído'));
 
         foreach (range(10, 14) as $h) {
             $this->due("2027-02-01 {$h}:05");

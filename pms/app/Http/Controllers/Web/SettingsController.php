@@ -75,6 +75,7 @@ class SettingsController extends Controller
             'guest_emails' => fn () => GuestEmailsController::data(),
             'whatsapp' => fn () => WhatsAppController::data(),
             'surveys' => fn () => SurveysController::data(),
+            'mail' => fn () => MailController::data(),
             // Motor de reservas de la web de cada alojamiento.
             'booking' => fn () => BookingSettingsController::data(),
             'products' => fn () => ProductsController::data(),

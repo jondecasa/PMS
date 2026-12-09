@@ -33,7 +33,7 @@ class GuestPaymentController extends Controller
             if (! $reservation->holder_email) {
                 throw new UnitNotAvailable(__('La reserva no tiene email: copia el enlace y envíalo por otro medio.'));
             }
-            Mail::to($reservation->holder_email)->send(new GuestPaymentLinkMail($payment, $link, $context->require()->name));
+            app(\App\Modules\Mail\PropertyMailer::class)->send($reservation->property_id, $reservation->holder_email, new GuestPaymentLinkMail($payment, $link, $context->require()->name));
 
             return back()->with('success', __('Enlace de pago enviado a :holder_email.', ['holder_email' => $reservation->holder_email]))->with('payment_link', $link);
         }

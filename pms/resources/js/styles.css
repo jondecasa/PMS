@@ -1407,3 +1407,17 @@ dd.tone-good { color: #2e8b57 } dd.tone-warn { color: #d68910 } dd.tone-bad { co
 .survey-questions { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px }
 .survey-questions li.off input:not([type=checkbox]) { opacity: .55 }
 .survey-questions .reorder { display: inline-flex; gap: 2px }
+
+/* ---------- correo ---------- */
+.email-log.received li { border-left-color: var(--brand) }
+.email-log.received summary { cursor: pointer; list-style: none }
+.email-log.received summary::-webkit-details-marker { display: none }
+.mail-body { white-space: pre-line; font-size: 13px; margin: 6px 0 2px; color: var(--ink); max-height: 260px; overflow: auto }
+.mail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px }
+.mail-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px }
+.mail-list { list-style: none; margin: 0; padding: 0; display: grid }
+.mail-list li { border-bottom: 1px solid var(--line); padding: 8px 2px }
+.mail-list li.unread summary b { font-weight: 800 }
+.mail-list summary { cursor: pointer; display: grid; grid-template-columns: minmax(140px, 220px) 1fr auto; gap: 10px; align-items: baseline }
+.alert-row { display: grid; grid-template-columns: minmax(180px, 240px) 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line) }
+@media (max-width: 700px) { .mail-list summary, .alert-row { grid-template-columns: 1fr } }

@@ -44,7 +44,16 @@ class AppServiceProvider extends ServiceProvider
             } catch (\Throwable $e) {
                 report($e); // un fallo de WhatsApp no impide la reserva
             }
+            app(\App\Modules\Mail\MailAlerts::class)->newReservation($r);
         }));
+        // Aviso al equipo cuando se cancela una reserva (en recepción o desde un canal).
+        \App\Modules\Reservations\Models\Reservation::updated(function (\App\Modules\Reservations\Models\Reservation $r) {
+            if ($r->wasChanged('status') && $r->status === \App\Modules\Reservations\Models\Reservation::CANCELLED) {
+                \Illuminate\Support\Facades\DB::afterCommit(fn () => app(\App\Modules\Mail\MailAlerts::class)->cancellation($r));
+            }
+        });
+        // Lector del buzón de cada alojamiento (IMAP).
+        $this->app->bindIf(\App\Modules\Mail\Inbox\InboxReader::class, \App\Modules\Mail\Inbox\ImapInboxReader::class);
 
         // Páginas de error: una ruta que no existe no pasa por SetLocale, así que
         // el idioma sale del navegador. Se fija antes de pintar los textos.

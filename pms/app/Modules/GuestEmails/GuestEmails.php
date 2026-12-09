@@ -205,7 +205,7 @@ class GuestEmails
 
         try {
             $msg = $this->render($r, $kind);
-            Mail::to($r->holder_email)->send(new GuestMessageMail($msg['subject'], $msg['body'], $r->property->name, $r->property->reply_to));
+            app(\App\Modules\Mail\PropertyMailer::class)->send($r->property_id, $r->holder_email, new GuestMessageMail($msg['subject'], $msg['body'], $r->property->name, $r->property->reply_to));
         } catch (\Throwable $e) {
             report($e);
 

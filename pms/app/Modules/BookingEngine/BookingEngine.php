@@ -331,7 +331,7 @@ class BookingEngine
             return;
         }
         try {
-            Mail::to($r->holder_email)->locale($r->locale ?: config('app.locale'))->send(new BookingConfirmedMail($r));
+            app(\App\Modules\Mail\PropertyMailer::class)->send($r->property_id, $r->holder_email, new BookingConfirmedMail($r), $r->locale ?: config('app.locale'));
         } catch (\Throwable $e) {
             report($e);
         }
