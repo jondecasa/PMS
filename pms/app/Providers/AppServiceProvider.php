@@ -51,6 +51,10 @@ class AppServiceProvider extends ServiceProvider
             if ($r->wasChanged('status') && $r->status === \App\Modules\Reservations\Models\Reservation::CANCELLED) {
                 \Illuminate\Support\Facades\DB::afterCommit(fn () => app(\App\Modules\Mail\MailAlerts::class)->cancellation($r));
             }
+            // Club de fidelización: al terminar una estancia el cliente puede subir de nivel.
+            if ($r->wasChanged('status') && $r->status === \App\Modules\Reservations\Models\Reservation::CHECKED_OUT && $r->customer_id) {
+                \Illuminate\Support\Facades\DB::afterCommit(fn () => app(\App\Modules\Loyalty\Loyalty::class)->recalc([$r->customer_id]));
+            }
         });
         // Lector del buzón de cada alojamiento (IMAP).
         $this->app->bindIf(\App\Modules\Mail\Inbox\InboxReader::class, \App\Modules\Mail\Inbox\ImapInboxReader::class);

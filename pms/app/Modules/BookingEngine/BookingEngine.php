@@ -257,6 +257,11 @@ class BookingEngine
         $plan = empty($data['rate_plan_id']) ? $plans->first() : ($plans->first(fn ($x) => $x?->id === $data['rate_plan_id'])
             ?? throw ValidationException::withMessages(['rate_plan_id' => __('Esa tarifa ya no está disponible. Vuelve a buscar.')]));
         $promo = $this->promo($p, $data['promo_code'] ?? null, $data['arrival'], $data['departure']);
+        // Socio del club de fidelización: el % de su nivel si es mejor que el del código.
+        $member = app(\App\Modules\Loyalty\Loyalty::class)->memberDiscount($data['holder_email'], $data['holder_phone'] ?? null);
+        if ($member && $promo && (float) $promo->percent >= (float) $member->discount_percent) {
+            $member = null;
+        }
         // Solo extras del catálogo de este alojamiento que se venden en la web; lo demás se ignora.
         $extras = $this->extras($p)->whereIn('id', array_values($data['extras'] ?? []))->values();
         // La más barata primero; si otra persona la acaba de coger, la siguiente.
@@ -264,7 +269,7 @@ class BookingEngine
 
         foreach ($units as $unit) {
             try {
-                return $this->create->guardOverlap(fn () => DB::transaction(function () use ($p, $unit, $data, $extras, $plan, $promo) {
+                return $this->create->guardOverlap(fn () => DB::transaction(function () use ($p, $unit, $data, $extras, $plan, $promo, $member) {
                     $hold = now()->addMinutes(self::HOLD_MINUTES);
                     $r = $this->create->handle([
                         'unit_id' => $unit->id,
@@ -282,10 +287,13 @@ class BookingEngine
                         'hold_expires_at' => $hold,
                         'locale' => app()->getLocale(),
                         'rate_plan_id' => $plan?->id,
-                        'discount_percent' => $promo ? (float) $promo->percent : null,
-                        'promo_code' => $promo?->code,
+                        'discount_percent' => $member ? (float) $member->discount_percent : ($promo ? (float) $promo->percent : null),
+                        'promo_code' => $member ? null : $promo?->code,
+                        'loyalty_level' => $member?->name,
                     ]);
-                    $promo?->increment('uses');
+                    if (! $member) {
+                        $promo?->increment('uses');
+                    }
                     if ($extras->isNotEmpty()) {
                         $this->folio->addBookingExtras($r, $extras);
                     }

@@ -59,9 +59,13 @@ export interface Charge {
 }
 
 /** Ficha de cliente: lo que se ve en buscador, listas y ficha de reserva. */
+export interface ClubLevel { id: string; name: string; color: string; discount_percent: string }
+
 export interface CustomerSummary {
   id: string; name: string; email: string | null; phone: string | null; locale: 'es' | 'en' | null; country: string | null
   vip: boolean; blocked: boolean; blocked_reason: string | null
+  /** Nivel del club de fidelización. */
+  loyalty?: ClubLevel | null
   /** Documento del titular la última vez que se registraron sus huéspedes. */
   document_type?: string | null; document_number?: string | null
 }

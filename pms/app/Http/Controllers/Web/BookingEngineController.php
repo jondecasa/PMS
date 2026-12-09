@@ -60,6 +60,19 @@ class BookingEngineController extends Controller
         ]);
     }
 
+    /** Club de fidelización que se anuncia en la web: nombre y el mejor descuento. */
+    private function club(): ?array
+    {
+        $loyalty = app(\App\Modules\Loyalty\Loyalty::class);
+        $club = $loyalty->club();
+        $best = (float) $loyalty->levels()->max('discount_percent');
+        if (! $club->enabled || ! $club->show_in_booking || $best <= 0) {
+            return null;
+        }
+
+        return ['name' => $club->name, 'description' => $club->description, 'best' => (string) $best];
+    }
+
     public function show(Request $request, string $slug): Response
     {
         $p = $this->engine->property($slug) ?? abort(404);
@@ -109,6 +122,7 @@ class BookingEngineController extends Controller
             'promo' => $promo ? ['code' => $promo->code, 'percent' => (string) $promo->percent] : null,
             'promo_error' => $promoError,
             'has_promos' => $this->engine->hasPromos($p),
+            'club' => $this->club(),
             'amenities' => collect(UnitType::AMENITIES)->map(fn ($l) => __($l)),
             'boards' => collect(RatePlan::BOARDS)->map(fn ($l) => __($l)),
             'search' => $search,

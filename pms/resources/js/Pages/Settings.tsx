@@ -5,6 +5,7 @@ import SettingsTabs, { SettingsCards, SETTINGS_TABS, TAB_LABEL, type SettingsTab
 import RatesSettings, { type PropertyRates } from '../components/RatesSettings'
 import ChannelsSettings, { type ChannelsData } from '../components/ChannelsSettings'
 import SurveysSettings, { type SurveysData } from '../components/SurveysSettings'
+import LoyaltySettings, { type LoyaltyData } from '../components/LoyaltySettings'
 import MailSettings, { type MailData } from '../components/MailSettings'
 import GuestEmailsSettings, { type GuestEmailsData } from '../components/GuestEmailsSettings'
 import WhatsAppSettings, { type WhatsAppSettingsData } from '../components/WhatsAppSettings'
@@ -335,6 +336,7 @@ interface Props {
   channels: ChannelsData
   guest_emails: GuestEmailsData
   surveys: SurveysData
+  loyalty: LoyaltyData
   mail: MailData
   whatsapp: WhatsAppSettingsData
   booking: BookingSettingsData
@@ -362,6 +364,7 @@ export default function Settings(props: Props) {
       {tab === 'canales' && <ChannelsSettings data={props.channels} />}
       {tab === 'emails' && <MailSettings data={props.mail} templates={<GuestEmailsSettings data={props.guest_emails} />} />}
       {tab === 'encuestas' && <SurveysSettings data={props.surveys} />}
+      {tab === 'club' && <LoyaltySettings data={props.loyalty} />}
       {tab === 'whatsapp' && <WhatsAppSettings data={props.whatsapp} />}
       {tab === 'web' && <BookingSettings data={props.booking} />}
       {tab === 'sociedades' && <Entities {...props} />}

@@ -25,7 +25,7 @@ class DemoScenario
     public const GUESTS = ['Marta Gil', 'Andrés Vidal', 'Lucía Martín', 'Pierre Lefèvre', 'Emma Schneider', 'Carmen Ruiz', 'John Miller', 'Sofía Puig', 'Giulia Romano', 'Diego Fernández'];
 
     /** Tablas de operativa, en orden de borrado (hijas antes que padres). */
-    private const WIPE = ['guest_email_logs', 'whatsapp_messages', 'channel_messages', 'mail_messages', 'payments', 'guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'reservation_groups', 'customers', 'housekeeping_logs', 'housekeeping_tasks', 'housekeeping_notes'];
+    private const WIPE = ['guest_email_logs', 'whatsapp_messages', 'channel_messages', 'mail_messages', 'payments', 'guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'reservation_groups', 'customers', 'loyalty_levels', 'loyalty_clubs', 'housekeeping_logs', 'housekeeping_tasks', 'housekeeping_notes'];
 
     public function __construct(private CreateReservation $create, private TenantContext $context) {}
 
@@ -111,8 +111,28 @@ class DemoScenario
         \App\Modules\Customers\Models\Customer::where('name', 'Pierre Lefèvre')->update(['vip' => true, 'preferences' => 'Almohada firme. Habitación alejada del ascensor. Desayuno sin gluten.']);
         \App\Modules\Customers\Models\Customer::where('name', 'Sofía Puig')->update(['notes' => 'Viene por trabajo: pide factura a nombre de su empresa.']);
         \App\Modules\Customers\Models\Customer::where('name', 'Diego Fernández')->update(['blocked' => true, 'blocked_reason' => 'Daños en el apartamento en la última estancia.', 'blocked_at' => now()]);
+        $this->seedClub();
 
         return $i;
+    }
+
+    /** Club de fidelización con tres niveles; los clientes que repiten quedan en el suyo. */
+    private function seedClub(): void
+    {
+        \App\Modules\Loyalty\Models\LoyaltyClub::create(['enabled' => true, 'name' => 'Club Amigos de El Olivar', 'period_months' => 24, 'show_in_booking' => true,
+            'description' => 'Cuantas más veces vienes, más ventajas: descuento en la web, salida tardía y detalles de bienvenida.']);
+        foreach ([
+            ['name' => 'Bronce', 'color' => '#b5651d', 'min_stays' => 1, 'discount_percent' => 0, 'benefits' => 'Bebida de bienvenida'],
+            ['name' => 'Plata', 'color' => '#a7a9ac', 'min_stays' => 2, 'discount_percent' => 5, 'benefits' => 'Bebida de bienvenida y salida a las 12:00'],
+            ['name' => 'Oro', 'color' => '#c9a227', 'min_stays' => 3, 'min_spent' => 1000, 'discount_percent' => 10, 'benefits' => 'Salida tardía a las 14:00, botella de vino y mejora de habitación si hay'],
+        ] as $k => $level) {
+            \App\Modules\Loyalty\Models\LoyaltyLevel::create($level + ['sort' => $k, 'match' => 'any']);
+        }
+        app(\App\Modules\Loyalty\Loyalty::class)->recalc();
+        // Un cliente VIP con el nivel fijado a mano.
+        if ($vip = \App\Modules\Customers\Models\Customer::where('name', 'Pierre Lefèvre')->first()) {
+            app(\App\Modules\Loyalty\Loyalty::class)->assign($vip, \App\Modules\Loyalty\Models\LoyaltyLevel::where('name', 'Oro')->value('id'), false);
+        }
     }
 
     /** Conversaciones de ejemplo en Mensajes: WhatsApp, Airbnb y email, alguna sin leer. */

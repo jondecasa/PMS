@@ -60,4 +60,10 @@ Schedule::command('ses:check')->hourlyAt(20)->onOneServer()->withoutOverlapping(
 /*
 | Registro de actividad: se conserva un año.
 */
+/*
+| Club de fidelización: cada noche cada cliente queda en su nivel (las
+| estancias que salen del periodo del club dejan de contar).
+*/
+Schedule::command('loyalty:recalc')->dailyAt('04:20')->onOneServer()->withoutOverlapping();
+
 Schedule::command('activity:prune')->dailyAt('03:40')->onOneServer()->withoutOverlapping();

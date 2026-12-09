@@ -69,6 +69,7 @@ foreach (App\\Modules\\Housekeeping\\Models\\HousekeepingTask::TASKS as $v) $out
 foreach (App\\Modules\\Rates\\Models\\UnitCost::PER as $v) $out[] = $v;
 foreach (App\\Modules\\Rates\\Tariffs::CHANNELS as $v) $out[] = $v;
 foreach (App\\Modules\\Mail\\MailAlerts::KINDS as $v) $out[] = $v;
+foreach (App\\Modules\\Loyalty\\Models\\LoyaltyLevel::MATCH as $v) $out[] = $v;
 foreach (App\\Modules\\TouristTax\\TouristTax::REGIONS as $v) { $out[] = $v['label']; $out[] = $v['concept']; }
 foreach (App\\Modules\\IneSurvey\\IneSurvey::SEGMENTS as $v) $out[] = $v[0];
 foreach (App\\Modules\\IneSurvey\\IneSurvey::MISSING as $v) $out[] = $v;

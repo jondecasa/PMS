@@ -25,9 +25,15 @@ class Customer extends Model
 
     protected $guarded = ['id', 'tenant_id'];
 
-    protected $casts = ['vip' => 'boolean', 'blocked' => 'boolean', 'blocked_at' => 'datetime', 'document_number' => TenantEncrypted::class];
+    protected $casts = ['loyalty_locked' => 'boolean', 'loyalty_since' => 'date', 'vip' => 'boolean', 'blocked' => 'boolean', 'blocked_at' => 'datetime', 'document_number' => TenantEncrypted::class];
 
     protected $hidden = ['document_number'];
+
+    /** Nivel del club de fidelización. */
+    public function loyaltyLevel(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Modules\Loyalty\Models\LoyaltyLevel::class);
+    }
 
     public function reservations(): HasMany
     {
@@ -54,7 +60,7 @@ class Customer extends Model
     {
         return [
             'id' => $this->id, 'name' => $this->name, 'email' => $this->email, 'phone' => $this->phone, 'locale' => $this->locale,
-            'country' => $this->country, 'vip' => $this->vip, 'blocked' => $this->blocked, 'blocked_reason' => $this->blocked_reason,
+            'country' => $this->country, 'vip' => $this->vip, 'loyalty' => $this->loyalty_level_id ? $this->loyaltyLevel?->toTag() : null, 'blocked' => $this->blocked, 'blocked_reason' => $this->blocked_reason,
             // Documento del titular la última vez que se registraron sus huéspedes.
             'document_type' => $this->document_type, 'document_number' => $this->document_number,
         ];
