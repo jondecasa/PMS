@@ -1,7 +1,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
-import SettingsTabs, { SETTINGS_TABS, type SettingsTab } from '../components/SettingsTabs'
+import SettingsTabs, { SettingsCards, SETTINGS_TABS, TAB_LABEL, type SettingsTab } from '../components/SettingsTabs'
 import RatesSettings, { type PropertyRates } from '../components/RatesSettings'
 import ChannelsSettings, { type ChannelsData } from '../components/ChannelsSettings'
 import SurveysSettings, { type SurveysData } from '../components/SurveysSettings'
@@ -346,13 +346,15 @@ interface Props {
 
 /** Configuración del cliente: solo administradores. */
 export default function Settings(props: Props) {
-  const [tab, setTab] = useState<SettingsTab>(() => {
-    const asked = new URLSearchParams(location.search).get('tab') as SettingsTab
-    return SETTINGS_TABS.includes(asked) && asked !== 'precios' ? asked : 'alojamientos'
-  })
+  // Sin ?tab, la portada con una tarjeta por sección.
+  const asked = new URLSearchParams(usePage().url.split('?')[1] ?? '').get('tab') as SettingsTab
+  const tab = SETTINGS_TABS.includes(asked) && asked !== 'precios' ? asked : null
+  if (!tab) {
+    return <Layout title={t('Configuración')}><SettingsCards /></Layout>
+  }
   return (
-    <Layout title={t('Configuración')}>
-      <SettingsTabs current={tab} onSelect={setTab} />
+    <Layout title={TAB_LABEL[tab]}>
+      <SettingsTabs current={tab} />
       {tab === 'alojamientos' && <Properties {...props} />}
       {tab === 'tarifas' && <RatesSettings rates={props.rates} types={props.unit_types} />}
       {tab === 'productos' && <ProductsSettings data={props.products} />}

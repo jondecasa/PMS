@@ -1421,3 +1421,17 @@ dd.tone-good { color: #2e8b57 } dd.tone-warn { color: #d68910 } dd.tone-bad { co
 .mail-list summary { cursor: pointer; display: grid; grid-template-columns: minmax(140px, 220px) 1fr auto; gap: 10px; align-items: baseline }
 .alert-row { display: grid; grid-template-columns: minmax(180px, 240px) 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line) }
 @media (max-width: 700px) { .mail-list summary, .alert-row { grid-template-columns: 1fr } }
+
+/* ---------- portada de configuración ---------- */
+.set-home { display: grid; gap: 22px }
+.set-group { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 700 }
+.set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px }
+.set-card { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); text-decoration: none; transition: border-color .15s, transform .15s, box-shadow .15s }
+.set-card:hover, .set-card:focus-visible { border-color: var(--brand); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.18) }
+.set-card .set-icon { flex: none; color: var(--brand); padding: 8px; box-sizing: content-box; border-radius: 10px; background: color-mix(in srgb, var(--brand) 14%, transparent) }
+.set-card span { display: grid; gap: 3px }
+.set-card b { font-size: 15px }
+.set-card small { color: var(--muted); font-size: 12.5px; line-height: 1.35 }
+.set-crumb { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; flex-wrap: wrap }
+.set-current { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--muted) }
+.set-current .set-icon { width: 20px; height: 20px; color: var(--brand) }
