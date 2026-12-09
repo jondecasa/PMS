@@ -2,14 +2,31 @@
 
 namespace App\Modules\Demo;
 
+use App\Modules\Activity\Activity;
+use App\Modules\BookingEngine\Models\PromoCode;
+use App\Modules\Customers\Models\Customer;
+use App\Modules\GuestEmails\GuestEmails;
+use App\Modules\Loyalty\Loyalty;
+use App\Modules\Loyalty\Models\LoyaltyClub;
+use App\Modules\Loyalty\Models\LoyaltyLevel;
+use App\Modules\Mail\Models\MailMessage;
+use App\Modules\Messaging\Models\ChannelMessage;
+use App\Modules\Payments\Models\PaymentAccount;
 use App\Modules\Products\Models\Product;
+use App\Modules\Properties\Models\LegalEntity;
 use App\Modules\Properties\Models\Property;
 use App\Modules\Properties\Models\Unit;
+use App\Modules\Properties\Models\UnitType;
+use App\Modules\Rates\Models\RatePlan;
 use App\Modules\Reservations\Actions\CreateReservation;
+use App\Modules\Reservations\Models\Payment;
 use App\Modules\Reservations\Models\Reservation;
+use App\Modules\WhatsApp\Models\WhatsAppMessage;
 use App\Tenancy\Models\Tenant;
 use App\Tenancy\TenantContext;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -25,7 +42,7 @@ class DemoScenario
     public const GUESTS = ['Marta Gil', 'Andrés Vidal', 'Lucía Martín', 'Pierre Lefèvre', 'Emma Schneider', 'Carmen Ruiz', 'John Miller', 'Sofía Puig', 'Giulia Romano', 'Diego Fernández'];
 
     /** Tablas de operativa, en orden de borrado (hijas antes que padres). */
-    private const WIPE = ['guest_email_logs', 'whatsapp_messages', 'channel_messages', 'mail_messages', 'payments', 'guest_payments', 'charges', 'guests', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'reservation_groups', 'customers', 'loyalty_levels', 'loyalty_clubs', 'housekeeping_logs', 'housekeeping_tasks', 'housekeeping_notes'];
+    private const WIPE = ['guest_email_logs', 'whatsapp_messages', 'channel_messages', 'mail_messages', 'payments', 'guest_payments', 'charges', 'guests', 'survey_answers', 'surveys', 'cash_movements', 'cash_shifts', 'invoice_lines', 'verifactu_records', 'ticketbai_records', 'invoices', 'invoice_series', 'reservations', 'reservation_groups', 'customers', 'loyalty_levels', 'loyalty_clubs', 'housekeeping_logs', 'housekeeping_tasks', 'housekeeping_notes'];
 
     public function __construct(private CreateReservation $create, private TenantContext $context) {}
 
@@ -43,7 +60,7 @@ class DemoScenario
 
         // Sin emails automáticos a los huéspedes de mentira.
         // Ni el registro de actividad: son cientos de reservas de mentira.
-        return \App\Modules\Activity\Activity::muted(fn () => \App\Modules\GuestEmails\GuestEmails::muted(fn () => $this->context->run($tenant, fn () => DB::transaction(function () use ($tenant) {
+        return Activity::muted(fn () => GuestEmails::muted(fn () => $this->context->run($tenant, fn () => DB::transaction(function () use ($tenant) {
             foreach (self::WIPE as $table) {
                 // Con el cliente activo y filtrando por él: aunque falle RLS, solo toca esta cuenta.
                 DB::table($table)->where('tenant_id', $tenant->id)->delete();
@@ -59,7 +76,7 @@ class DemoScenario
     {
         // Planes de tarifa antes de las reservas: una de cada tres, con desayuno.
         $this->enableBookingEngine();
-        $breakfast = \App\Modules\Rates\Models\RatePlan::where('board', 'breakfast')->where('active', true)->pluck('id', 'property_id');
+        $breakfast = RatePlan::where('board', 'breakfast')->where('active', true)->pluck('id', 'property_id');
         $units = Unit::with('unitType')->bookable()->orderBy('property_id')->orderBy('sort')->get();
         $channels = ['direct', 'booking', 'airbnb', 'expedia'];
         $i = 0;
@@ -73,7 +90,7 @@ class DemoScenario
                     'departure' => today()->addDays($day + $nights)->toDateString(),
                     'holder_name' => self::GUESTS[$i % count(self::GUESTS)],
                     // Email de mentira (example.com no recibe correo): así cada huésped repite y tiene historial.
-                    'holder_email' => \Illuminate\Support\Str::slug(self::GUESTS[$i % count(self::GUESTS)], '.').'@example.com',
+                    'holder_email' => Str::slug(self::GUESTS[$i % count(self::GUESTS)], '.').'@example.com',
                     'adults' => min(2, $unit->unitType->capacity),
                     // Familias con niños donde caben.
                     'children' => $unit->unitType->capacity >= 3 && $i % 4 === 1 ? min(2, $unit->unitType->capacity - 2) : 0,
@@ -96,7 +113,7 @@ class DemoScenario
         foreach ($paid as $n => $r) {
             $ota = in_array($r->channel, ['airbnb', 'expedia'], true);
             $r->forceFill(['paid' => $r->total])->save();
-            \App\Modules\Reservations\Models\Payment::create([
+            Payment::create([
                 'property_id' => $r->property_id, 'reservation_id' => $r->id, 'amount' => $r->total,
                 'method' => $ota ? 'channel' : ($n % 3 === 0 ? 'cash' : 'card'),
                 'paid_at' => $ota ? $r->created_at : $r->departure->copy()->setTime(10, 30 + $n % 20),
@@ -108,10 +125,12 @@ class DemoScenario
         $this->seedMessages();
 
         // Fichas de cliente con ejemplos de preferencias, VIP y lista negra.
-        \App\Modules\Customers\Models\Customer::where('name', 'Pierre Lefèvre')->update(['vip' => true, 'preferences' => 'Almohada firme. Habitación alejada del ascensor. Desayuno sin gluten.']);
-        \App\Modules\Customers\Models\Customer::where('name', 'Sofía Puig')->update(['notes' => 'Viene por trabajo: pide factura a nombre de su empresa.']);
-        \App\Modules\Customers\Models\Customer::where('name', 'Diego Fernández')->update(['blocked' => true, 'blocked_reason' => 'Daños en el apartamento en la última estancia.', 'blocked_at' => now()]);
+        Customer::where('name', 'Pierre Lefèvre')->update(['vip' => true, 'preferences' => 'Almohada firme. Habitación alejada del ascensor. Desayuno sin gluten.']);
+        Customer::where('name', 'Sofía Puig')->update(['notes' => 'Viene por trabajo: pide factura a nombre de su empresa.']);
+        Customer::where('name', 'Diego Fernández')->update(['blocked' => true, 'blocked_reason' => 'Daños en el apartamento en la última estancia.', 'blocked_at' => now()]);
         $this->seedClub();
+        // El resto de pantallas con contenido: facturas, grupos, caja, limpieza, encuestas…
+        app(DemoExtras::class)->run();
 
         return $i;
     }
@@ -119,19 +138,19 @@ class DemoScenario
     /** Club de fidelización con tres niveles; los clientes que repiten quedan en el suyo. */
     private function seedClub(): void
     {
-        \App\Modules\Loyalty\Models\LoyaltyClub::create(['enabled' => true, 'name' => 'Club Amigos de El Olivar', 'period_months' => 24, 'show_in_booking' => true,
+        LoyaltyClub::create(['enabled' => true, 'name' => 'Club Amigos de El Olivar', 'period_months' => 24, 'show_in_booking' => true,
             'description' => 'Cuantas más veces vienes, más ventajas: descuento en la web, salida tardía y detalles de bienvenida.']);
         foreach ([
             ['name' => 'Bronce', 'color' => '#b5651d', 'min_stays' => 1, 'discount_percent' => 0, 'benefits' => 'Bebida de bienvenida'],
             ['name' => 'Plata', 'color' => '#a7a9ac', 'min_stays' => 2, 'discount_percent' => 5, 'benefits' => 'Bebida de bienvenida y salida a las 12:00'],
             ['name' => 'Oro', 'color' => '#c9a227', 'min_stays' => 3, 'min_spent' => 1000, 'discount_percent' => 10, 'benefits' => 'Salida tardía a las 14:00, botella de vino y mejora de habitación si hay'],
         ] as $k => $level) {
-            \App\Modules\Loyalty\Models\LoyaltyLevel::create($level + ['sort' => $k, 'match' => 'any']);
+            LoyaltyLevel::create($level + ['sort' => $k, 'match' => 'any']);
         }
-        app(\App\Modules\Loyalty\Loyalty::class)->recalc();
+        app(Loyalty::class)->recalc();
         // Un cliente VIP con el nivel fijado a mano.
-        if ($vip = \App\Modules\Customers\Models\Customer::where('name', 'Pierre Lefèvre')->first()) {
-            app(\App\Modules\Loyalty\Loyalty::class)->assign($vip, \App\Modules\Loyalty\Models\LoyaltyLevel::where('name', 'Oro')->value('id'), false);
+        if ($vip = Customer::where('name', 'Pierre Lefèvre')->first()) {
+            app(Loyalty::class)->assign($vip, LoyaltyLevel::where('name', 'Oro')->value('id'), false);
         }
     }
 
@@ -139,23 +158,23 @@ class DemoScenario
     private function seedMessages(): void
     {
         $today = today()->toDateString();
-        $wa = function (Reservation $r, string $dir, string $body, \Illuminate\Support\Carbon $at, ?string $kind = null, bool $read = true) {
-            \App\Modules\WhatsApp\Models\WhatsAppMessage::create([
+        $wa = function (Reservation $r, string $dir, string $body, Carbon $at, ?string $kind = null, bool $read = true) {
+            WhatsAppMessage::create([
                 'property_id' => $r->property_id, 'reservation_id' => $r->id, 'direction' => $dir, 'kind' => $kind, 'phone' => '34600123456',
                 'body' => $body, 'status' => $dir === 'in' ? 'received' : 'read', 'read_at' => $dir === 'in' && $read ? $at : null,
                 'created_at' => $at, 'updated_at' => $at,
             ]);
         };
-        $ota = function (Reservation $r, string $dir, string $body, \Illuminate\Support\Carbon $at, bool $read = true) {
-            \App\Modules\Messaging\Models\ChannelMessage::create([
-                'property_id' => $r->property_id, 'reservation_id' => $r->id, 'booking_id' => \Illuminate\Support\Str::before($r->channel_booking_id, ':'),
-                'external_id' => 'demo-'.\Illuminate\Support\Str::uuid(), 'direction' => $dir, 'body' => $body, 'status' => $dir === 'in' ? 'received' : 'sent',
+        $ota = function (Reservation $r, string $dir, string $body, Carbon $at, bool $read = true) {
+            ChannelMessage::create([
+                'property_id' => $r->property_id, 'reservation_id' => $r->id, 'booking_id' => Str::before($r->channel_booking_id, ':'),
+                'external_id' => 'demo-'.Str::uuid(), 'direction' => $dir, 'body' => $body, 'status' => $dir === 'in' ? 'received' : 'sent',
                 'sent_at' => $at, 'read_at' => $dir === 'out' || $read ? $at : null,
             ]);
         };
-        $mail = function (Reservation $r, string $dir, string $subject, string $body, \Illuminate\Support\Carbon $at, bool $read = true) {
-            \App\Modules\Mail\Models\MailMessage::create([
-                'property_id' => $r->property_id, 'message_id' => 'demo-'.\Illuminate\Support\Str::uuid(), 'direction' => $dir,
+        $mail = function (Reservation $r, string $dir, string $subject, string $body, Carbon $at, bool $read = true) {
+            MailMessage::create([
+                'property_id' => $r->property_id, 'message_id' => 'demo-'.Str::uuid(), 'direction' => $dir,
                 'from_email' => $dir === 'in' ? $r->holder_email : 'reservas@example.com', 'from_name' => $dir === 'in' ? $r->holder_name : null,
                 'subject' => $subject, 'body' => $body, 'received_at' => $at, 'read_at' => $dir === 'out' || $read ? $at : null,
                 'reservation_id' => $r->id, 'customer_id' => $r->customer_id,
@@ -164,7 +183,7 @@ class DemoScenario
 
         // En casa, de Airbnb: pregunta por la wifi (sin leer).
         if ($r = Reservation::where('channel', 'airbnb')->where('status', Reservation::CHECKED_IN)->orderBy('arrival')->first()) {
-            $r->forceFill(['channel_booking_id' => 'demo-'.\Illuminate\Support\Str::random(10).':0'])->save();
+            $r->forceFill(['channel_booking_id' => 'demo-'.Str::random(10).':0'])->save();
             $ota($r, 'in', 'Hola! Ya estamos de camino, ¿a qué hora podemos hacer el check-in?', now()->subDays(2)->setTime(11, 5));
             $ota($r, 'out', '¡Hola! A partir de las 15:00. Te esperamos, cualquier cosa nos dices.', now()->subDays(2)->setTime(11, 20));
             $ota($r, 'in', 'Perfect, thanks! One more thing: what is the wifi password? It is not on the card in the room.', now()->subMinutes(40), read: false);
@@ -182,7 +201,7 @@ class DemoScenario
         // Ya se fue: agradece por email (leído y contestado).
         if ($r = Reservation::where('status', Reservation::CHECKED_OUT)->orderByDesc('departure')->first()) {
             $mail($r, 'in', 'Gracias por todo', "Hola,\n\nSolo queríamos daros las gracias, la casa estaba perfecta. ¡Volveremos!\n\n".$r->holder_name, now()->subDay()->setTime(20, 10));
-            $mail($r, 'out', 'Re: Gracias por todo', "¡Muchas gracias a vosotros! Ha sido un placer. Os esperamos pronto.", now()->subHours(14));
+            $mail($r, 'out', 'Re: Gracias por todo', '¡Muchas gracias a vosotros! Ha sido un placer. Os esperamos pronto.', now()->subHours(14));
         }
     }
 
@@ -235,13 +254,13 @@ class DemoScenario
         if (config('services.stripe.secret')) {
             return;
         }
-        foreach (\App\Modules\Properties\Models\LegalEntity::all() as $entity) {
-            \App\Modules\Payments\Models\PaymentAccount::firstOrCreate(
+        foreach (LegalEntity::all() as $entity) {
+            PaymentAccount::firstOrCreate(
                 ['legal_entity_id' => $entity->id, 'property_id' => null],
                 ['provider' => 'stripe', 'status' => 'active', 'stripe_account_id' => 'acct_demo_'.substr($entity->id, -8), 'environment' => 'test'],
             );
         }
-        \App\Modules\Properties\Models\Property::whereNotNull('legal_entity_id')->update(['booking_enabled' => true]);
+        Property::whereNotNull('legal_entity_id')->update(['booking_enabled' => true]);
     }
 
     /**
@@ -256,20 +275,20 @@ class DemoScenario
             2 => ['wifi', 'ac', 'heating', 'tv', 'bathtub', 'minibar', 'safe', 'non_smoking'],
             4 => ['wifi', 'ac', 'heating', 'tv', 'kitchen', 'coffee', 'terrace', 'non_smoking'],
         ];
-        foreach (\App\Modules\Properties\Models\UnitType::whereNull('size_m2')->get() as $type) {
+        foreach (UnitType::whereNull('size_m2')->get() as $type) {
             $type->forceFill([
                 'size_m2' => 10 + 8 * $type->capacity,
                 'amenities' => $type->amenities ?: $amenities[$type->capacity >= 4 ? 4 : ($type->capacity >= 2 ? 2 : 1)],
             ])->save();
         }
         foreach (Property::all() as $p) {
-            if (! \App\Modules\Rates\Models\RatePlan::where('property_id', $p->id)->exists()) {
+            if (! RatePlan::where('property_id', $p->id)->exists()) {
                 foreach ([
                     ['Estándar', 'none', true, 0, 0, 3, true, null],
                     ['No reembolsable', 'none', false, -10, 0, null, false, 'Precio más bajo. No se devuelve el importe si cancelas.'],
                     ['Con desayuno', 'breakfast', true, 0, 9, 7, false, 'Desayuno buffet de 8:00 a 10:30 incluido.'],
                 ] as $n => [$name, $board, $refundable, $percent, $perGuest, $days, $default, $desc]) {
-                    \App\Modules\Rates\Models\RatePlan::create([
+                    RatePlan::create([
                         'property_id' => $p->id, 'name' => $name, 'board' => $board, 'refundable' => $refundable, 'percent' => $percent,
                         'per_guest' => $perGuest, 'cancel_days' => $days, 'is_default' => $default, 'active' => true, 'online' => true, 'sort' => $n, 'description' => $desc,
                     ]);
@@ -292,7 +311,7 @@ class DemoScenario
                     'email' => 'reservas@example.com',
                 ]])->save();
             }
-            \App\Modules\BookingEngine\Models\PromoCode::firstOrCreate(
+            PromoCode::firstOrCreate(
                 ['property_id' => $p->id, 'code' => 'BIENVENIDA'],
                 ['percent' => 10, 'min_nights' => 2, 'active' => true],
             );
