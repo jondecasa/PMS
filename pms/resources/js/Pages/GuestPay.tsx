@@ -12,7 +12,7 @@ interface Props {
   stay: { arrival: string; departure: string }
   redsys_form: { action: string; fields: Record<string, string> } | null
   simulated?: boolean
-  booking: { code: string; status: string; hold_expires_at: string | null; email: string | null; room: string | null; total: string; path: string } | null
+  booking: { code: string; status: string; hold_expires_at: string | null; email: string | null; room: string | null; total: string; path: string; club?: { level: string; name: string } | null } | null
 }
 
 /**
@@ -78,6 +78,7 @@ export default function GuestPay({ token, payment: p, property, first_name, stay
               {booking && holdUntil && (
                 <p className="banner">{t('Reserva :code: guardamos tu habitación hasta las :time. Si no se completa el pago, se cancela sola.', { code: booking.code, time: holdUntil.toLocaleTimeString(intlLocale(), { hour: '2-digit', minute: '2-digit' }) })}</p>
               )}
+              {booking?.club && <p className="banner bk-promo-banner">★ {t(':club: como socio de nivel :level, el descuento de tu nivel ya está aplicado.', { club: booking.club.name, level: booking.club.level })}</p>}
               <h1>{preauth ? t('Fianza') : t('Pago')} {t('de')} {eur(p.amount)}</h1>
               <p>{p.description}</p>
               {preauth && <p className="small muted">{t('Es una retención en tu tarjeta, no un cobro. Se libera al terminar la estancia si todo está en orden.')}</p>}

@@ -28,6 +28,8 @@ interface Props {
   promo?: { code: string; percent: string } | null
   promo_error?: string | null
   has_promos?: boolean
+  /** Club de fidelización anunciado: los socios tienen descuento al reservar con su email. */
+  club?: { name: string; description: string | null; best: string } | null
   amenities?: Record<string, string>
   boards?: Record<string, string>
   payable?: boolean
@@ -325,7 +327,7 @@ function Room({ o, amenities, boards, search, payable, onPick }: Required<Props>
 }
 
 /** Paso 2: datos del huésped, extras, condiciones y lo que se paga ahora. */
-function GuestStep({ property: p, search, extras, hold_minutes, promo, chosen, onBack }: Required<Props> & { chosen: { offer: Offer; rate: Rate }; onBack: () => void }) {
+function GuestStep({ property: p, search, extras, hold_minutes, promo, club, chosen, onBack }: Required<Props> & { chosen: { offer: Offer; rate: Rate }; onBack: () => void }) {
   const { errors } = usePage<{ errors: Record<string, string> }>().props
   const { offer, rate } = chosen
   const [guest, setGuest] = useState({ holder_name: '', holder_email: '', holder_phone: '', notes: '', accept: false })
@@ -370,6 +372,7 @@ function GuestStep({ property: p, search, extras, hold_minutes, promo, chosen, o
         <label className="grow">{t('Email')}<input required type="email" autoComplete="email" value={guest.holder_email} onChange={e => setGuest({ ...guest, holder_email: e.target.value })} />{errors.holder_email && <span className="err">{errors.holder_email}</span>}</label>
         <label className="grow">{t('Teléfono')}<input type="tel" autoComplete="tel" value={guest.holder_phone} onChange={e => setGuest({ ...guest, holder_phone: e.target.value })} /></label>
       </div>
+      {club && <p className="small muted bk-club-note">★ {t('¿Eres socio del :club? Reserva con tu email de socio y al pagar se aplica el descuento de tu nivel (hasta un :p %).', { club: club.name, p: +club.best })}</p>}
       <label>{t('Comentarios (hora de llegada, peticiones…)')}<textarea rows={3} value={guest.notes} onChange={e => setGuest({ ...guest, notes: e.target.value })} /></label>
 
       {extras && extras.length > 0 && (

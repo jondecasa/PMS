@@ -135,6 +135,7 @@ Route::middleware('tenant')->group(function () {
             Route::post('grupos/{group}/cancelar', [\App\Http\Controllers\Web\GroupsController::class, 'cancel']);
             Route::put('clientes/{customer}', [\App\Http\Controllers\Web\CustomersController::class, 'update']);
             Route::post('clientes/{customer}/fusionar', [\App\Http\Controllers\Web\CustomersController::class, 'merge']);
+            Route::put('clientes/{customer}/club', [\App\Http\Controllers\Web\CustomersController::class, 'club']);
         });
 
         // Calendario de precios: precio por noche de cada tipología y fecha. Está dentro de
@@ -289,6 +290,15 @@ Route::middleware('tenant')->group(function () {
                 Route::post('{property}/probar-buzon', 'testImap')->middleware('throttle:10,1');
                 Route::put('{property}/alertas/{kind}', 'saveAlert')->whereIn('kind', array_keys(\App\Modules\Mail\MailAlerts::KINDS));
                 Route::put('mensajes/{message}/leido', 'markRead');
+            });
+            // Club de fidelización: el club, sus niveles y el recálculo.
+            Route::prefix('club')->controller(\App\Http\Controllers\Web\LoyaltyController::class)->group(function () {
+                Route::put('/', 'saveClub');
+                Route::post('niveles', 'storeLevel');
+                Route::put('niveles/{level}', 'updateLevel');
+                Route::patch('niveles/{level}/orden', 'move');
+                Route::delete('niveles/{level}', 'destroyLevel');
+                Route::post('recalcular', 'recalc')->middleware('throttle:10,1');
             });
             // Encuesta de satisfacción: preguntas y resultados.
             Route::prefix('encuestas/{property}')->controller(\App\Http\Controllers\Web\SurveysController::class)->group(function () {

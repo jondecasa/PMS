@@ -257,6 +257,17 @@ Pantalla **Clientes** (`/clientes`, permiso `frontdesk.view`). Una ficha por per
 - **Alojamientos asignados:** quien solo ve algunos alojamientos solo ve los clientes con reservas en ellos, y solo esas estancias.
 - **Demo:** los huéspedes de demo tienen un email de example.com, así que repiten y tienen historial. Hay un ejemplo de VIP con preferencias, uno con notas y uno en la lista negra.
 
+## Club de fidelización
+
+En **Configuración → Club de clientes** el propietario monta el club a su gusto (uno por cuenta, para todos sus alojamientos; `app/Modules/Loyalty`):
+
+- **El club** (`loyalty_clubs`): activo o no, nombre, qué estancias cuentan (desde siempre o las de los últimos 1, 2 o 3 años: quien deja de venir baja) y si se anuncia en el motor de reservas.
+- **Los niveles** (`loyalty_levels`), tantos como quiera y ordenados de menor a mayor: nombre y color, **reglas para entrar** —estancias, noches y gasto; las que estén a 0 no cuentan; con varias, basta una o hacen falta todas— y **ventajas**: un % de descuento en el motor de reservas y un texto libre (salida tardía, botella de bienvenida…). Sin reglas, entra cualquiera desde su primera estancia.
+- **Quién está en cada nivel**: cuentan las estancias terminadas (salida hecha) de la ficha de cliente en todos los alojamientos (un grupo, una estancia; gasto con extras). Cada cliente queda en el nivel más alto cuyas reglas cumple. Se recalcula al hacer la salida, al cambiar el club o un nivel, con el botón «Recalcular niveles» y cada noche (`loyalty:recalc`, 04:20).
+- **A mano**, desde la ficha del cliente: fijarlo en un nivel o sacarlo del club (el recálculo ya no lo toca) o volver al automático. La ficha muestra su nivel, sus cifras en el periodo, sus ventajas y lo que le falta para el siguiente.
+- **Clientes**: etiqueta ★ con el nivel en la lista, la ficha y la reserva; filtro por nivel (`/clientes?nivel=…`), enlazado desde cada nivel con su número de socios.
+- **Motor de reservas**: si el email (o teléfono) de quien reserva es de un socio con descuento, se aplica el % de su nivel (o el del código promocional si es mejor) y la reserva guarda el nivel (`reservations.loyalty_level`); la página de pago lo dice. Si el club se anuncia, el formulario avisa a los socios de que reserven con su email.
+
 ## Reservas de grupo
 
 Pantalla **Grupos** (`/grupos`). Varias habitaciones con las mismas fechas y un contacto que paga (tablas `reservation_groups` y `reservations.group_id`, `app/Modules/Groups`).

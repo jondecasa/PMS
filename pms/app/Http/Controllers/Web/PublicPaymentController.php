@@ -123,6 +123,8 @@ class PublicPaymentController extends Controller
                 'room' => $r->unit?->unitType?->name,
                 'total' => $r->total,
                 'path' => $r->property->bookingPath(),
+                // Descuento del club de fidelización aplicado (nivel del socio).
+                'club' => $r->loyalty_level ? ['level' => $r->loyalty_level, 'name' => app(\App\Modules\Loyalty\Loyalty::class)->club()->name] : null,
             ] : null,
             // Redsys: formulario firmado para enviar desde el navegador.
             'redsys_form' => $p->provider === 'redsys' && $p->status === 'pending' && ! $expired

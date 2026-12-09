@@ -9,7 +9,7 @@ import { lazy, t } from '../i18n'
  */
 export const TAB_LABEL = lazy({
   alojamientos: 'Alojamientos', precios: 'Precios', tarifas: 'Planes de tarifa', productos: 'Productos', tasa: 'Tasa turística', canales: 'Canales',
-  emails: 'Correo', encuestas: 'Encuestas', whatsapp: 'WhatsApp', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción',
+  emails: 'Correo', club: 'Club de clientes', encuestas: 'Encuestas', whatsapp: 'WhatsApp', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción',
 })
 export type SettingsTab = keyof typeof TAB_LABEL
 export const SETTINGS_TABS = Object.keys(TAB_LABEL) as SettingsTab[]
@@ -22,6 +22,7 @@ const TAB_HINT = lazy<Record<SettingsTab, string>>({
   tasa: 'Impuesto por persona y noche',
   canales: 'Booking.com, Expedia, Airbnb y channel manager',
   emails: 'Cuenta de correo, plantillas, alertas y recibidos',
+  club: 'Niveles, reglas y ventajas para los que repiten',
   encuestas: 'Preguntas y resultados de satisfacción',
   whatsapp: 'Mensajes automáticos por WhatsApp',
   web: 'Reservas directas desde tu web',
@@ -34,7 +35,7 @@ const TAB_HINT = lazy<Record<SettingsTab, string>>({
 const GROUP_LABEL = lazy({ casa: 'Alojamiento y precios', ventas: 'Ventas y comunicación', empresa: 'Empresa' })
 const GROUPS: [keyof typeof GROUP_LABEL, SettingsTab[]][] = [
   ['casa', ['alojamientos', 'precios', 'tarifas', 'productos', 'tasa']],
-  ['ventas', ['canales', 'web', 'emails', 'encuestas', 'whatsapp']],
+  ['ventas', ['canales', 'web', 'emails', 'club', 'encuestas', 'whatsapp']],
   ['empresa', ['sociedades', 'equipo', 'cobros', 'suscripcion']],
 ]
 
@@ -49,6 +50,7 @@ const PATHS: Record<SettingsTab, ReactNode> = {
   tasa: <><circle cx="12" cy="12" r="9" /><path d="M15 9.5a3 3 0 0 0-5.5 1.5v2a3 3 0 0 0 5.5 1.5M8 11h5M8 13.5h5" /></>,
   canales: <><circle cx="12" cy="12" r="2.5" /><circle cx="4.5" cy="6" r="2" /><circle cx="19.5" cy="6" r="2" /><circle cx="4.5" cy="18" r="2" /><circle cx="19.5" cy="18" r="2" /><path d="M6.2 7.2l3.8 3M17.8 7.2l-3.8 3M6.2 16.8l3.8-3M17.8 16.8l-3.8-3" /></>,
   emails: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>,
+  club: <><circle cx="12" cy="9" r="6" /><path d="M12 6l1 2.2 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3L12 6z" /><path d="M8.5 14l-2 7 5.5-3 5.5 3-2-7" /></>,
   encuestas: <><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3z" /></>,
   whatsapp: <><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7L4 20z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 1a4 4 0 0 1-2-2l1-1-1-2L9 9.5z" /></>,
   web: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>,

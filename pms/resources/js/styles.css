@@ -1512,3 +1512,19 @@ dd.tone-good { color: #2e8b57 } dd.tone-warn { color: #d68910 } dd.tone-bad { co
 .cmp-warn { color: var(--hot); font-weight: 600; font-size: 13px; margin: 6px 0 }
 .cmp-days th.cmp-we { color: var(--brand) }
 .cmp-days th, .cmp-days td { white-space: nowrap }
+
+/* ---------- club de clientes ---------- */
+.club-levels { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+.club-levels > li { display: flex; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 10px }
+.club-levels > li > .grow { display: grid; gap: 2px }
+.club-badge { display: inline-block; color: #fff; font-weight: 800; font-size: 12px; padding: 3px 10px; border-radius: 999px; text-shadow: 0 1px 1px rgba(0,0,0,.25); white-space: nowrap }
+.club-tag { display: inline-block; color: #fff; font-weight: 700; font-size: 10.5px; padding: 1px 7px; border-radius: 999px; margin-left: 6px; vertical-align: middle; text-shadow: 0 1px 1px rgba(0,0,0,.25) }
+.club-members { font-size: 12.5px; white-space: nowrap }
+.club-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer }
+.club-swatch.on { border-color: var(--text) }
+.club-rules { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px }
+.club-rules label { width: 120px }
+.club-rules small { flex-basis: 100% }
+.club-box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; margin: 10px 0 }
+.club-box .row { align-items: center }
+.bk-club-note { margin: 4px 0 }

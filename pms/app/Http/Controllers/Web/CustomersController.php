@@ -54,16 +54,20 @@ class CustomersController extends Controller
 
     public function index(Request $request): Response
     {
-        $f = $request->validate(['q' => ['nullable', 'string', 'max:80'], 'filter' => ['nullable', 'in:vip,blocked,repeat'], 'c' => ['nullable', 'uuid']]);
+        $f = $request->validate(['q' => ['nullable', 'string', 'max:80'], 'filter' => ['nullable', 'in:vip,blocked,repeat'], 'c' => ['nullable', 'uuid'], 'nivel' => ['nullable', 'uuid']]);
+        $loyalty = app(\App\Modules\Loyalty\Loyalty::class);
         $q = $this->search($this->visible($request), $f['q'] ?? '')
             ->when(($f['filter'] ?? null) === 'vip', fn ($q) => $q->where('vip', true))
             ->when(($f['filter'] ?? null) === 'blocked', fn ($q) => $q->where('blocked', true))
-            ->when(($f['filter'] ?? null) === 'repeat', fn ($q) => $q->has('reservations', '>', 1));
-        $page = $q->orderBy('name')->paginate(50)->withQueryString();
+            ->when(($f['filter'] ?? null) === 'repeat', fn ($q) => $q->has('reservations', '>', 1))
+            ->when($f['nivel'] ?? null, fn ($q, $level) => $q->where('loyalty_level_id', $level));
+        $page = $q->with('loyaltyLevel')->orderBy('name')->paginate(50)->withQueryString();
         $stats = $this->customers->stats($page->pluck('id')->all(), $this->propertyScope($request));
 
         return Inertia::render('Customers', [
-            'filters' => ['q' => $f['q'] ?? '', 'filter' => $f['filter'] ?? null],
+            'filters' => ['q' => $f['q'] ?? '', 'filter' => $f['filter'] ?? null, 'nivel' => $f['nivel'] ?? null],
+            // Niveles del club de fidelización (si está activo), para filtrar.
+            'levels' => $loyalty->enabled() ? $loyalty->levels()->map(fn ($l) => $l->toTag())->values() : [],
             'customers' => collect($page->items())->map(fn (Customer $c) => [...$c->toSummary(), ...($stats[$c->id] ?? ['stays' => 0, 'nights' => 0, 'spent' => '0.00', 'last_stay' => null, 'next_stay' => null])]),
             'pagination' => ['current' => $page->currentPage(), 'last' => $page->lastPage(), 'total' => $page->total()],
             'open' => $f['c'] ?? null,
@@ -95,6 +99,8 @@ class CustomersController extends Controller
             'notes' => $customer->notes,
             'blocked_at' => $customer->blocked_at?->toIso8601String(),
             'created_at' => $customer->created_at->toIso8601String(),
+            // Club de fidelización: nivel, cifras del periodo y lo que le falta para el siguiente.
+            'club' => ($club = app(\App\Modules\Loyalty\Loyalty::class)->summary($customer)) ? [...$club, 'levels' => app(\App\Modules\Loyalty\Loyalty::class)->levels()->map(fn ($l) => $l->toTag())->values()] : null,
             ...($this->customers->stats([$customer->id], $scope)[$customer->id] ?? ['stays' => 0, 'nights' => 0, 'spent' => '0.00', 'last_stay' => null, 'next_stay' => null]),
             'reservations' => $history->map(fn (Reservation $r) => [
                 'id' => $r->id, 'code' => $r->code, 'arrival' => $r->arrival->toDateString(), 'departure' => $r->departure->toDateString(),
@@ -133,6 +139,19 @@ class CustomersController extends Controller
         $customer->save();
 
         return back()->with('success', __('Ficha de :name guardada.', ['name' => $customer->name]));
+    }
+
+    /** Ficha del cliente: fijar su nivel a mano, sacarlo del club o volver al automático. */
+    public function club(Request $request, Customer $customer, \App\Modules\Loyalty\Loyalty $loyalty): RedirectResponse
+    {
+        $this->visible($request)->whereKey($customer->id)->exists() || abort(404);
+        $data = $request->validate([
+            'mode' => ['required', 'in:auto,level,out'],
+            'level_id' => ['nullable', 'required_if:mode,level', 'uuid', fn ($a, $v, $fail) => \App\Modules\Loyalty\Models\LoyaltyLevel::whereKey($v)->exists() || $fail(__('Ese nivel no existe.'))],
+        ]);
+        $loyalty->assign($customer, $data['mode'] === 'level' ? $data['level_id'] : null, $data['mode'] === 'auto');
+
+        return back()->with('success', __('Club de :name actualizado.', ['name' => $customer->name]));
     }
 
     /** Une otra ficha duplicada en esta: sus reservas pasan aquí y la otra desaparece. */

@@ -17,7 +17,7 @@ class CreateReservation
     public function __construct(private RateEngine $rates, private Customers $customers) {}
 
     /**
-     * @param  array{unit_id: string, arrival: string, departure: string, holder_name: string, holder_email?: ?string, holder_phone?: ?string, adults?: int, children?: int, channel?: string, channel_ref?: ?string, notes?: ?string, total?: ?string, rate_plan_id?: ?string, override_restrictions?: bool, customer_id?: ?string, discount_percent?: ?float, promo_code?: ?string}  $data
+     * @param  array{unit_id: string, arrival: string, departure: string, holder_name: string, holder_email?: ?string, holder_phone?: ?string, adults?: int, children?: int, channel?: string, channel_ref?: ?string, notes?: ?string, total?: ?string, rate_plan_id?: ?string, override_restrictions?: bool, customer_id?: ?string, discount_percent?: ?float, promo_code?: ?string, loyalty_level?: ?string}  $data
      */
     public function handle(array $data): Reservation
     {
@@ -73,6 +73,7 @@ class CreateReservation
                 'notes' => $data['notes'] ?? null,
                 'locale' => $data['locale'] ?? null,
                 'promo_code' => $data['promo_code'] ?? null,
+                'loyalty_level' => $data['loyalty_level'] ?? null,
             ]);
             // Ficha de cliente: la elegida en recepción o la que se reconozca por email o teléfono.
             $this->customers->link($r, $data['customer_id'] ?? null);

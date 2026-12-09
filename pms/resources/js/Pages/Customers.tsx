@@ -3,17 +3,25 @@ import { useCallback, useEffect, useState } from 'react'
 import Layout from '../components/Layout'
 import ReservationDialog from '../components/ReservationDialog'
 import { useCan } from '../components/useCan'
-import { CHANNELS, STATUS_LABEL, customerDocument, eur, fmtDay, fromIso, getJson, type Channel, type CustomerSummary, type Status } from '../lib'
+import { CHANNELS, STATUS_LABEL, customerDocument, eur, fmtDay, fromIso, getJson, type Channel, type ClubLevel, type CustomerSummary, type Status } from '../lib'
 import { lazy, t, tn } from '../i18n'
 
 interface Stats { stays: number; nights: number; spent: string; last_stay: string | null; next_stay: string | null }
 type Row = CustomerSummary & Stats
 interface Detail extends Row {
   preferences: string | null; notes: string | null; blocked_at: string | null; created_at: string
+  club: ClubInfo | null
   reservations: { id: string; code: string; arrival: string; departure: string; status: Status; channel: Channel; property: string | null; unit: string | null; total: string }[]
 }
+interface ClubInfo {
+  level: ClubLevel | null; locked: boolean; since: string | null; benefits: string | null; period_months: number | null
+  stats: { stays: number; nights: number; spent: string }
+  next: (ClubLevel & { missing: { stays: number; nights: number; spent: string }; match: 'any' | 'all' }) | null
+  levels: ClubLevel[]
+}
 interface Props {
-  filters: { q: string; filter: 'vip' | 'blocked' | 'repeat' | null }
+  levels: ClubLevel[]
+  filters: { q: string; filter: 'vip' | 'blocked' | 'repeat' | null; nivel: string | null }
   customers: Row[]
   pagination: { current: number; last: number; total: number }
   open: string | null
@@ -22,11 +30,13 @@ interface Props {
 const FILTERS = lazy({ repeat: 'Repiten', vip: 'VIP', blocked: 'Lista negra' } as Record<'vip' | 'blocked' | 'repeat', string>)
 
 /** Clientes: buscador, cifras de cada uno y su ficha con historial, preferencias, notas y marcas. */
-export default function Customers({ filters, customers, pagination, open }: Props) {
+export const ClubTag = ({ l }: { l?: ClubLevel | null }) => (l ? <span className="club-tag" style={{ background: l.color }} title={t('Nivel del club de clientes')}>★ {l.name}</span> : null)
+
+export default function Customers({ filters, customers, pagination, open, levels }: Props) {
   const [q, setQ] = useState(filters.q)
   const [openId, setOpenId] = useState<string | null>(open)
   const go = (over: Partial<Props['filters']> & { page?: number }) => {
-    const next = { q, filter: filters.filter, ...over }
+    const next = { q, filter: filters.filter, nivel: filters.nivel, ...over }
     router.get('/clientes', Object.fromEntries(Object.entries(next).filter(([, v]) => v)), { preserveState: true, replace: true })
   }
 
@@ -42,6 +52,12 @@ export default function Customers({ filters, customers, pagination, open }: Prop
               <button key={k} type="button" className={`btn ghost sm ${filters.filter === k ? 'on' : ''}`} onClick={() => go({ filter: k })}>{FILTERS[k]}</button>
             ))}
           </div>
+          {levels.length > 0 && (
+            <select value={filters.nivel ?? ''} onChange={e => go({ nivel: e.target.value || null, page: undefined })} aria-label={t('Nivel del club')} style={{ width: 'auto' }}>
+              <option value="">{t('Club: todos los niveles')}</option>
+              {levels.map(l => <option key={l.id} value={l.id}>★ {l.name}</option>)}
+            </select>
+          )}
         </form>
         <p className="small muted">{tn(pagination.total, ':n cliente', ':n clientes')} · {t('Cada reserva se enlaza sola a su cliente por email o teléfono. Si ves dos fichas de la misma persona, únelas desde la ficha.')}</p>
 
@@ -53,7 +69,7 @@ export default function Customers({ filters, customers, pagination, open }: Prop
                 <tr key={c.id} className={`clickable ${c.blocked ? 'blocked-row' : ''}`} onClick={() => setOpenId(c.id)}>
                   <td>
                     <button type="button" className="link-btn strong" onClick={() => setOpenId(c.id)}>{c.name}</button>
-                    {c.vip && <span className="vip-tag">VIP</span>}{c.blocked && <span className="blocked-tag">{t('Lista negra')}</span>}
+                    {c.vip && <span className="vip-tag">VIP</span>}<ClubTag l={c.loyalty} />{c.blocked && <span className="blocked-tag">{t('Lista negra')}</span>}
                     <br /><small className="muted">{[customerDocument(c), c.email, c.phone].filter(Boolean).join(' · ') || '—'}</small>
                   </td>
                   <td className="num">{c.stays}</td>
@@ -105,7 +121,7 @@ function CustomerDialog({ id, onClose, onOpen }: { id: string; onClose: () => vo
           <>
             <header className="dr-head">
               <div>
-                {c.vip && <span className="vip-tag">VIP</span>}{c.blocked && <span className="blocked-tag">{t('Lista negra')}</span>}
+                {c.vip && <span className="vip-tag">VIP</span>}<ClubTag l={c.loyalty} />{c.blocked && <span className="blocked-tag">{t('Lista negra')}</span>}
                 <h2>{c.name}</h2>
                 <p className="muted">{[customerDocument(c), c.email, c.phone, c.country].filter(Boolean).join(' · ') || t('Sin datos de contacto')}</p>
               </div>
@@ -120,6 +136,7 @@ function CustomerDialog({ id, onClose, onOpen }: { id: string; onClose: () => vo
                 <div><b>{c.stays ? eur(parseFloat(c.spent) / c.stays) : '—'}</b><small>{t('Por estancia')}</small></div>
               </div>
 
+              {c.club && <ClubBox c={c} club={c.club} canEdit={can('reservations.manage')} onSaved={load} />}
               {editing ? <CustomerForm c={c} onDone={() => { setEditing(false); load() }} /> : (
                 <dl className="kv">
                   <dt>{t('Preferencias')}</dt><dd className="note">{c.preferences || '—'}</dd>
@@ -151,6 +168,44 @@ function CustomerDialog({ id, onClose, onOpen }: { id: string; onClose: () => vo
         )}
       </div>
       {reservation && <ReservationDialog id={reservation} onClose={() => { setReservation(null); load() }} />}
+    </div>
+  )
+}
+
+/** Club de fidelización en la ficha: nivel, lo que lleva, lo que le falta y nivel a mano. */
+function ClubBox({ c, club, canEdit, onSaved }: { c: Detail; club: ClubInfo; canEdit: boolean; onSaved: () => void }) {
+  const mode = !club.locked ? 'auto' : club.level ? 'level' : 'out'
+  const set = (v: string) => {
+    const data = v === 'auto' ? { mode: 'auto' } : v === 'out' ? { mode: 'out' } : { mode: 'level', level_id: v }
+    router.put(`/clientes/${c.id}/club`, data, { preserveScroll: true, preserveState: true, onSuccess: () => { onSaved(); router.reload({ only: ['customers'] }) } })
+  }
+  const m = club.next?.missing
+  const missing = m ? [
+    m.stays > 0 ? tn(m.stays, ':n estancia', ':n estancias') : null,
+    m.nights > 0 ? tn(m.nights, ':n noche', ':n noches') : null,
+    Number(m.spent) > 0 ? eur(m.spent) : null,
+  ].filter(Boolean).join(club.next!.match === 'all' ? ' + ' : t(' o ')) : ''
+  return (
+    <div className="club-box">
+      <div className="row gap wrap">
+        {club.level ? <span className="club-badge" style={{ background: club.level.color }}>★ {club.level.name}</span> : <span className="tag">{club.locked ? t('Fuera del club') : t('Aún no es socio')}</span>}
+        {club.level && club.since && <small className="muted">{t('desde el :date', { date: new Date(club.since).toLocaleDateString() })}</small>}
+        {club.locked && <small className="muted">{t('(fijado a mano)')}</small>}
+        {canEdit && (
+          <select className="grow-0" value={mode === 'level' ? club.level!.id : mode} onChange={e => set(e.target.value)} aria-label={t('Nivel del club')} style={{ width: 'auto', marginLeft: 'auto' }}>
+            <option value="auto">{t('Nivel automático')}</option>
+            {club.levels.map(l => <option key={l.id} value={l.id}>{t('Fijar en :level', { level: l.name })}</option>)}
+            <option value="out">{t('Sacar del club')}</option>
+          </select>
+        )}
+      </div>
+      <small className="muted">
+        {club.period_months ? tn(club.period_months / 12, 'En el último año:', 'En los últimos :n años:') : t('Desde siempre:')}{' '}
+        {tn(club.stats.stays, ':n estancia', ':n estancias')} · {tn(club.stats.nights, ':n noche', ':n noches')} · {eur(club.stats.spent)}
+        {club.level && Number(club.level.discount_percent) > 0 ? ` · ${t('−:p % al reservar en la web', { p: +club.level.discount_percent })}` : ''}
+      </small>
+      {club.benefits && <small>{t('Ventajas:')} {club.benefits}</small>}
+      {club.next && missing && !club.locked && <small>{t('Para :level le falta :missing.', { level: club.next.name, missing })}</small>}
     </div>
   )
 }
