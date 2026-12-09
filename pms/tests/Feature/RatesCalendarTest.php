@@ -150,9 +150,11 @@ class RatesCalendarTest extends TestCase
     {
         $this->actingAs($this->a['user']);
         $this->as(function () {
-            RateSeason::create(['property_id' => $this->a['property']->id, 'name' => 'Puente', 'starts_on' => '2027-03-04', 'ends_on' => '2027-03-06', 'price' => 200, 'min_stay' => 2]);
+            // Restricción: 2 noches mínimas.
+            RateSeason::create(['property_id' => $this->a['property']->id, 'name' => 'Puente', 'starts_on' => '2027-03-04', 'ends_on' => '2027-03-06', 'min_stay' => 2]);
             RatePlan::create(['property_id' => $this->a['property']->id, 'name' => 'Con desayuno', 'per_guest' => 10, 'is_default' => true]);
         });
+        $this->paintSeason($this->a['tenant'], $this->a['property']->id, 'Puente', '2027-03-04', '2027-03-06', [$this->typeId() => 200]);
         // El viernes 5 fijado a 150: sin temporada ni recargo de fin de semana.
         $this->setRates('2027-03-05', '2027-03-05', 150)->assertSessionHasNoErrors();
 
@@ -196,7 +198,7 @@ class RatesCalendarTest extends TestCase
         $this->actingAs($this->a['user']);
         $this->setRates('2027-03-02', '2027-03-02', 99)->assertSessionHasNoErrors();
 
-        $this->get($this->url('/configuracion/precios?from=2027-03-01&days=14'))
+        $this->get($this->url('/configuracion/precios/calendario?from=2027-03-01&days=14'))
             ->assertOk()
             ->assertInertia(fn (Assert $p) => $p->component('Rates')
                 ->where('from', '2027-03-01')
@@ -229,7 +231,7 @@ class RatesCalendarTest extends TestCase
         // Sin acceso al resto de Configuración: solo a los precios.
         $this->get($this->url('/configuracion'))->assertForbidden();
         // La dirección antigua lleva a la nueva, con sus parámetros.
-        $this->get($this->url('/tarifas?from=2027-03-01&days=14'))->assertRedirect($this->url('/configuracion/precios?days=14&from=2027-03-01'));
+        $this->get($this->url('/tarifas?from=2027-03-01&days=14'))->assertRedirect($this->url('/configuracion/precios/calendario?days=14&from=2027-03-01'));
     }
 
     public function test_no_se_tocan_las_tarifas_de_un_alojamiento_no_asignado(): void

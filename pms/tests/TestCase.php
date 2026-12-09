@@ -82,6 +82,30 @@ abstract class TestCase extends BaseTestCase
         });
     }
 
+    /**
+     * Temporada pintada en el calendario de un alojamiento, con su precio por
+     * tipología en una tarifa (la base, por defecto).
+     *
+     * @param  array<string, float|int>  $prices  unit_type_id => precio por noche
+     */
+    protected function paintSeason(Tenant $tenant, string $propertyId, string $name, string $from, string $to, array $prices, string $tariff = 'base'): \App\Modules\Rates\Models\PriceSeason
+    {
+        return $this->ctx()->run($tenant, function () use ($propertyId, $name, $from, $to, $prices, $tariff) {
+            $season = \App\Modules\Rates\Models\PriceSeason::firstOrCreate(['property_id' => $propertyId, 'name' => $name], ['color' => '#3b82f6']);
+            for ($d = \Carbon\CarbonImmutable::parse($from); $d->lte(\Carbon\CarbonImmutable::parse($to)); $d = $d->addDay()) {
+                \App\Modules\Rates\Models\PriceSeasonDay::updateOrCreate(['property_id' => $propertyId, 'date' => $d->toDateString()], ['price_season_id' => $season->id]);
+            }
+            foreach ($prices as $typeId => $price) {
+                \App\Modules\Rates\Models\TariffPrice::updateOrCreate(
+                    ['property_id' => $propertyId, 'tariff' => $tariff, 'price_season_id' => $season->id, 'unit_type_id' => $typeId],
+                    ['price' => $price],
+                );
+            }
+
+            return $season;
+        });
+    }
+
     /** Empresa del PMS que emite las facturas de suscripción (cliente "plataforma"). */
     protected function makePlatform(): Tenant
     {

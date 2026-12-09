@@ -2,12 +2,12 @@ import { Link } from '@inertiajs/react'
 import { lazy } from '../i18n'
 
 /**
- * Pestañas de Configuración. «Precios» (el calendario de precios por día)
- * es su propia página dentro de Configuración; el resto se cambian sin
+ * Pestañas de Configuración. «Precios» (temporadas, tarifas, costes y
+ * calendario) son sus propias páginas dentro de Configuración; el resto se cambian sin
  * salir de la pantalla de Configuración.
  */
 export const TAB_LABEL = lazy({
-  alojamientos: 'Alojamientos', precios: 'Precios', tarifas: 'Tarifas', productos: 'Productos', tasa: 'Tasa turística', canales: 'Canales',
+  alojamientos: 'Alojamientos', precios: 'Precios', tarifas: 'Planes y restricciones', productos: 'Productos', tasa: 'Tasa turística', canales: 'Canales',
   emails: 'Emails', whatsapp: 'WhatsApp', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción',
 })
 export type SettingsTab = keyof typeof TAB_LABEL

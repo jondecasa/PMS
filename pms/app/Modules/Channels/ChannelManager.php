@@ -99,14 +99,18 @@ class ChannelManager
                 ]);
                 $created['rooms']++;
             }
-            foreach ($plans->isEmpty() ? [null] : $plans as $plan) {
-                $exists = $maps->contains(fn ($m) => $m->kind === ChannelMapping::RATE && $m->unit_type_id === $type->id && $m->rate_plan_id === $plan?->id);
-                if (! $exists) {
-                    ChannelMapping::create([
-                        'property_id' => $conn->property_id, 'kind' => ChannelMapping::RATE, 'unit_type_id' => $type->id, 'rate_plan_id' => $plan?->id,
-                        'channex_id' => $this->api->createRatePlan($conn->channex_property_id, $room->channex_id, $plan ? "{$type->name} · {$plan->name}" : $type->name, $adults),
-                    ]);
-                    $created['rates']++;
+            // Un rate plan por plan y por tarifa: la base y la de cada OTA con tarifa propia.
+            foreach (\App\Modules\Rates\Tariffs::forChannelManager($conn->property_id) as $tariff) {
+                foreach ($plans->isEmpty() ? [null] : $plans as $plan) {
+                    $exists = $maps->contains(fn ($m) => $m->kind === ChannelMapping::RATE && $m->unit_type_id === $type->id && $m->rate_plan_id === $plan?->id && ($m->tariff ?? 'base') === $tariff);
+                    if (! $exists) {
+                        $name = implode(' · ', array_filter([$type->name, $plan?->name, \App\Modules\Rates\Tariffs::CHANNELS[$tariff] ?? null]));
+                        ChannelMapping::create([
+                            'property_id' => $conn->property_id, 'kind' => ChannelMapping::RATE, 'unit_type_id' => $type->id, 'rate_plan_id' => $plan?->id, 'tariff' => $tariff,
+                            'channex_id' => $this->api->createRatePlan($conn->channex_property_id, $room->channex_id, $name, $adults),
+                        ]);
+                        $created['rates']++;
+                    }
                 }
             }
         }
@@ -116,10 +120,10 @@ class ChannelManager
     }
 
     /** Guarda (o borra, con id vacío) una correspondencia escrita a mano. */
-    public function setMapping(ChannelConnection $conn, string $kind, string $unitTypeId, ?string $ratePlanId, ?string $channexId): void
+    public function setMapping(ChannelConnection $conn, string $kind, string $unitTypeId, ?string $ratePlanId, ?string $channexId, string $tariff = 'base'): void
     {
         $q = ChannelMapping::where('property_id', $conn->property_id)->where('kind', $kind)->where('unit_type_id', $unitTypeId)
-            ->when($kind === ChannelMapping::RATE, fn ($q) => $ratePlanId ? $q->where('rate_plan_id', $ratePlanId) : $q->whereNull('rate_plan_id'));
+            ->when($kind === ChannelMapping::RATE, fn ($q) => ($ratePlanId ? $q->where('rate_plan_id', $ratePlanId) : $q->whereNull('rate_plan_id'))->where('tariff', $tariff));
         $channexId = trim((string) $channexId);
         if ($channexId === '') {
             $q->delete();
@@ -129,6 +133,7 @@ class ChannelManager
             ChannelMapping::create([
                 'property_id' => $conn->property_id, 'kind' => $kind, 'unit_type_id' => $unitTypeId,
                 'rate_plan_id' => $kind === ChannelMapping::RATE ? $ratePlanId : null, 'channex_id' => $channexId,
+                'tariff' => $kind === ChannelMapping::RATE ? $tariff : 'base',
             ]);
         }
         $this->touchAll($conn->property_id);
@@ -230,7 +235,7 @@ class ChannelManager
                 continue;
             }
             $stop = $m->ratePlan && ! $m->ratePlan->active;
-            foreach (Ari::ranges($this->ari->rates($conn->property, $m->unitType, $m->ratePlan, $from, $to)) as $r) {
+            foreach (Ari::ranges($this->ari->rates($conn->property, $m->unitType, $m->ratePlan, $from, $to, $m->tariff ?? 'base')) as $r) {
                 $values[] = [
                     'rate_plan_id' => $m->channex_id,
                     'date_from' => $r['date_from'],

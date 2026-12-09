@@ -48,31 +48,33 @@ Cliente (cuenta, aislamiento fuerte)
   - En el planning se ve marcada y no se puede reservar en ella.
 - **Migración desde las tipologías por alojamiento:** las que tenían el mismo nombre se fusionan en una. Si el precio era distinto, cada unidad conserva el suyo como precio propio, así que ningún precio cambia.
 
-## Tarifas
+## Precios (modelo ARI)
 
-Se configuran en **Configuración → Tarifas**, por alojamiento. El precio de cada noche se calcula en `app/Modules/Rates/RateEngine.php`:
+Todo sigue el modelo **ARI** (Availability, Rates, Inventory) de los PMS y channel managers: el precio de cada noche es de una **tipología**, en una **tarifa** (la base o la de un canal) y en una **fecha**, y es el mismo que se cobra en recepción, en el motor de reservas y el que se envía a Channex. Está en **Configuración → Precios** (permiso `rates.manage`: propietario y gerente, en sus alojamientos; el gerente entra directamente desde el menú), con cuatro pestañas por alojamiento:
 
-1. **Precio base:** el de la unidad o, si no tiene, el de su tipología.
-2. **Temporada:** si una cubre esa noche, su precio fijo o su % sobre la base. Puede ser para todas las tipologías o para una. Si se solapan, manda la de una tipología concreta y, entre iguales, la más corta (un puente dentro del verano gana al verano).
-3. **Fin de semana:** las noches de viernes y sábado, el % del alojamiento (por defecto +20 %; 0 = sin recargo). Se aplica también en temporada.
-4. **Personas de más:** en la tipología se indica cuántas incluye el precio y el suplemento por adulto o niño extra y noche. Primero cuentan los adultos.
-5. **Plan de tarifa:** su % sobre todo lo anterior (−10 % un no reembolsable) y su suplemento por persona y noche (el desayuno). Uno es el de por defecto; sin planes se cobra el precio tal cual.
+- **Temporadas** (`/configuracion/precios`): se crean con nombre y color (Baja, Media, Alta, Semana Santa…) y se **pintan** en el calendario del año arrastrando sobre los días. Cada día tiene como mucho una temporada (`price_season_days`): pintar encima sustituye; «Sin temporada» borra. Con el pincel **Precio manual** se eligen días sueltos o periodos y se les fija un precio por tipología (`daily_rates`), que se ve rayado en el calendario y manda sobre la temporada.
+- **Tarifas** (`/configuracion/precios/tarifas`): la **tarifa base** pone el precio por noche de cada tipología en cada temporada, con el suplemento por **adulto o niño adicional** (vacío = el de la tipología). Cada canal (motor de reservas, Booking.com, Airbnb, Expedia, otros) tiene su tarifa (`channel_tariffs`): **enlazada a la base** con un % de recargo, para no repetirlo todo, o con **precios propios** por temporada (donde no haya, base + %). También lleva la **comisión** del canal. Sin configurar, un canal cobra la base.
+- **Costes** (`/configuracion/precios/costes`): lo que le cuesta al alojamiento cada estancia (`unit_costs`), por ejemplo «limpieza 10 € + 10 % de IVA», por estancia, por noche o por persona y noche, para todas las tipologías o una. Con ellos y la comisión, una tabla calcula el **margen** de una estancia de ejemplo en cada tarifa.
+- **Calendario** (`/configuracion/precios/calendario`; la antigua `/tarifas` redirige aquí): la vista día a día de la tarifa base por tipología (14, 28 o 42 días), con el origen de cada precio y las restricciones. Fija precios manuales por rangos, tipologías y días de la semana («agosto, solo viernes y sábado, 140 €»).
 
-**Restricciones** (en las temporadas): estancia mínima y cerrado a llegadas, según el día de llegada; cerrado a salidas, según el de salida. Al reservar se avisa, y recepción puede reservar igualmente marcando «Reservar igualmente».
+El precio de cada noche se calcula en `app/Modules/Rates/RateEngine.php`:
 
-- La reserva guarda su plan y el precio de cada noche (`nightly`). Cambiar tarifas no toca las reservas hechas; mover una reserva directa la recalcula con su plan.
+0. **Precio manual:** si la tipología tiene precio fijado ese día, ese (sin temporada ni recargo de fin de semana).
+1. **Temporada:** la pintada ese día; su precio en la tarifa base para la tipología.
+2. **Sin temporada** (o sin precio en ella): el de la unidad o, si no tiene, el de su tipología.
+3. **Fin de semana:** viernes y sábado, el % del alojamiento (por defecto +20 %; 0 = sin recargo).
+4. **Personas de más:** por encima de las incluidas en la tipología, el suplemento de la temporada o el de la tipología. Primero cuentan los adultos.
+5. **Canal:** la tarifa del canal de la reserva. Con precio propio para esa temporada, ese; si no, lo anterior más su %. Las reservas directas y de recepción van con la base; el motor de reservas, con la suya («Motor de reservas»).
+6. **Plan de tarifa:** su % sobre todo lo anterior (−10 % un no reembolsable) y su suplemento por persona y noche (el desayuno). Se configuran en **Configuración → Planes y restricciones**, junto al recargo de fin de semana.
+
+**Restricciones por fechas** (en Planes y restricciones): estancia mínima y cerrado a llegadas, según el día de llegada; cerrado a salidas, según el de salida. Al reservar se avisa, y recepción puede reservar igualmente marcando «Reservar igualmente».
+
+- **Channex:** cada tipología lleva un rate plan por plan y por tarifa: la base y la de cada OTA configurada (Booking.com, Airbnb, Expedia, otros; el motor de reservas es propio). Cada uno recibe sus precios, así que Booking.com puede ir un 15 % por encima de la base. Cualquier cambio (pintar, precios, tarifas de canal, precio manual) se apunta y se envía.
+- La reserva guarda su plan y el precio de cada noche (`nightly`). Cambiar precios no toca las reservas hechas; mover una reserva directa la recalcula con su plan y su canal.
 - Las reservas que llegan con importe (canales) lo conservan y no se les aplican restricciones.
 - Un plan con reservas no se borra: se desactiva.
-- El formulario de reserva pide el presupuesto al servidor (`GET /presupuesto`), con el total de cada plan.
-
-### Calendario de precios
-
-Pantalla **Configuración → Precios** (`/configuracion/precios`; la antigua `/tarifas` redirige aquí). Permiso `rates.manage`: propietario y gerente, en sus alojamientos. El gerente, sin acceso al resto de Configuración, entra directamente a los precios desde el menú. Es la vista día a día del modelo ARI estándar de los PMS y channel managers:
-
-- **Cuadrícula** de tipologías por días (14, 28 o 42) con el precio efectivo de cada noche para las personas que incluye la tipología, antes del plan de tarifa. Cada celda indica de dónde sale el precio (calendario, temporada o base) y marca las restricciones del día (estancia mínima, cerrado a llegadas o a salidas).
-- **Precio de un día concreto** (`daily_rates`: tipología × alojamiento × fecha). Se fija por rangos de fechas, eligiendo tipologías y días de la semana (por ejemplo, «agosto, solo viernes y sábado, 140 €»). Un clic en una celda prepara el formulario para esa noche. «Volver al precio calculado» quita esas noches del calendario.
-- **En el cálculo** es el paso 0: si la noche tiene precio en el calendario, ese precio sustituye a la base, la temporada y el recargo de fin de semana (también al precio propio de la unidad). Las personas de más y el plan de tarifa se aplican encima igual. Las restricciones siguen viniendo de las temporadas.
-- Cada cambio se apunta para Channex, así que llega a los canales y al motor de reservas como el resto de tarifas.
+- El formulario de reserva pide el presupuesto al servidor (`GET /presupuesto`), con el total de cada plan en la tarifa del canal elegido.
+- **Migración desde las temporadas con precio:** las antiguas temporadas con precio fijo o % pasan a temporadas pintadas (cada día, la que mandaba: la más corta) con su precio en la tarifa base (el % ya calculado sobre la base de cada tipología). Las que además tenían restricciones las conservan, sin precio.
 
 ## Channel manager (Channex)
 

@@ -56,19 +56,23 @@ class RatesTest extends TestCase
         $this->assertSame('300.00', $this->quote()['total']);
     }
 
-    public function test_temporadas_con_precio_fijo_o_porcentaje_y_manda_la_mas_concreta(): void
+    public function test_temporadas_pintadas_con_su_precio_y_una_por_dia(): void
     {
-        $this->season(['name' => 'Primavera', 'starts_on' => '2027-03-01', 'ends_on' => '2027-05-31', 'percent' => 10]);
-        $this->assertSame('374.00', $this->quote()['total']); // 110 + 132 + 132
+        $type = $this->a['units'][1]->unit_type_id;
+        $this->paintSeason($this->a['tenant'], $this->a['property']->id, 'Primavera', '2027-03-01', '2027-05-31', [$type => 110]);
+        $this->assertSame('374.00', $this->quote()['total']); // 110 + 132 + 132 (fin de semana +20 %)
 
-        $this->season(['name' => 'Puente', 'starts_on' => '2027-03-05', 'ends_on' => '2027-03-06', 'price' => 150]);
+        // Pintar encima sustituye la temporada de esos días.
+        $this->paintSeason($this->a['tenant'], $this->a['property']->id, 'Puente', '2027-03-05', '2027-03-06', [$type => 150]);
         $q = $this->quote();
-        $this->assertSame(['110.00', '180.00', '180.00'], array_column($q['nights'], 'price')); // la más corta manda
+        $this->assertSame(['110.00', '180.00', '180.00'], array_column($q['nights'], 'price'));
         $this->assertSame(['Primavera', 'Puente', 'Puente'], array_column($q['nights'], 'season'));
+        $this->assertSame(['season', 'season', 'season'], array_column($q['nights'], 'source'));
 
-        // Una de la tipología manda sobre la general, aunque sea más larga.
-        $this->season(['name' => 'Dobles', 'unit_type_id' => $this->a['units'][1]->unit_type_id, 'starts_on' => '2027-01-01', 'ends_on' => '2027-12-31', 'price' => 90]);
-        $this->assertSame('306.00', $this->quote()['total']); // 90 + 108 + 108
+        // Una temporada sin precio para la tipología cobra el precio base.
+        $this->paintSeason($this->a['tenant'], $this->a['property']->id, 'Sin precio', '2027-03-04', '2027-03-04', []);
+        $q = $this->quote();
+        $this->assertSame(['100.00', 'base', 'Sin precio'], [$q['nights'][0]['price'], $q['nights'][0]['source'], $q['nights'][0]['season']]);
     }
 
     public function test_personas_de_mas_pagan_su_suplemento(): void
@@ -163,15 +167,15 @@ class RatesTest extends TestCase
         $this->delete($this->url("/configuracion/tarifas/planes/{$plans['Desayuno']->id}"))->assertSessionHas('error');
         $this->delete($this->url("/configuracion/tarifas/planes/{$plans['Estándar']->id}"))->assertSessionHas('success');
 
-        $season = ['property_id' => $pid, 'name' => 'Verano', 'mode' => 'price', 'price' => '140', 'starts_on' => '2027-07-01', 'ends_on' => '2027-08-31', 'min_stay' => 2];
+        $season = ['property_id' => $pid, 'name' => 'Verano', 'starts_on' => '2027-07-01', 'ends_on' => '2027-08-31', 'min_stay' => 2];
         $this->post($this->url('/configuracion/tarifas/temporadas'), $season)->assertSessionHasNoErrors();
         $this->post($this->url('/configuracion/tarifas/temporadas'), ['ends_on' => '2027-06-01'] + $season)->assertSessionHasErrors('ends_on');
         $s = $this->in(fn () => RateSeason::sole());
-        $this->assertSame(['140.00', null, 2], [(string) $s->price, $s->percent, $s->min_stay]);
+        $this->assertSame(2, $s->min_stay);
 
-        $this->put($this->url("/configuracion/tarifas/temporadas/{$s->id}"), ['name' => 'Verano', 'mode' => 'percent', 'percent' => '25', 'starts_on' => '2027-07-01', 'ends_on' => '2027-08-31', 'closed_to_arrival' => true])->assertSessionHasNoErrors();
+        $this->put($this->url("/configuracion/tarifas/temporadas/{$s->id}"), ['name' => 'Verano', 'starts_on' => '2027-07-01', 'ends_on' => '2027-08-31', 'closed_to_arrival' => true])->assertSessionHasNoErrors();
         $s = $this->in(fn () => $s->fresh());
-        $this->assertSame([null, '25.00', null, true], [$s->price, (string) $s->percent, $s->min_stay, $s->closed_to_arrival]);
+        $this->assertSame([null, true], [$s->min_stay, $s->closed_to_arrival]);
 
         $this->put($this->url("/configuracion/tarifas/alojamiento/{$pid}"), ['weekend_percent' => 15])->assertSessionHasNoErrors();
         $this->get($this->url('/configuracion'))->assertInertia(fn ($p) => $p

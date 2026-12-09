@@ -41,7 +41,7 @@ class CreateReservation
             } catch (\InvalidArgumentException $e) {
                 throw ValidationException::withMessages(['rate_plan_id' => $e->getMessage()]);
             }
-            $quote = $this->rates->quote($unit, $data['arrival'], $data['departure'], $data['adults'] ?? 2, $data['children'] ?? 0, $plan);
+            $quote = $this->rates->quote($unit, $data['arrival'], $data['departure'], $data['adults'] ?? 2, $data['children'] ?? 0, $plan, $data['channel'] ?? null);
             // Código promocional del motor de reservas: el % sale de cada noche.
             if (! empty($data['discount_percent'])) {
                 $factor = 1 - (float) $data['discount_percent'] / 100;

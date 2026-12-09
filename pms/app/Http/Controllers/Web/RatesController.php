@@ -35,10 +35,12 @@ class RatesController extends Controller
             'departure' => ['required', 'date_format:Y-m-d', 'after:arrival'],
             'adults' => ['required', 'integer', 'min:1', 'max:20'],
             'children' => ['nullable', 'integer', 'min:0', 'max:20'],
+            // Canal de la reserva: cada uno con su tarifa (las directas, la base).
+            'channel' => ['nullable', 'string', 'max:12'],
         ]);
         $unit = Unit::with('unitType', 'property')->findOrFail($data['unit_id']);
         $access->assert($request->user(), $unit->property_id);
-        $q = fn (?RatePlan $p) => $this->rates->quote($unit, $data['arrival'], $data['departure'], (int) $data['adults'], (int) ($data['children'] ?? 0), $p);
+        $q = fn (?RatePlan $p) => $this->rates->quote($unit, $data['arrival'], $data['departure'], (int) $data['adults'], (int) ($data['children'] ?? 0), $p, $data['channel'] ?? null);
 
         $plans = $this->rates->plans($unit->property_id);
         $options = $plans->isEmpty()
@@ -166,9 +168,6 @@ class RatesController extends Controller
             'name' => ['required', 'string', 'max:80'],
             'starts_on' => ['required', 'date_format:Y-m-d'],
             'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
-            'mode' => ['required', 'in:none,price,percent'],
-            'price' => ['required_if:mode,price', 'nullable', 'numeric', 'min:0', 'max:99999'],
-            'percent' => ['required_if:mode,percent', 'nullable', 'numeric', 'min:-90', 'max:500'],
             'min_stay' => ['nullable', 'integer', 'min:1', 'max:60'],
             'closed_to_arrival' => ['sometimes', 'nullable', 'boolean'],
             'closed_to_departure' => ['sometimes', 'nullable', 'boolean'],
@@ -178,8 +177,6 @@ class RatesController extends Controller
             ...collect($data)->only('property_id', 'name', 'starts_on', 'ends_on')->all(),
             'unit_type_id' => $data['unit_type_id'] ?? null,
             'min_stay' => $data['min_stay'] ?? null,
-            'price' => $data['mode'] === 'price' ? $data['price'] : null,
-            'percent' => $data['mode'] === 'percent' ? $data['percent'] : null,
             'closed_to_arrival' => $request->boolean('closed_to_arrival'),
             'closed_to_departure' => $request->boolean('closed_to_departure'),
         ];

@@ -45,10 +45,13 @@ class ChannelsController extends Controller
                 $rows = [];
                 foreach ($types as $type) {
                     $room = $maps->first(fn ($m) => $m->kind === ChannelMapping::ROOM && $m->unit_type_id === $type->id);
-                    $rows[] = ['kind' => 'room', 'unit_type_id' => $type->id, 'unit_type' => $type->name, 'units' => $units[$type->id], 'rate_plan_id' => null, 'rate_plan' => null, 'active' => true, 'channex_id' => $room?->channex_id];
-                    foreach ($plans->isEmpty() ? [null] : $plans as $plan) {
-                        $rate = $maps->first(fn ($m) => $m->kind === ChannelMapping::RATE && $m->unit_type_id === $type->id && $m->rate_plan_id === $plan?->id);
-                        $rows[] = ['kind' => 'rate', 'unit_type_id' => $type->id, 'unit_type' => $type->name, 'units' => $units[$type->id], 'rate_plan_id' => $plan?->id, 'rate_plan' => $plan?->name, 'active' => $plan?->active ?? true, 'channex_id' => $rate?->channex_id];
+                    $rows[] = ['kind' => 'room', 'unit_type_id' => $type->id, 'unit_type' => $type->name, 'units' => $units[$type->id], 'rate_plan_id' => null, 'rate_plan' => null, 'active' => true, 'channex_id' => $room?->channex_id, 'tariff' => 'base', 'tariff_label' => null];
+                    foreach (\App\Modules\Rates\Tariffs::forChannelManager($p->id) as $tariff) {
+                        foreach ($plans->isEmpty() ? [null] : $plans as $plan) {
+                            $rate = $maps->first(fn ($m) => $m->kind === ChannelMapping::RATE && $m->unit_type_id === $type->id && $m->rate_plan_id === $plan?->id && ($m->tariff ?? 'base') === $tariff);
+                            $rows[] = ['kind' => 'rate', 'unit_type_id' => $type->id, 'unit_type' => $type->name, 'units' => $units[$type->id], 'rate_plan_id' => $plan?->id, 'rate_plan' => $plan?->name, 'active' => $plan?->active ?? true, 'channex_id' => $rate?->channex_id,
+                                'tariff' => $tariff, 'tariff_label' => isset(\App\Modules\Rates\Tariffs::CHANNELS[$tariff]) ? __(\App\Modules\Rates\Tariffs::CHANNELS[$tariff]) : null];
+                        }
                     }
                 }
 
@@ -132,8 +135,9 @@ class ChannelsController extends Controller
                 RatePlan::where('property_id', $property->id)->whereKey($v)->exists() || $fail(__('No existe.'));
             }],
             'channex_id' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9-]+$/'],
+            'tariff' => ['nullable', Rule::in(\App\Modules\Rates\Tariffs::all())],
         ]);
-        $this->manager->setMapping($this->connection($property), $data['kind'], $data['unit_type_id'], $data['rate_plan_id'] ?? null, $data['channex_id'] ?? null);
+        $this->manager->setMapping($this->connection($property), $data['kind'], $data['unit_type_id'], $data['rate_plan_id'] ?? null, $data['channex_id'] ?? null, $data['tariff'] ?? 'base');
 
         return back()->with('success', __('Correspondencia guardada.'));
     }
