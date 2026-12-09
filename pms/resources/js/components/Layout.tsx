@@ -21,6 +21,7 @@ const NAV: { href: string; label: string; hint: string; match: string; perm: Per
   { href: '/hoy', label: 'Hoy', hint: 'Llegadas, salidas y limpieza', match: '/hoy', perm: 'frontdesk.view' },
   { href: '/planning', label: 'Planning', hint: 'Calendario de ocupación', match: '/planning', perm: 'frontdesk.view' },
   { href: '/grupos', label: 'Grupos', hint: 'Varias habitaciones, un pagador', match: '/grupos', perm: 'frontdesk.view' },
+  { href: '/mensajes', label: 'Mensajes', hint: 'WhatsApp, Airbnb, Booking y email', match: '/mensajes', perm: 'frontdesk.view' },
   { href: '/clientes', label: 'Clientes', hint: 'Fichas, historial y lista negra', match: '/clientes', perm: 'frontdesk.view' },
   { href: '/caja', label: 'Caja', hint: 'Apertura, cierre y descuadre', match: '/caja', perm: 'folio.manage' },
   { href: '/limpieza', label: 'Limpieza', hint: 'Estado de las unidades', match: '/limpieza', perm: 'housekeeping' },
@@ -104,7 +105,7 @@ export default function Layout({ title, actions, children }: { title: string; ac
               const href = n.alt && !auth.permissions.includes([n.perm].flat()[0]) ? n.alt : n.href
               return (
                 <Link key={n.href} href={href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
-                  <span>{n.label}</span>
+                  <span>{n.label}{n.href === '/mensajes' && page.props.messages_unread > 0 && <b className="nav-badge" aria-label={t(':n sin leer', { n: page.props.messages_unread })}>{page.props.messages_unread}</b>}</span>
                   <small>{n.hint}</small>
                 </Link>
               )

@@ -208,6 +208,16 @@ Configuración → **Correo** reúne todo lo del email, con cuatro subpestañas:
 - **Alertas**: avisos al equipo, cada uno con sus destinatarios: reserva nueva, cancelación, email de un huésped, check-in online completado y encuesta con nota media < 3. Llevan los datos de la reserva y un enlace que la abre (`/planning?reserva=…`). No salen al regenerar la demo y un fallo nunca impide la operación.
 - **Recibidos**: con la lectura del buzón activa, `mail:fetch` (cada 5 minutos) descarga lo nuevo por IMAP sin marcarlo como leído, lo guarda cifrado, lo enlaza a la reserva del remitente (en curso, próxima o última) y avisa si toca. Aparece también en la ficha de la reserva («Recibidos del huésped»).
 
+## Mensajes
+
+Bandeja única con las conversaciones con los huéspedes (menú **Mensajes**, con el número de mensajes sin leer). Una conversación por reserva, con todo lo que ha pasado por:
+
+- **WhatsApp** (si el alojamiento lo tiene conectado): texto libre dentro de las 24 horas desde el último mensaje del huésped; fuera de ellas, solo las plantillas aprobadas en Meta.
+- **La OTA** (Airbnb, Booking.com…) a través de Channex, en las reservas que llegan por el channel manager: `GET/POST bookings/{id}/messages`. El webhook de Channex con `event: message` trae la conversación al momento; al abrirla también se refresca (como mucho una vez por minuto). En modo simulado los mensajes se guardan en caché.
+- **Email**: lo que el huésped escribe al buzón del alojamiento (Configuración → Correo) y lo que se le contesta, que sale por la cuenta de correo del alojamiento.
+
+Se contesta por el canal por el que escribió el huésped la última vez, si se puede. Los mensajes de la OTA se guardan cifrados (`channel_messages`), y un mensaje nuevo de la OTA dispara la alerta «Email de un huésped». Abrir una conversación la marca como leída. La demo trae conversaciones de ejemplo.
+
 ## Encuesta de satisfacción
 
 Pestaña **Configuración → Encuestas** (tablas `survey_questions`, `surveys` y `survey_answers`, `app/Modules/Surveys`).

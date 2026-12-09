@@ -120,6 +120,32 @@ class ChannexClient implements ChannexApi
         $this->send('post', "channels/{$channelId}/deactivate");
     }
 
+    public function bookingMessages(string $bookingId): array
+    {
+        $data = $this->send('get', "bookings/{$bookingId}/messages", ['pagination' => ['limit' => 100], 'order' => ['inserted_at' => 'asc']])['data'] ?? [];
+        $rows = array_map(fn (array $row) => $this->message($row), $data);
+        usort($rows, fn ($a, $b) => strcmp($a['at'], $b['at']));
+
+        return $rows;
+    }
+
+    public function sendBookingMessage(string $bookingId, string $text): array
+    {
+        return $this->message($this->send('post', "bookings/{$bookingId}/messages", ['message' => ['message' => $text]])['data'] ?? []);
+    }
+
+    private function message(array $row): array
+    {
+        $a = $row['attributes'] ?? [];
+
+        return [
+            'id' => (string) ($row['id'] ?? $a['id'] ?? ''),
+            'sender' => (string) ($a['sender'] ?? 'guest'),
+            'body' => (string) ($a['message'] ?? ''),
+            'at' => (string) ($a['inserted_at'] ?? $a['created_at'] ?? now()->toIso8601String()),
+        ];
+    }
+
     /** Revisión de Channex → formato del PMS (ver ChannexApi). */
     private function normalize(array $row): array
     {

@@ -105,6 +105,8 @@ Route::middleware('tenant')->group(function () {
             Route::get('clientes', [\App\Http\Controllers\Web\CustomersController::class, 'index'])->name('customers');
             Route::get('clientes/buscar', [\App\Http\Controllers\Web\CustomersController::class, 'lookup'])->middleware('throttle:120,1');
             Route::get('clientes/{customer}', [\App\Http\Controllers\Web\CustomersController::class, 'show'])->whereUuid('customer');
+            // Mensajes con los huéspedes (WhatsApp, OTA y email).
+            Route::get('mensajes', [\App\Http\Controllers\Web\MessagesController::class, 'index'])->name('messages');
         });
 
         // Recepción: operar reservas.
@@ -121,6 +123,8 @@ Route::middleware('tenant')->group(function () {
             Route::post('reservas/{reservation}/parte-ses', [FrontDeskController::class, 'resendTravellerReport'])->name('reservations.ses');
             Route::post('reservas/{reservation}/emails', [\App\Http\Controllers\Web\GuestEmailsController::class, 'send'])->middleware('throttle:20,1');
             Route::post('reservas/{reservation}/whatsapp', [WhatsAppController::class, 'send'])->middleware('throttle:20,1');
+            Route::post('mensajes/{reservation}', [\App\Http\Controllers\Web\MessagesController::class, 'send'])->middleware('throttle:30,1');
+            Route::post('mensajes/{reservation}/no-leido', [\App\Http\Controllers\Web\MessagesController::class, 'unread']);
             Route::post('reservas/{reservation}/whatsapp/respuesta', [WhatsAppController::class, 'reply'])->middleware('throttle:30,1');
             Route::get('reservas/{reservation}/whatsapp/enlace', [WhatsAppController::class, 'link'])->middleware('throttle:30,1');
             Route::patch('reservas/{reservation}/idioma', [\App\Http\Controllers\Web\GuestEmailsController::class, 'locale']);

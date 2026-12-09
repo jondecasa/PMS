@@ -44,6 +44,9 @@ class HandleInertiaRequests extends Middleware
             'demo' => fn () => $request->user()?->isAdmin() && \App\Modules\Demo\DemoScenario::allowed($tenant),
             // Cuenta de demostración (para todos, también el check-in del huésped): documentos de ejemplo.
             'demo_account' => fn () => \App\Modules\Demo\DemoScenario::allowed($tenant),
+            // Mensajes de huéspedes sin leer (para el menú).
+            'messages_unread' => fn () => $tenant && $request->user()?->can('frontdesk.view')
+                ? app(\App\Modules\Messaging\Messaging::class)->unread(app(PropertyAccess::class)->scopeIds($request)) : 0,
             'selected_property' => fn () => $request->user() && $tenant ? app(PropertyAccess::class)->selected($request) : null,
             'flash' => [
                 // Identificador único por aviso: Inertia conserva la referencia de props iguales,

@@ -1435,3 +1435,45 @@ dd.tone-good { color: #2e8b57 } dd.tone-warn { color: #d68910 } dd.tone-bad { co
 .set-crumb { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; flex-wrap: wrap }
 .set-current { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--muted) }
 .set-current .set-icon { width: 20px; height: 20px; color: var(--brand) }
+
+/* ---------- mensajes ---------- */
+.nav-badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--hot); color: #fff; font-size: 11px; font-weight: 800; vertical-align: 1px }
+.msg-layout { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 14px; align-items: start }
+.msg-list { display: grid; gap: 8px; align-content: start; max-height: calc(100vh - 140px); overflow: auto; position: sticky; top: 12px }
+.msg-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px }
+.msg-conv { position: relative; display: grid; gap: 3px; width: 100%; text-align: left; padding: 9px 10px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--ink); cursor: pointer; font: inherit }
+.msg-conv:hover { background: var(--panel) }
+.msg-conv.on { border-color: var(--brand); background: var(--panel) }
+.msg-conv.unread b { font-weight: 800 }
+.msg-conv-top { display: flex; justify-content: space-between; gap: 8px; padding-right: 24px }
+.msg-conv-meta { display: flex; gap: 5px; align-items: center; flex-wrap: wrap }
+.msg-preview { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.msg-conv.unread .msg-preview { color: var(--ink) }
+.msg-unread { position: absolute; right: 10px; top: 30px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--brand); color: var(--brand-ink); font-size: 11px; font-weight: 800; display: grid; place-items: center; padding: 0 5px }
+.via { font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); color: var(--muted) }
+.via-whatsapp { color: #1f9d55; border-color: color-mix(in srgb, #1f9d55 40%, var(--line)) }
+.via-ota { color: #d9365a; border-color: color-mix(in srgb, #d9365a 40%, var(--line)) }
+.via-email { color: #2459c7; border-color: color-mix(in srgb, #2459c7 40%, var(--line)) }
+.msg-thread { display: grid; grid-template-rows: auto 1fr auto; gap: 10px; min-height: calc(100vh - 140px) }
+.msg-empty { place-items: center; grid-template-rows: 1fr }
+.msg-head { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 10px }
+.msg-head h3 { margin: 0 }
+.msg-back { display: none }
+.msg-bubbles { display: flex; flex-direction: column; gap: 8px; overflow: auto; max-height: calc(100vh - 380px); padding: 4px 2px }
+.bubble { max-width: min(75%, 560px); padding: 8px 12px; border-radius: 14px; display: grid; gap: 4px; background: var(--panel); border: 1px solid var(--line) }
+.bubble.in { align-self: flex-start; border-bottom-left-radius: 4px }
+.bubble.out { align-self: flex-end; border-bottom-right-radius: 4px; background: color-mix(in srgb, var(--brand) 16%, var(--bg)); border-color: color-mix(in srgb, var(--brand) 35%, var(--line)) }
+.bubble.bad { border-color: var(--hot) }
+.bubble p { margin: 0; white-space: pre-line; overflow-wrap: anywhere }
+.bubble small { color: var(--muted); font-size: 11.5px }
+.bubble-subject { font-size: 13px }
+.msg-compose { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px }
+.msg-compose textarea { resize: vertical; min-height: 70px }
+@media (max-width: 860px) {
+  .msg-layout { grid-template-columns: 1fr }
+  .msg-layout.has-thread .msg-list { display: none }
+  .msg-layout:not(.has-thread) .msg-thread { display: none }
+  .msg-list { position: static; max-height: none }
+  .msg-back { display: inline-flex }
+  .msg-bubbles { max-height: none }
+}

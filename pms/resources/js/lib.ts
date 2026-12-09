@@ -152,6 +152,8 @@ export interface Shared {
   billing_alert: boolean
   demo: boolean
   demo_account: boolean
+  /** Mensajes de huéspedes sin leer. */
+  messages_unread: number
   flash: {
     id: string | null
     /** Página de Channex para conectar un canal de venta. */
