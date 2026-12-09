@@ -109,7 +109,8 @@ export default function NewReservation({ prefill, units, types, properties, onCl
   }, [data.arrival, data.departure]) // eslint-disable-line react-hooks/exhaustive-deps
   const shown = units.filter(u => (free ? free.includes(u.id) : !u.maintenance))
 
-  const setNights = (n: number) => setData('departure', toIso(a + Math.max(1, n)))
+  // Salida como fecha: nunca antes del día siguiente a la llegada.
+  const setDeparture = (v: string) => setData('departure', toIso(Math.max(a + 1, fromIso(v))))
   const setArrival = (v: string) => setData(d => ({ ...d, arrival: v, departure: toIso(fromIso(v) + nights) }))
 
   const save = (e: React.FormEvent) => {
@@ -134,7 +135,11 @@ export default function NewReservation({ prefill, units, types, properties, onCl
                 <input type="date" value={data.arrival} min={todayIso()} onChange={e => e.target.value && setArrival(e.target.value)} />
                 {errors.arrival && <span className="err">{errors.arrival}</span>}
               </label>
-              <label>{t('Noches')}<input type="number" min={1} max={30} value={nights} onChange={e => setNights(+e.target.value || 1)} /></label>
+              <label>{t('Salida')}
+                <input type="date" value={data.departure} min={toIso(a + 1)} onChange={e => e.target.value && setDeparture(e.target.value)} />
+                <small className="muted">{tn(nights, ':n noche', ':n noches')}</small>
+                {errors.departure && <span className="err">{errors.departure}</span>}
+              </label>
               <label className="span2">{free ? tn(shown.length, 'Unidad (:n libre en esas fechas)', 'Unidad (:n libres en esas fechas)') : t('Unidad')}
                 {free && shown.length === 0
                   ? <span className="err">{t('No hay ninguna unidad libre en esas fechas. Prueba con otras.')}</span>
