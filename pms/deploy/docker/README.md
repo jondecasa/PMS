@@ -77,10 +77,10 @@ Al arrancar, la web aplica las migraciones nuevas; la cola y el planificador esp
 ```bash
 docker compose -f docker-compose.pre.yml ps                           # estado
 docker compose -f docker-compose.pre.yml logs -f app                  # logs de la web (worker, scheduler, db…)
-docker compose -f docker-compose.pre.yml exec app php artisan tinker  # consola de Laravel
+docker compose -f docker-compose.pre.yml exec app php artisan tinker  # consola de Kaku
 docker compose -f docker-compose.pre.yml exec app php artisan demo:reset
 docker compose -f docker-compose.pre.yml exec app php artisan queue:failed
-docker compose -f docker-compose.pre.yml exec app tail -f storage/logs/laravel-$(date +%F).log
+docker compose -f docker-compose.pre.yml exec app tail -f storage/logs/kaku-$(date +%F).log
 ```
 
 Copia de seguridad de la base de datos:

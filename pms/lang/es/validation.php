@@ -1,6 +1,6 @@
 <?php
 
-// Mensajes de validación en español. Los que no están aquí salen del inglés de Laravel.
+// Mensajes de validación en español. Los que no están aquí salen en el inglés del framework.
 return [
     'accepted' => 'Debes aceptar :attribute.',
     'after' => ':Attribute debe ser una fecha posterior a :date.',

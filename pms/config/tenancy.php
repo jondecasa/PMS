@@ -4,7 +4,7 @@ return [
 
     /*
     | Clave maestra que envuelve (cifra) la clave de datos de cada cliente.
-    | En local es una clave de Laravel; en producción se sustituye por un
+    | En local es la clave de la aplicación (APP_KEY); en producción se sustituye por un
     | servicio de gestión de claves (KMS) con el driver 'kms'.
     */
     'key_wrapper' => env('TENANT_KEY_WRAPPER', 'local'),

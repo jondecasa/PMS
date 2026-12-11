@@ -9,7 +9,7 @@ namespace App\Modules\Access;
  *  - QUÉ alojamientos ve un usuario: todos o los asignados (PropertyAccess).
  *  - QUÉ puede hacer en ellos: su rol (este mapa).
  *
- * Cada permiso es un Gate de Laravel ("can:reservations.manage"), así que se
+ * Cada permiso es un Gate del framework ("can:reservations.manage"), así que se
  * aplica igual en rutas web, API y en la interfaz.
  */
 class Roles

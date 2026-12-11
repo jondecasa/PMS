@@ -71,7 +71,7 @@ foreach ($k in $settings.Keys) {
     $i = $lines.FindIndex([Predicate[string]] { param($l) $l -match "^#?\s*$k=" })
     if ($i -ge 0) { $lines[$i] = $line } else { $lines.Add($line) }
 }
-# UTF-8 sin BOM: con BOM, Laravel no reconocería la primera variable.
+# UTF-8 sin BOM: con BOM, la aplicación no reconocería la primera variable.
 [System.IO.File]::WriteAllLines($envFile, $lines, (New-Object System.Text.UTF8Encoding $false))
 
 Write-Host "Listo: rol pms (sin superusuario ni BYPASSRLS) y bases pms, pms_directory, pms_test, pms_directory_test en el puerto $Port."
