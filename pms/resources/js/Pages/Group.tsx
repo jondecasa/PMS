@@ -6,6 +6,7 @@ import { useCan } from '../components/useCan'
 import { STATUS_LABEL, eur, fmtDay, fromIso, getJson, type Status } from '../lib'
 import { t, tn } from '../i18n'
 import Req from '../components/Req'
+import { confirmThen } from '../components/confirm'
 
 interface Room {
   id: string; code: string; holder_name: string; status: Status; unit: string | null; type: string | null
@@ -105,7 +106,7 @@ export default function Group({ group: g, rooms, summary, invoices, payment_meth
         </div>
 
         {can('reservations.manage') && canCancel && (
-          <p><button className="btn ghost sm danger-text" onClick={() => confirm(t('¿Cancelar todas las habitaciones confirmadas del grupo :name?', { name: g.name })) && router.post(`/grupos/${g.id}/cancelar`, {}, opts)}>{t('Cancelar el grupo')}</button></p>
+          <p><button className="btn ghost sm danger-text" onClick={() => confirmThen(t('¿Cancelar todas las habitaciones confirmadas del grupo :name?', { name: g.name }), { title: t('Cancelar el grupo'), confirm: t('Cancelar el grupo'), cancel: t('No, volver'), danger: true }, () => router.post(`/grupos/${g.id}/cancelar`, {}, opts))}>{t('Cancelar el grupo')}</button></p>
         )}
       </section>
       {open && <ReservationDialog id={open} onClose={() => { setOpen(null); router.reload({ only: ['rooms', 'summary', 'invoices'] }) }} />}

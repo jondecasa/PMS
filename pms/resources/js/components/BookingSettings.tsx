@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { fmtDay, fromIso } from '../lib'
 import { t } from '../i18n'
 import Req from './Req'
+import { confirmThen } from './confirm'
 
 export interface BookingDesignData {
   primary: string; accent: string; background: string; font: string; layout: string
@@ -215,7 +216,7 @@ function Promos({ p }: { p: PropertyBooking }) {
                 <td className="num">{x.uses}</td>
                 <td className="num nowrap">
                   <button className="btn ghost sm" onClick={() => setEditing(x)}>{t('Editar')}</button>
-                  <button className="btn ghost sm" onClick={() => confirm(t('¿Borrar el código :code?', { code: x.code })) && router.delete(`/configuracion/motor-reservas/promociones/${x.id}`, opts)}>{t('Borrar')}</button>
+                  <button className="btn ghost sm" onClick={() => confirmThen(t('¿Borrar el código :code?', { code: x.code }), { title: t('Borrar código promocional'), confirm: t('Borrar'), danger: true }, () => router.delete(`/configuracion/motor-reservas/promociones/${x.id}`, opts))}>{t('Borrar')}</button>
                 </td>
               </tr>
             ))}

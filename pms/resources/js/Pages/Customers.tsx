@@ -6,6 +6,7 @@ import { useCan } from '../components/useCan'
 import { CHANNELS, STATUS_LABEL, customerDocument, eur, fmtDay, fromIso, getJson, type Channel, type ClubLevel, type CustomerSummary, type Status } from '../lib'
 import { lazy, t, tn } from '../i18n'
 import Req from '../components/Req'
+import { confirmThen } from '../components/confirm'
 
 interface Stats { stays: number; nights: number; spent: string; last_stay: string | null; next_stay: string | null }
 type Row = CustomerSummary & Stats
@@ -261,8 +262,8 @@ function MergeBox({ c, onMerged, onOpen }: { c: Detail; onMerged: () => void; on
       {found.map(x => (
         <div key={x.id} className="row between merge-row">
           <span><button type="button" className="link-btn inline" onClick={() => onOpen(x.id)}>{x.name}</button> <small className="muted">{[customerDocument(x), x.email, x.phone].filter(Boolean).join(' · ')} · {tn(x.stays, ':n estancia', ':n estancias')}</small></span>
-          <button className="btn sm danger" onClick={() => confirm(t('¿Unir :other en :name? Sus reservas pasan a esta ficha y la otra desaparece.', { other: x.name, name: c.name }))
-            && router.post(`/clientes/${c.id}/fusionar`, { other_id: x.id }, { preserveScroll: true, preserveState: true, onSuccess: () => { setOpen(false); setQ(''); onMerged() } })}>{t('Unir aquí')}</button>
+          <button className="btn sm danger" onClick={() => confirmThen(t('¿Unir :other en :name? Sus reservas pasan a esta ficha y la otra desaparece.', { other: x.name, name: c.name }), { title: t('Unir fichas de cliente'), confirm: t('Unir'), danger: true },
+            () => router.post(`/clientes/${c.id}/fusionar`, { other_id: x.id }, { preserveScroll: true, preserveState: true, onSuccess: () => { setOpen(false); setQ(''); onMerged() } }))}>{t('Unir aquí')}</button>
         </div>
       ))}
     </div>

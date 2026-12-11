@@ -4,6 +4,7 @@ import Layout, { useUi } from '../components/Layout'
 import { eur } from '../lib'
 import { intlLocale, t } from '../i18n'
 import Req from '../components/Req'
+import { confirmDialog } from '../components/confirm'
 
 interface Summary { totals: Record<string, string>; cash_in: string; cash_out: string; payments: string; expected_cash: string }
 interface PaymentRow { id: string; amount: string; method: string; paid_at: string; holder: string | null; unit: string | null; reservation_id: string | null; user: string | null; note: string | null }
@@ -212,8 +213,8 @@ function CloseForm({ s, denominations, onCancel }: { s: Shift; denominations: st
   const cardExpected = num(s.summary!.totals.card ?? '0')
   const ready = byCount ? Object.values(detail).some(v => parseInt(v, 10) > 0) || expected === 0 : amount.trim() !== ''
 
-  const submit = () => {
-    if (diff !== 0 && !confirm(t('Hay un descuadre de :amount. ¿Cerrar la caja igualmente?', { amount: eur(diff) }))) return
+  const submit = async () => {
+    if (diff !== 0 && !(await confirmDialog(t('Hay un descuadre de :amount. ¿Cerrar la caja igualmente?', { amount: eur(diff) }), { title: t('La caja no cuadra'), confirm: t('Cerrar con descuadre'), cancel: t('Volver a contar'), danger: true }))) return
     setBusy(true)
     router.post(`/caja/${s.id}/cerrar`, {
       ...(byCount ? { count_detail: Object.fromEntries(Object.entries(detail).filter(([, v]) => parseInt(v, 10) > 0).map(([k, v]) => [k, parseInt(v, 10)])) } : { counted_cash: String(counted) }),

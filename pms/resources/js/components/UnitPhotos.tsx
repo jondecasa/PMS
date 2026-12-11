@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react'
 import { useEffect, useRef, useState } from 'react'
 import { t, tn } from '../i18n'
+import { confirmThen } from './confirm'
 
 export interface Photo { id: string; url: string; thumb: string; width: number; height: number }
 
@@ -38,7 +39,7 @@ export function UnitPhotosPanel({ unitId, unitName, photos }: { unitId: string; 
               <div className="photo-tools">
                 <button type="button" className="icon-btn" disabled={i === 0} aria-label={t('Mover la foto :n antes', { n: i + 1 })} onClick={() => router.patch(`/configuracion/fotos/${p.id}/orden`, { direction: 'up' }, opts)}>◀</button>
                 <button type="button" className="icon-btn" disabled={i === photos.length - 1} aria-label={t('Mover la foto :n después', { n: i + 1 })} onClick={() => router.patch(`/configuracion/fotos/${p.id}/orden`, { direction: 'down' }, opts)}>▶</button>
-                <button type="button" className="icon-btn" aria-label={t('Borrar la foto :n', { n: i + 1 })} onClick={() => confirm(t('¿Borrar esta foto?')) && router.delete(`/configuracion/fotos/${p.id}`, opts)}>✕</button>
+                <button type="button" className="icon-btn" aria-label={t('Borrar la foto :n', { n: i + 1 })} onClick={() => confirmThen(t('¿Borrar esta foto?'), { title: t('Borrar foto'), confirm: t('Borrar'), danger: true }, () => router.delete(`/configuracion/fotos/${p.id}`, opts))}>✕</button>
               </div>
             </li>
           ))}

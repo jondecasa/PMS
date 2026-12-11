@@ -17,6 +17,7 @@ import { UnitPhotosPanel, type Photo } from '../components/UnitPhotos'
 import PricingCalculator, { groupLines, lineLabel, type PriceListData } from '../components/PricingCalculator'
 import { LOCALES, lazy, t, tn } from '../i18n'
 import Req from '../components/Req'
+import { confirmThen } from '../components/confirm'
 
 interface QuoteData {
   units: number; cycle: string; base_fee: string; variable: string; monthly: string; gross: string; discount: string
@@ -103,7 +104,7 @@ function PropertyPayRow({ p, entityAccount }: { p: PayItem['properties'][number]
           : <span className="small muted">{t('Cobra en la cuenta de la sociedad')}{entityAccount?.status === 'active' ? ` (${entityAccount.summary})` : t(' (sin configurar)')}</span>}
         <span className="spacer" />
         {own
-          ? <button className="btn sm ghost" onClick={() => confirm(t('¿Quitar la cuenta propia de :name? Volverá a cobrar en la de su sociedad.', { name: p.property.name })) && router.delete(base, { preserveScroll: true })}>{t('Usar la de la sociedad')}</button>
+          ? <button className="btn sm ghost" onClick={() => confirmThen(t('¿Quitar la cuenta propia de :name? Volverá a cobrar en la de su sociedad.', { name: p.property.name }), { title: t('Usar la cuenta de la sociedad'), confirm: t('Quitar cuenta propia') }, () => router.delete(base, { preserveScroll: true }))}>{t('Usar la de la sociedad')}</button>
           : !open && <button className="btn sm ghost" onClick={() => setOpen(true)}>{t('Cuenta propia…')}</button>}
       </div>
       {(own || open) && <PayAccountEditor a={own} base={base} onCancel={own ? undefined : () => setOpen(false)} compact />}
@@ -443,7 +444,7 @@ function UnitTypes({ types, properties, amenities }: { types: PType[]; propertie
                 <td className="num nowrap">
                   <button className="btn sm ghost" onClick={() => setEditing(ty)}>{t('Editar')}</button>
                   {ty.units_count === 0 && (
-                    <button className="btn sm ghost" onClick={() => confirm(t('¿Borrar la tipología :name?', { name: ty.name })) && router.delete(`/configuracion/tipologias/${ty.id}`, opts)}>{t('Borrar')}</button>
+                    <button className="btn sm ghost" onClick={() => confirmThen(t('¿Borrar la tipología :name?', { name: ty.name }), { title: t('Borrar tipología'), confirm: t('Borrar'), danger: true }, () => router.delete(`/configuracion/tipologias/${ty.id}`, opts))}>{t('Borrar')}</button>
                   )}
                 </td>
               </tr>
@@ -542,7 +543,7 @@ function UnitsTable({ property, types }: { property: Prop; types: PType[] }) {
               {u.maintenance
                 ? <button className="btn sm ghost" onClick={() => router.patch(`/configuracion/unidades/${u.id}/mantenimiento`, { maintenance: false }, opts)}>{t('Quitar mantenimiento')}</button>
                 : <button className="btn sm ghost" onClick={() => setMnt(mnt === u.id ? null : u.id)}>{t('Mantenimiento')}</button>}
-              <button className="btn sm ghost" onClick={() => confirm(t('¿Borrar :name? Solo se puede si nunca ha tenido reservas.', { name: u.name })) && router.delete(`/configuracion/unidades/${u.id}`, opts)}>{t('Borrar')}</button>
+              <button className="btn sm ghost" onClick={() => confirmThen(t('¿Borrar :name? Solo se puede si nunca ha tenido reservas.', { name: u.name }), { title: t('Borrar unidad'), confirm: t('Borrar'), danger: true }, () => router.delete(`/configuracion/unidades/${u.id}`, opts))}>{t('Borrar')}</button>
               {mnt === u.id && <MaintenanceForm u={u} onDone={() => setMnt(null)} />}
             </td>
           </tr>
@@ -946,10 +947,8 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
         </label>
         {u?.two_factor && u.id !== me && (
           <p className="small">{t('Lo tiene activado.')}{' '}
-            <button type="button" className="btn ghost sm" onClick={() => {
-              if (confirm(t('¿Quitar el doble factor a :name? Úsalo si ha perdido el móvil y los códigos de recuperación: tendrá que volver a activarlo.', { name: u.name })))
-                router.delete(`/configuracion/equipo/${u.id}/doble-factor`, { preserveScroll: true, onSuccess: onDone })
-            }}>{t('Quitar el doble factor')}</button>
+            <button type="button" className="btn ghost sm" onClick={() => confirmThen(t('¿Quitar el doble factor a :name? Úsalo si ha perdido el móvil y los códigos de recuperación: tendrá que volver a activarlo.', { name: u.name }), { title: t('Quitar el doble factor'), confirm: t('Quitar'), danger: true },
+              () => router.delete(`/configuracion/equipo/${u.id}/doble-factor`, { preserveScroll: true, onSuccess: onDone }))}>{t('Quitar el doble factor')}</button>
           </p>
         )}
       </fieldset>
