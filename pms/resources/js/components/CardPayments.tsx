@@ -52,8 +52,8 @@ export default function CardPayments({ r, onChanged }: { r: ReservationDetail; o
           </div>
           <div className="row gap wrap">
             <button className="btn sm primary" disabled={busy || !r.holder_email} title={r.holder_email ? '' : t('La reserva no tiene email')}
-              onClick={() => post(`/reservas/${r.id}/cobros-tarjeta`, { amount, kind, send: true })}>{t('Enviar enlace por email')}</button>
-            <button className="btn sm ghost" disabled={busy} onClick={() => post(`/reservas/${r.id}/cobros-tarjeta`, { amount, kind })}>{t('Generar enlace')}</button>
+              onClick={() => post(`/reservations/${r.id}/card-payments`, { amount, kind, send: true })}>{t('Enviar enlace por email')}</button>
+            <button className="btn sm ghost" disabled={busy} onClick={() => post(`/reservations/${r.id}/card-payments`, { amount, kind })}>{t('Generar enlace')}</button>
           </div>
           {link && (
             <div className="link-row">
@@ -81,7 +81,7 @@ export default function CardPayments({ r, onChanged }: { r: ReservationDetail; o
                 {p.status === 'authorized' && (
                   <>
                     <button className="btn sm ghost" disabled={busy} onClick={() => setAction({ id: p.id, type: 'capture', value: p.amount })}>{t('Cobrar fianza')}</button>
-                    <button className="btn sm ghost" disabled={busy} onClick={() => post(`/cobros-tarjeta/${p.id}/liberar`, {})}>{t('Liberar')}</button>
+                    <button className="btn sm ghost" disabled={busy} onClick={() => post(`/card-payments/${p.id}/release`, {})}>{t('Liberar')}</button>
                   </>
                 )}
                 {can('payments.refund') && p.status === 'paid' && parseFloat(p.refundable) > 0 && (
@@ -92,7 +92,7 @@ export default function CardPayments({ r, onChanged }: { r: ReservationDetail; o
                 <div className="link-row">
                   <input inputMode="decimal" value={action.value} onChange={e => setAction({ ...action, value: e.target.value.replace(',', '.') })} aria-label={t('Importe')} autoFocus />
                   <button className={`btn sm ${action.type === 'refund' ? 'danger' : 'primary'}`} disabled={busy}
-                    onClick={() => post(`/cobros-tarjeta/${p.id}/${action.type === 'refund' ? 'devolver' : 'capturar'}`, { amount: action.value }, () => setAction(null))}>
+                    onClick={() => post(`/card-payments/${p.id}/${action.type === 'refund' ? 'refund' : 'capture'}`, { amount: action.value }, () => setAction(null))}>
                     {action.type === 'refund' ? t('Devolver') : t('Cobrar')}
                   </button>
                   <button className="btn sm ghost" onClick={() => setAction(null)}>{t('No')}</button>

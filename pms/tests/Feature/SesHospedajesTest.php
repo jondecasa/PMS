@@ -271,7 +271,7 @@ class SesHospedajesTest extends TestCase
         $this->assertSame('10130: Valor incorrecto para el campo: soporteDocumento', $failed->ses_error);
 
         $this->actingAs($this->a['user'])
-            ->post($this->url("/reservas/{$r->id}/parte-ses"), ['guests' => [$this->adult()]])
+            ->post($this->url("/reservations/{$r->id}/ses-report"), ['guests' => [$this->adult()]])
             ->assertSessionHas('success');
 
         $this->as(function () use ($r) {
@@ -332,18 +332,18 @@ class SesHospedajesTest extends TestCase
     {
         $this->as(fn () => $this->a['reservation']->forceFill(['arrival' => today()->toDateString(), 'departure' => today()->addDays(2)->toDateString()])->save());
 
-        $this->actingAs($this->a['user'])->post($this->url("/reservas/{$this->a['reservation']->id}/checkin"), [
+        $this->actingAs($this->a['user'])->post($this->url("/reservations/{$this->a['reservation']->id}/checkin"), [
             'guests' => [$this->adult(['document_support' => '']), $this->child(['kinship' => ''])],
             'signed' => true, 'payment' => 'later',
         ])->assertSessionHasErrors(['guests.0.document_support']);
 
-        $this->actingAs($this->a['user'])->post($this->url("/reservas/{$this->a['reservation']->id}/checkin"), [
+        $this->actingAs($this->a['user'])->post($this->url("/reservations/{$this->a['reservation']->id}/checkin"), [
             'guests' => [$this->adult(), $this->child(['kinship' => ''])],
             'signed' => true, 'payment' => 'later',
         ])->assertSessionHasErrors(['guests.1.kinship']);
 
         // Completo: en modo simulado, el parte queda enviado con un código de comunicación.
-        $this->actingAs($this->a['user'])->post($this->url("/reservas/{$this->a['reservation']->id}/checkin"), [
+        $this->actingAs($this->a['user'])->post($this->url("/reservations/{$this->a['reservation']->id}/checkin"), [
             'guests' => [$this->adult(), $this->child()],
             'signed' => true, 'payment' => 'later',
         ])->assertSessionHasNoErrors();
@@ -357,14 +357,14 @@ class SesHospedajesTest extends TestCase
         $entity = $this->as(fn () => $this->a['property']->legalEntity);
         $this->actingAs($this->a['user']);
 
-        $this->put($this->url("/configuracion/sociedades/{$entity->id}/ses"), ['ses_landlord_code' => '123', 'ses_ws_user' => 'X'])
+        $this->put($this->url("/settings/companies/{$entity->id}/ses"), ['ses_landlord_code' => '123', 'ses_ws_user' => 'X'])
             ->assertSessionHasErrors('ses_landlord_code');
-        $this->put($this->url("/configuracion/sociedades/{$entity->id}/ses"), ['ses_landlord_code' => '0000000001', 'ses_ws_user' => 'B12345678WS'])
+        $this->put($this->url("/settings/companies/{$entity->id}/ses"), ['ses_landlord_code' => '0000000001', 'ses_ws_user' => 'B12345678WS'])
             ->assertSessionHasErrors('ses_ws_password');
-        $this->put($this->url("/configuracion/sociedades/{$entity->id}/ses"), ['ses_landlord_code' => '0000000001', 'ses_ws_user' => 'B12345678WS', 'ses_ws_password' => 'muy-secreta'])
+        $this->put($this->url("/settings/companies/{$entity->id}/ses"), ['ses_landlord_code' => '0000000001', 'ses_ws_user' => 'B12345678WS', 'ses_ws_password' => 'muy-secreta'])
             ->assertSessionHasNoErrors();
         // Sin contraseña nueva, se mantiene la guardada.
-        $this->put($this->url("/configuracion/sociedades/{$entity->id}/ses"), ['ses_landlord_code' => '0000000002', 'ses_ws_user' => 'B12345678WS', 'ses_ws_password' => ''])
+        $this->put($this->url("/settings/companies/{$entity->id}/ses"), ['ses_landlord_code' => '0000000002', 'ses_ws_user' => 'B12345678WS', 'ses_ws_password' => ''])
             ->assertSessionHasNoErrors();
 
         $this->as(function () use ($entity) {
@@ -373,10 +373,10 @@ class SesHospedajesTest extends TestCase
             $this->assertSame('muy-secreta', $e->ses_ws_password);
             $this->assertStringNotContainsString('muy-secreta', (string) DB::table('legal_entities')->where('id', $e->id)->value('ses_ws_password'));
         });
-        $this->get($this->url('/configuracion'))->assertOk()->assertDontSee('muy-secreta');
+        $this->get($this->url('/settings'))->assertOk()->assertDontSee('muy-secreta');
 
         $recepcion = $this->as(fn () => \App\Models\User::create(['name' => 'R', 'email' => 'r@a.test', 'password' => 'secret-pass', 'role' => 'recepcion', 'all_properties' => true]));
-        $this->actingAs($recepcion)->put($this->url("/configuracion/sociedades/{$entity->id}/ses"), ['ses_landlord_code' => ''])->assertForbidden();
+        $this->actingAs($recepcion)->put($this->url("/settings/companies/{$entity->id}/ses"), ['ses_landlord_code' => ''])->assertForbidden();
     }
 
     public function test_el_domicilio_y_el_contacto_quedan_cifrados(): void

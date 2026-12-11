@@ -22,11 +22,11 @@ export function SiteHeader({ home = false }: { home?: boolean }) {
             ? <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>
             : <Link key={href} href={href}>{label}</Link>)}
           {/* En el móvil, lo que en escritorio va a la derecha de la cabecera. */}
-          <div className="lp-nav-extra"><Link href="/entrar">{t('Entrar')}</Link><LangSwitch /></div>
+          <div className="lp-nav-extra"><Link href="/sign-in">{t('Entrar')}</Link><LangSwitch /></div>
         </nav>
         <div className="lp-header-cta">
           <LangSwitch />
-          <Link href="/entrar" className="btn ghost sm">{t('Entrar')}</Link>
+          <Link href="/sign-in" className="btn ghost sm">{t('Entrar')}</Link>
           <a href={`${base}#demo`} className="btn primary sm">{t('Pide una demo')}</a>
         </div>
       </div>
@@ -44,9 +44,9 @@ export function SiteFooter({ home = false }: { home?: boolean }) {
           <a href={`${base}#funciones`}>{t('Funciones')}</a>
           <a href={`${base}#precios`}>{t('Precios')}</a>
           <a href={`${base}#demo`}>{t('Pide una demo')}</a>
-          <Link href="/entrar">{t('Entrar')}</Link>
-          <Link href="/aviso-legal">{t('Aviso legal')}</Link>
-          <Link href="/privacidad">{t('Privacidad')}</Link>
+          <Link href="/sign-in">{t('Entrar')}</Link>
+          <Link href="/legal-notice">{t('Aviso legal')}</Link>
+          <Link href="/privacy">{t('Privacidad')}</Link>
         </nav>
         <small className="muted">© {new Date().getFullYear()} {BRAND}</small>
       </div>

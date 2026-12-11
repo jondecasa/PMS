@@ -143,7 +143,7 @@ class InvoiceController extends Controller
         $reason = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:200']])['reason'];
         $r = $this->invoicing->rectify($invoice, $reason, $request->user()->id);
 
-        return redirect("/facturas/{$r->id}")->with('success', __('Rectificativa :number emitida. La reserva puede volver a facturarse.', ['number' => $r->number]));
+        return redirect("/invoices/{$r->id}")->with('success', __('Rectificativa :number emitida. La reserva puede volver a facturarse.', ['number' => $r->number]));
     }
 
     public function void(Request $request, Invoice $invoice): RedirectResponse

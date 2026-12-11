@@ -14,7 +14,7 @@ export default function TwoFactor({ tenant, trust_days }: { tenant: { name: stri
     <div className="auth">
       <Head title={t('Código de acceso · :name', { name: tenant.name })} />
       <LangSwitch className="lang-corner" />
-      <form className="auth-card" onSubmit={e => { e.preventDefault(); form.post('/login/codigo', { onFinish: () => form.reset('code') }) }}>
+      <form className="auth-card" onSubmit={e => { e.preventDefault(); form.post('/login/code', { onFinish: () => form.reset('code') }) }}>
         <div className="auth-brand"><Logo className="logo big" /><b>{BRAND}</b></div>
         <h1>{tenant.name}</h1>
         <p className="muted">{recovery

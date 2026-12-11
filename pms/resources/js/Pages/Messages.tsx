@@ -20,7 +20,7 @@ interface Current {
   channels: Record<Via, ChannelState>
   wa_templates: GuestEmailKind[]
 }
-interface Props { conversations: Conversation[]; current: Current | null; filters: { sin_leer: boolean; q: string } }
+interface Props { conversations: Conversation[]; current: Current | null; filters: { unread: boolean; q: string } }
 
 const VIA = lazy<Record<Via, string>>({ whatsapp: 'WhatsApp', ota: 'Canal', email: 'Email' })
 const viaLabel = (v: Via, ota?: Channel) => (v === 'ota' && ota ? CHANNELS[ota]?.label ?? VIA.ota : VIA[v])
@@ -36,7 +36,7 @@ const when = (iso: string) => {
 export default function Messages({ conversations, current, filters }: Props) {
   const [q, setQ] = useState(filters.q)
   const go = (params: Record<string, string | boolean | undefined>) =>
-    router.get('/mensajes', Object.fromEntries(Object.entries({ q: filters.q || undefined, sin_leer: filters.sin_leer || undefined, r: current?.reservation.id, ...params }).filter(([, v]) => v !== undefined && v !== '' && (v as unknown) !== false)), opts)
+    router.get('/messages', Object.fromEntries(Object.entries({ q: filters.q || undefined, unread: filters.unread || undefined, r: current?.reservation.id, ...params }).filter(([, v]) => v !== undefined && v !== '' && (v as unknown) !== false)), opts)
 
   // Lo nuevo llega solo: se recarga cada 30 segundos.
   useEffect(() => {
@@ -51,9 +51,9 @@ export default function Messages({ conversations, current, filters }: Props) {
           <form className="row gap" onSubmit={e => { e.preventDefault(); go({ q, r: undefined }) }}>
             <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={t('Buscar por huésped o código')} aria-label={t('Buscar')} />
           </form>
-          <label className="check small"><input type="checkbox" checked={filters.sin_leer} onChange={e => go({ sin_leer: e.target.checked })} />{t('Solo sin leer')}</label>
+          <label className="check small"><input type="checkbox" checked={filters.unread} onChange={e => go({ unread: e.target.checked })} />{t('Solo sin leer')}</label>
           {conversations.length === 0 ? (
-            <p className="muted small">{filters.sin_leer || filters.q ? t('Ninguna conversación con ese filtro.') : t('Todavía no hay mensajes. Aquí aparecen los WhatsApp, los mensajes de Airbnb o Booking.com y los emails de los huéspedes.')}</p>
+            <p className="muted small">{filters.unread || filters.q ? t('Ninguna conversación con ese filtro.') : t('Todavía no hay mensajes. Aquí aparecen los WhatsApp, los mensajes de Airbnb o Booking.com y los emails de los huéspedes.')}</p>
           ) : (
             <ul>
               {conversations.map(c => (
@@ -98,7 +98,7 @@ function Thread({ c, back }: { c: Current; back: () => void }) {
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [c.thread.length])
   useEffect(() => { if (flash.success) f.reset('text', 'subject') }, [flash.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const send = () => f.post(`/mensajes/${r.id}`, { ...opts, onSuccess: () => f.reset('text', 'subject') })
+  const send = () => f.post(`/messages/${r.id}`, { ...opts, onSuccess: () => f.reset('text', 'subject') })
 
   return (
     <section className="msg-thread card">
@@ -111,8 +111,8 @@ function Thread({ c, back }: { c: Current; back: () => void }) {
           </small>
         </div>
         <span className="row gap">
-          <Link className="btn ghost sm" href={`/planning?reserva=${r.id}`}>{t('Abrir la reserva')}</Link>
-          <button type="button" className="btn ghost sm" onClick={() => router.post(`/mensajes/${r.id}/no-leido`)}>{t('Marcar como no leído')}</button>
+          <Link className="btn ghost sm" href={`/planning?reservation=${r.id}`}>{t('Abrir la reserva')}</Link>
+          <button type="button" className="btn ghost sm" onClick={() => router.post(`/messages/${r.id}/unread`)}>{t('Marcar como no leído')}</button>
         </span>
       </header>
 
@@ -149,7 +149,7 @@ function Thread({ c, back }: { c: Current; back: () => void }) {
           <div className="row gap wrap">
             <small className="muted">{t('Enviar una plantilla:')}</small>
             {c.wa_templates.map(k => (
-              <button key={k} type="button" className="btn ghost sm" onClick={() => router.post(`/reservas/${r.id}/whatsapp`, { kind: k }, opts)}>{GUEST_EMAIL_KINDS[k]}</button>
+              <button key={k} type="button" className="btn ghost sm" onClick={() => router.post(`/reservations/${r.id}/whatsapp`, { kind: k }, opts)}>{GUEST_EMAIL_KINDS[k]}</button>
             ))}
           </div>
         )}

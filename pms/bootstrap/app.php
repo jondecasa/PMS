@@ -24,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
         then: function () {
             // Certificados HTTPS bajo demanda (Docker): ¿es un dominio nuestro? Sin sesión ni cookies.
-            Route::get('_tls/permitido', TlsCheckController::class);
+            Route::get('_tls/allowed', TlsCheckController::class);
 
             // API interna entre directorio y celdas (alta de clientes).
             Route::prefix('internal')->middleware('api')->group(base_path('routes/internal.php'));
@@ -43,7 +43,10 @@ return Application::configure(basePath: dirname(__DIR__))
         }
         $middleware->web(append: [SetLocale::class, HandleInertiaRequests::class]);
         // Notificación de Redsys: la envía su servidor (sin sesión ni token CSRF); la protege su firma.
-        $middleware->validateCsrfTokens(except: ['pago/*/notificacion']);
+        // (pago/*/notificacion: la ruta antigua, para los pagos que se iniciaron con ella).
+        $middleware->validateCsrfTokens(except: ['pay/*/notification', 'pago/*/notificacion']);
+        // Rutas antiguas en español: redirección permanente a la nueva en inglés.
+        $middleware->prepend(\App\Http\Middleware\RedirectLegacyPaths::class);
         $middleware->alias([
             'tenant' => IdentifyTenant::class,
             'tenant.user' => EnsureUserBelongsToTenant::class,

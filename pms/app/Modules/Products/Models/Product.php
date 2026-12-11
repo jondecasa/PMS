@@ -47,7 +47,7 @@ class Product extends Model
     /** Dirección pública de la foto (el nombre cambia con cada foto: caché larga). */
     public function imageUrl(): ?string
     {
-        return $this->image ? "/producto-foto/{$this->id}/{$this->image}" : null;
+        return $this->image ? "/product-photo/{$this->id}/{$this->image}" : null;
     }
 
     public function imagePath(): ?string

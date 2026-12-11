@@ -38,20 +38,20 @@ class LocaleTest extends TestCase
     public function test_el_usuario_guarda_su_idioma_y_los_mensajes_salen_traducidos(): void
     {
         $user = $this->a['user'];
-        $this->actingAs($user)->post($this->url('/idioma'), ['locale' => 'en'])->assertRedirect();
+        $this->actingAs($user)->post($this->url('/language'), ['locale' => 'en'])->assertRedirect();
         $this->assertSame('en', $this->ctx()->run($this->a['tenant'], fn () => $user->fresh()->locale));
 
         // Mensajes del servidor en inglés, con su formato de importes.
         $r = $this->a['reservation'];
-        $this->post($this->url("/reservas/{$r->id}/cancelar"))->assertSessionHas('success', "Booking {$r->code} cancelled.");
-        $this->get($this->url('/configuracion'))->assertInertia(fn ($p) => $p
+        $this->post($this->url("/reservations/{$r->id}/cancel"))->assertSessionHas('success', "Booking {$r->code} cancelled.");
+        $this->get($this->url('/settings'))->assertInertia(fn ($p) => $p
             ->where('locale', 'en')
             ->where('roles.propietario.label', 'Owner'));
 
         // Validación en inglés.
-        $this->post($this->url('/configuracion/tipologias'), [])->assertSessionHasErrors(['name' => 'The name field is required.']);
+        $this->post($this->url('/settings/room-types'), [])->assertSessionHasErrors(['name' => 'The name field is required.']);
 
-        $this->post($this->url('/idioma'), ['locale' => 'de'])->assertSessionHasErrors('locale');
+        $this->post($this->url('/language'), ['locale' => 'de'])->assertSessionHasErrors('locale');
     }
 
     public function test_al_entrar_se_aplica_el_idioma_guardado(): void
@@ -59,12 +59,12 @@ class LocaleTest extends TestCase
         $this->ctx()->run($this->a['tenant'], fn () => $this->a['user']->forceFill(['locale' => 'en'])->save());
 
         $this->post($this->url('/login'), ['email' => $this->a['user']->email, 'password' => 'secret-pass']);
-        $this->get($this->url('/hoy'))->assertInertia(fn ($p) => $p->where('locale', 'en'));
+        $this->get($this->url('/today'))->assertInertia(fn ($p) => $p->where('locale', 'en'));
     }
 
     public function test_en_espanol_la_validacion_sale_en_espanol(): void
     {
-        $this->actingAs($this->a['user'])->post($this->url('/configuracion/tipologias'), [])
+        $this->actingAs($this->a['user'])->post($this->url('/settings/room-types'), [])
             ->assertSessionHasErrors(['name' => 'Falta el nombre.']);
     }
 

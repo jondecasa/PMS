@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { lazy, t } from '../i18n'
 
 /**
- * Secciones de Configuración. La portada (/configuracion) las muestra como
- * tarjetas con icono; cada una se abre en /configuracion?tab=… salvo «Precios»
+ * Secciones de Configuración. La portada (/settings) las muestra como
+ * tarjetas con icono; cada una se abre en /settings?tab=… salvo «Precios»
  * (temporadas, tarifas, costes y calendario), que tiene sus propias páginas.
  */
 export const TAB_LABEL = lazy({
@@ -39,7 +39,18 @@ const GROUPS: [keyof typeof GROUP_LABEL, SettingsTab[]][] = [
   ['empresa', ['sociedades', 'equipo', 'cobros', 'suscripcion']],
 ]
 
-export const settingsHref = (k: SettingsTab) => (k === 'precios' ? '/configuracion/precios' : `/configuracion?tab=${k}`)
+/** Nombre de cada sección en la URL (?tab=…), en inglés. */
+export const TAB_SLUG: Record<SettingsTab, string> = {
+  alojamientos: 'properties', precios: 'prices', tarifas: 'rate-plans', productos: 'products', tasa: 'tourist-tax', canales: 'channels',
+  emails: 'mail', club: 'club', encuestas: 'surveys', whatsapp: 'whatsapp', web: 'booking-engine', sociedades: 'companies', equipo: 'team',
+  cobros: 'payments', suscripcion: 'subscription',
+}
+
+/** Sección de un ?tab= (en inglés o, de enlaces antiguos, en español). */
+export const tabFromSlug = (slug: string | null): SettingsTab | null =>
+  (Object.keys(TAB_SLUG) as SettingsTab[]).find(k => TAB_SLUG[k] === slug || k === slug) ?? null
+
+export const settingsHref = (k: SettingsTab) => (k === 'precios' ? '/settings/prices' : `/settings?tab=${TAB_SLUG[k]}`)
 
 /** Iconos de trazo (24×24), con el color del texto. */
 const PATHS: Record<SettingsTab, ReactNode> = {
@@ -93,7 +104,7 @@ export function SettingsCards() {
 export default function SettingsTabs({ current }: { current: SettingsTab }) {
   return (
     <div className="set-crumb">
-      <Link href="/configuracion" className="btn ghost sm">← {t('Configuración')}</Link>
+      <Link href="/settings" className="btn ghost sm">← {t('Configuración')}</Link>
       <span className="set-current"><SettingsIcon tab={current} />{TAB_LABEL[current]}</span>
     </div>
   )

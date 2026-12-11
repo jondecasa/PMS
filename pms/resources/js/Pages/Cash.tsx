@@ -52,7 +52,7 @@ export default function Cash(p: Props) {
                   <td className="num">{eur(s.expected_cash ?? 0)}</td>
                   <td className="num">{eur(s.counted_cash ?? 0)}</td>
                   <td className="num"><Diff v={num(s.difference ?? '0')} /></td>
-                  <td><Link href={`/caja?turno=${s.id}`}>{t('Ver')}</Link></td>
+                  <td><Link href={`/cash?shift=${s.id}`}>{t('Ver')}</Link></td>
                 </tr>
               ))}
             </tbody>
@@ -64,7 +64,7 @@ export default function Cash(p: Props) {
             <h3>{t('Ajustes de caja')}</h3>
             {p.properties.map(x => (
               <label key={x.id} className="check">
-                <input type="checkbox" checked={x.require_cash_shift} onChange={e => router.put(`/caja/ajustes/${x.id}`, { require_cash_shift: e.target.checked }, opts)} />
+                <input type="checkbox" checked={x.require_cash_shift} onChange={e => router.put(`/cash/settings/${x.id}`, { require_cash_shift: e.target.checked }, opts)} />
                 {p.properties.length > 1 ? `${x.name}: ` : ''}{t('Para cobrar en efectivo hay que tener la caja abierta')}
               </label>
             ))}
@@ -84,7 +84,7 @@ function OpenForm({ properties, selected, multi }: { properties: PropertyRow[]; 
   const first = properties.find(x => x.id === selected) ?? properties[0]
   const f = useForm({ property_id: first.id, opening_float: first.suggested_float })
   return (
-    <form className="panel-form inline" onSubmit={e => { e.preventDefault(); f.transform(d => ({ ...d, opening_float: d.opening_float.replace(',', '.') })); f.post('/caja/abrir', opts) }}>
+    <form className="panel-form inline" onSubmit={e => { e.preventDefault(); f.transform(d => ({ ...d, opening_float: d.opening_float.replace(',', '.') })); f.post('/cash/open', opts) }}>
       <h3>{t('Abrir caja')}{multi && properties.length === 1 ? ` · ${properties[0].name}` : ''}</h3>
       <div className="row gap wrap">
         {properties.length > 1 && (
@@ -184,7 +184,7 @@ function MovementForm({ shiftId }: { shiftId: string }) {
     <form className="row gap wrap cash-move" onSubmit={e => {
       e.preventDefault()
       f.transform(d => ({ ...d, amount: d.amount.replace(',', '.') }))
-      f.post(`/caja/${shiftId}/movimientos`, { ...opts, onSuccess: () => f.reset('amount', 'concept') })
+      f.post(`/cash/${shiftId}/movements`, { ...opts, onSuccess: () => f.reset('amount', 'concept') })
     }}>
       <select value={f.data.type} onChange={e => f.setData('type', e.target.value)} aria-label={t('Tipo')}>
         <option value="out">{t('Salida')}</option>
@@ -216,7 +216,7 @@ function CloseForm({ s, denominations, onCancel }: { s: Shift; denominations: st
   const submit = async () => {
     if (diff !== 0 && !(await confirmDialog(t('Hay un descuadre de :amount. ¿Cerrar la caja igualmente?', { amount: eur(diff) }), { title: t('La caja no cuadra'), confirm: t('Cerrar con descuadre'), cancel: t('Volver a contar'), danger: true }))) return
     setBusy(true)
-    router.post(`/caja/${s.id}/cerrar`, {
+    router.post(`/cash/${s.id}/close`, {
       ...(byCount ? { count_detail: Object.fromEntries(Object.entries(detail).filter(([, v]) => parseInt(v, 10) > 0).map(([k, v]) => [k, parseInt(v, 10)])) } : { counted_cash: String(counted) }),
       counted_card: cardTotal.trim() ? String(num(cardTotal)) : null, notes: notes.trim() || null,
     }, { ...opts, onFinish: () => setBusy(false) })
@@ -271,7 +271,7 @@ function ZReport({ s, methods, denominations }: { s: Shift; methods: Record<stri
   const sum = s.summary!
   const closed = !!s.closed_at
   return (
-    <Layout title={t('Informe de caja')} actions={<><Link className="btn ghost no-print" href="/caja">{t('Volver a la caja')}</Link><button className="btn primary no-print" onClick={() => window.print()}>{t('Imprimir')}</button></>}>
+    <Layout title={t('Informe de caja')} actions={<><Link className="btn ghost no-print" href="/cash">{t('Volver a la caja')}</Link><button className="btn primary no-print" onClick={() => window.print()}>{t('Imprimir')}</button></>}>
       <section className="settings cash-z">
         <h2>{t('Informe de caja (Z)')} · {s.property}</h2>
         <p className="muted">{t(':user · abierta :from', { user: s.user ?? '', from: when(s.opened_at) })}{closed ? ` · ${t('cerrada :to por :name', { to: when(s.closed_at!), name: s.closer ?? '' })}` : ` · ${t('todavía abierta')}`}</p>

@@ -103,7 +103,7 @@ function Today({ stats, arrivals, departures, in_house, units, joint }: Props & 
                   className={`hk-tile ${u.housekeeping_status}`}
                   title={t('Pulsa para cambiar el estado')}
                   disabled={!can('housekeeping')}
-                  onClick={() => router.patch(`/unidades/${u.id}/limpieza`, { status: NEXT_HK[u.housekeeping_status] }, { preserveScroll: true, preserveState: true })}
+                  onClick={() => router.patch(`/units/${u.id}/housekeeping`, { status: NEXT_HK[u.housekeeping_status] }, { preserveScroll: true, preserveState: true })}
                 >
                   <b>{u.name}</b>
                   <small>{HK_LABEL[u.housekeeping_status]} · {u.type}</small>

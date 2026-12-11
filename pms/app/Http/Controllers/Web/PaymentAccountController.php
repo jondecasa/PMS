@@ -24,7 +24,7 @@ class PaymentAccountController extends Controller
 
     public function connectStripe(Request $request, LegalEntity $entity): Response
     {
-        return $this->stripe($request, $entity, null, "/configuracion/cobros/{$entity->id}");
+        return $this->stripe($request, $entity, null, "/settings/payments/{$entity->id}");
     }
 
     public function stripeReturn(LegalEntity $entity): RedirectResponse
@@ -48,7 +48,7 @@ class PaymentAccountController extends Controller
 
     public function connectStripeForProperty(Request $request, Property $property): Response
     {
-        return $this->stripe($request, $this->entityOf($property), $property, "/configuracion/cobros/alojamiento/{$property->id}");
+        return $this->stripe($request, $this->entityOf($property), $property, "/settings/payments/property/{$property->id}");
     }
 
     public function stripeReturnForProperty(Property $property): RedirectResponse
@@ -78,7 +78,7 @@ class PaymentAccountController extends Controller
 
     private function stripe(Request $request, LegalEntity $entity, ?Property $property, string $base): Response
     {
-        return Inertia::location($this->accounts->startStripe($entity, $property, $request->user()->email, url("{$base}/stripe/vuelta"), url("{$base}/stripe")));
+        return Inertia::location($this->accounts->startStripe($entity, $property, $request->user()->email, url("{$base}/stripe/return"), url("{$base}/stripe")));
     }
 
     private function afterStripe(LegalEntity $entity, ?Property $property): RedirectResponse
@@ -87,7 +87,7 @@ class PaymentAccountController extends Controller
         $account = $this->accounts->refreshStripe($account);
         $who = $property?->name ?? $entity->name;
 
-        return redirect('/configuracion?tab=cobros')->with($account->isActive() ? 'success' : 'error', $account->isActive()
+        return redirect('/settings?tab=payments')->with($account->isActive() ? 'success' : 'error', $account->isActive()
             ? "Stripe conectado: {$who} ya puede cobrar con tarjeta."
             : 'Stripe aún no permite cobrar con esta cuenta: completa el alta en Stripe.');
     }

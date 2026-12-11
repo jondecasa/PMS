@@ -21,7 +21,7 @@ class LegalTest extends TestCase
     {
         $this->owner();
 
-        $this->get(self::URL.'/aviso-legal')->assertOk()->assertInertia(fn ($p) => $p->component('Central/Legal')
+        $this->get(self::URL.'/legal-notice')->assertOk()->assertInertia(fn ($p) => $p->component('Central/Legal')
             ->where('page', 'notice')
             ->where('info.name', 'Kaku Software SL')
             ->where('info.tax_id', 'B12345678')
@@ -34,7 +34,7 @@ class LegalTest extends TestCase
         $this->owner();
         config(['legal.lead_retention_months' => 6, 'session.lifetime' => 90]);
 
-        $this->get(self::URL.'/privacidad')->assertOk()->assertInertia(fn ($p) => $p->component('Central/Legal')
+        $this->get(self::URL.'/privacy')->assertOk()->assertInertia(fn ($p) => $p->component('Central/Legal')
             ->where('page', 'privacy')
             ->where('retention_months', 6)
             ->where('session_minutes', 90)
@@ -49,7 +49,7 @@ class LegalTest extends TestCase
             'sales.email' => null, 'billing.issuer.tenant' => 'no-existe',
         ]);
 
-        $this->get(self::URL.'/aviso-legal')->assertOk()->assertInertia(fn ($p) => $p
+        $this->get(self::URL.'/legal-notice')->assertOk()->assertInertia(fn ($p) => $p
             ->where('info.name', null)
             ->where('info.missing', ['name', 'tax_id', 'address', 'email']));
     }
@@ -58,7 +58,7 @@ class LegalTest extends TestCase
     {
         config(['legal.name' => 'PENDIENTE - Empresa del PMS SL', 'legal.tax_id' => 'B00000000', 'legal.address' => 'Calle 1', 'legal.email' => 'a@b.test']);
 
-        $this->get(self::URL.'/privacidad')->assertInertia(fn ($p) => $p->where('info.missing', ['name', 'tax_id']));
+        $this->get(self::URL.'/privacy')->assertInertia(fn ($p) => $p->where('info.missing', ['name', 'tax_id']));
     }
 
     public function test_la_portada_lleva_el_responsable_bajo_el_formulario(): void

@@ -42,18 +42,18 @@ export default function PlatformPriceLists({ price_lists }: { price_lists: Price
   const errors = f.errors as Record<string, string | undefined>
 
   const act = (version: string, fn: () => void) => { setBusy(version); fn() }
-  const makeCurrent = (v: string) => act(v, () => router.put(`/plataforma/tarifas/${encodeURIComponent(v)}/vigente`, {}, { preserveScroll: true, onFinish: () => setBusy(null) }))
-  const remove = (v: string) => act(v, () => router.delete(`/plataforma/tarifas/${encodeURIComponent(v)}`, { preserveScroll: true, onFinish: () => setBusy(null) }))
+  const makeCurrent = (v: string) => act(v, () => router.put(`/platform/price-lists/${encodeURIComponent(v)}/current`, {}, { preserveScroll: true, onFinish: () => setBusy(null) }))
+  const remove = (v: string) => act(v, () => router.delete(`/platform/price-lists/${encodeURIComponent(v)}`, { preserveScroll: true, onFinish: () => setBusy(null) }))
 
   const setTier = (i: number, key: 'up_to' | 'price', value: string) => f.setData('tiers', f.data.tiers.map((tr, j) => (j === i ? { ...tr, [key]: value } : tr)))
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     f.transform(d => ({ ...d, tiers: d.tiers.map(tr => ({ up_to: tr.up_to === '' ? null : tr.up_to, price: tr.price })) }))
-    f.post('/plataforma/tarifas', { preserveScroll: true, onSuccess: () => { setCreating(false); f.reset('version', 'name') } })
+    f.post('/platform/price-lists', { preserveScroll: true, onSuccess: () => { setCreating(false); f.reset('version', 'name') } })
   }
 
   return (
-    <Layout title={t('Tarifas')} actions={<Link href="/plataforma" className="btn ghost">← {t('Clientes')}</Link>}>
+    <Layout title={t('Tarifas')} actions={<Link href="/platform" className="btn ghost">← {t('Clientes')}</Link>}>
       <section className="settings wide">
         <p className="muted">{t('Los clientes nuevos contratan con la tarifa vigente y cada cliente conserva la suya aunque cambie la vigente. Una tarifa no se edita: para cambiar precios, crea otra y hazla vigente.')}</p>
         <div className="row gap">

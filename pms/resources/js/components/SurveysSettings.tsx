@@ -36,7 +36,7 @@ export default function SurveysSettings({ data }: { data: SurveysData }) {
         </div>
       )}
       {!p.email_enabled && (
-        <p className="channel-notice">{t('El email de la encuesta está desactivado en este alojamiento.')} <Link href="/configuracion?tab=emails">{t('Actívalo en Correo → Plantillas → Encuesta de satisfacción')}</Link></p>
+        <p className="channel-notice">{t('El email de la encuesta está desactivado en este alojamiento.')} <Link href="/settings?tab=emails">{t('Actívalo en Correo → Plantillas → Encuesta de satisfacción')}</Link></p>
       )}
       <ResultsCard key={`r-${p.id}`} p={p} />
       <Questions key={`q-${p.id}`} p={p} />
@@ -51,7 +51,7 @@ function ResultsCard({ p }: { p: PropertySurvey }) {
   const [open, setOpen] = useState<string | null>(null)
   useEffect(() => {
     let live = true
-    getJson<Results>(`/configuracion/encuestas/${p.id}/resultados?days=${days}`).then(r => live && setRes(r)).catch(() => live && setRes(null))
+    getJson<Results>(`/settings/surveys/${p.id}/results?days=${days}`).then(r => live && setRes(r)).catch(() => live && setRes(null))
     return () => { live = false }
   }, [p.id, days])
 
@@ -117,7 +117,7 @@ function Questions({ p }: { p: PropertySurvey }) {
   const move = (i: number, d: -1 | 1) => {
     const ids = p.questions.map(q => q.id)
     ;[ids[i], ids[i + d]] = [ids[i + d], ids[i]]
-    router.put(`/configuracion/encuestas/${p.id}/preguntas/orden`, { ids }, opts)
+    router.put(`/settings/surveys/${p.id}/questions/order`, { ids }, opts)
   }
   const active = p.questions.filter(q => q.active).length
 
@@ -129,7 +129,7 @@ function Questions({ p }: { p: PropertySurvey }) {
           <QuestionRow key={q.id} p={p} q={q} first={i === 0} last={i === p.questions.length - 1} onMove={d => move(i, d)} />
         ))}
       </ul>
-      <form className="row gap wrap" onSubmit={e => { e.preventDefault(); add.post(`/configuracion/encuestas/${p.id}/preguntas`, { ...opts, onSuccess: () => add.reset() }) }}>
+      <form className="row gap wrap" onSubmit={e => { e.preventDefault(); add.post(`/settings/surveys/${p.id}/questions`, { ...opts, onSuccess: () => add.reset() }) }}>
         <input value={add.data.text} onChange={e => add.setData('text', e.target.value)} placeholder={t('Nueva pregunta (p. ej. «Desayuno»)')} aria-label={t('Nueva pregunta')} maxLength={200} style={{ flex: 2, minWidth: 200 }} />
         <input value={add.data.text_en} onChange={e => add.setData('text_en', e.target.value)} placeholder={t('En inglés (opcional)')} aria-label={t('En inglés (opcional)')} maxLength={200} style={{ flex: 1, minWidth: 160 }} />
         <button className="btn primary" disabled={add.processing || !add.data.text.trim()}>{t('Añadir')}</button>
@@ -142,7 +142,7 @@ function Questions({ p }: { p: PropertySurvey }) {
 function QuestionRow({ p, q, first, last, onMove }: { p: PropertySurvey; q: Question; first: boolean; last: boolean; onMove: (d: -1 | 1) => void }) {
   const f = useForm({ text: q.text, text_en: q.text_en ?? '' })
   const [sure, setSure] = useState(false)
-  const url = `/configuracion/encuestas/${p.id}/preguntas/${q.id}`
+  const url = `/settings/surveys/${p.id}/questions/${q.id}`
   return (
     <li className={q.active ? '' : 'off'}>
       <form className="row gap wrap" onSubmit={e => { e.preventDefault(); f.put(url, opts) }}>

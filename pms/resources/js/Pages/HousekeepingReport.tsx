@@ -29,7 +29,7 @@ export default function HousekeepingReport({ today, date, rows, tasks }: { today
   const { user_properties, selected_property } = usePage<Shared>().props
   const joint = !selected_property && user_properties.length > 1
   const future = date > today
-  const go = (fecha: string) => router.get('/limpieza/parte', fecha !== today ? { fecha } : {}, { preserveScroll: true })
+  const go = (fecha: string) => router.get('/housekeeping/report', fecha !== today ? { date: fecha } : {}, { preserveScroll: true })
   const groups = rows.reduce<Record<string, Row[]>>((acc, r) => ((acc[r.property] ??= []).push(r), acc), {})
   const count = (f: (r: Row) => boolean) => rows.filter(f).length
   const summary = [
@@ -46,7 +46,7 @@ export default function HousekeepingReport({ today, date, rows, tasks }: { today
       title={t('Parte de gobernanta')}
       actions={
         <div className="row gap no-print hk-report-actions">
-          <Link href="/limpieza" className="btn ghost">{t('Tablero')}</Link>
+          <Link href="/housekeeping" className="btn ghost">{t('Tablero')}</Link>
           <button className="btn ghost small" onClick={() => go(shift(date, -1))} aria-label={t('Día anterior')}>‹</button>
           <input type="date" value={date} onChange={e => e.target.value && go(e.target.value)} aria-label={t('Día del parte')} />
           <button className="btn ghost small" onClick={() => go(shift(date, 1))} aria-label={t('Día siguiente')}>›</button>
@@ -95,10 +95,10 @@ function ReportRow({ r, date, tasks, future }: { r: Row; date: string; tasks: Re
   const [note, setNote] = useState(r.note ?? '')
   const save = (planned_time: string, text: string) => {
     if (planned_time === (r.planned_time ?? '') && text === (r.note ?? '')) return
-    router.put(`/limpieza/parte/${r.id}/nota`, { date, planned_time: planned_time || null, note: text || null }, { preserveScroll: true, preserveState: true })
+    router.put(`/housekeeping/report/${r.id}/note`, { date, planned_time: planned_time || null, note: text || null }, { preserveScroll: true, preserveState: true })
   }
   const toggle = (task: string, done: boolean) =>
-    router.put(`/limpieza/parte/${r.id}/tarea`, { date, task, done }, { preserveScroll: true, preserveState: true })
+    router.put(`/housekeeping/report/${r.id}/task`, { date, task, done }, { preserveScroll: true, preserveState: true })
 
   return (
     <tr className={`st-${r.state}`}>

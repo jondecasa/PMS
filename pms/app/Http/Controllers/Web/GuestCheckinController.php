@@ -92,6 +92,6 @@ class GuestCheckinController extends Controller
             throw ValidationException::withMessages(['pay' => __('Ahora no se puede pagar online: lo harás en recepción al llegar.')]);
         }
 
-        return Inertia::location(url("/pago/{$payToken}"));
+        return Inertia::location(url("/pay/{$payToken}"));
     }
 }

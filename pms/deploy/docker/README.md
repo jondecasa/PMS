@@ -28,7 +28,7 @@ pre.tudominio.com      A   <IP>
 *.pre.tudominio.com    A   <IP>
 ```
 
-No hace falta certificado comodín. Kaku pide uno a Let's Encrypt por cada subdominio la primera vez que alguien entra, y solo si es el dominio central o el de un cliente que existe (lo comprueba `/_tls/permitido`). La primera visita a cada subdominio tarda unos segundos más.
+No hace falta certificado comodín. Kaku pide uno a Let's Encrypt por cada subdominio la primera vez que alguien entra, y solo si es el dominio central o el de un cliente que existe (lo comprueba `/_tls/allowed`). La primera visita a cada subdominio tarda unos segundos más.
 
 ## 3. Código y `.env`
 

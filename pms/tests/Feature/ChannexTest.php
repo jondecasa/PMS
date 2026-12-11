@@ -238,25 +238,25 @@ class ChannexTest extends TestCase
         $url = fn (string $path, string $slug = 'a') => "http://{$slug}.pms.test{$path}";
         $pid = $this->a['property']->id;
 
-        $this->actingAs($this->a['user'])->post($url("/configuracion/canales/{$pid}"))->assertRedirect()->assertSessionHas('success');
-        $this->actingAs($this->a['user'])->post($url("/configuracion/canales/{$pid}/simular"), ['action' => 'new', 'ota' => 'Airbnb'])->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->post($url("/settings/channels/{$pid}"))->assertRedirect()->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->post($url("/settings/channels/{$pid}/simulate"), ['action' => 'new', 'ota' => 'Airbnb'])->assertSessionHas('success');
         $this->in(fn () => $this->assertSame(1, Reservation::where('channel', 'airbnb')->whereNotNull('channel_booking_id')->count()));
-        $this->actingAs($this->a['user'])->post($url("/configuracion/canales/{$pid}/simular"), ['action' => 'cancel'])->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->post($url("/settings/channels/{$pid}/simulate"), ['action' => 'cancel'])->assertSessionHas('success');
         $this->in(fn () => $this->assertSame('cancelled', Reservation::where('channel', 'airbnb')->whereNotNull('channel_booking_id')->sole()->status));
 
-        $this->actingAs($this->a['user'])->get($url('/configuracion'))->assertOk()
+        $this->actingAs($this->a['user'])->get($url('/settings'))->assertOk()
             ->assertInertia(fn ($p) => $p->where('channels.simulated', true)->where('channels.properties.0.connection.active', true)->has('channels.properties.0.events', 7)); // conexión, 2 envíos, alta, envío, cancelación, envío
 
         // Pausa: no se apunta nada.
-        $this->actingAs($this->a['user'])->put($url("/configuracion/canales/{$pid}/activa"), ['active' => false])->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->put($url("/settings/channels/{$pid}/active"), ['active' => false])->assertSessionHas('success');
         $this->in(fn () => ChannelPending::query()->delete());
         $this->in(fn () => app(CreateReservation::class)->handle(['unit_id' => $this->a['units'][1]->id, 'arrival' => '2027-02-10', 'departure' => '2027-02-11', 'holder_name' => 'X']));
         $this->in(fn () => $this->assertSame(0, ChannelPending::count()));
 
         // Otro cliente no ve ni toca este alojamiento.
-        $this->actingAs($b['user'])->post($url("/configuracion/canales/{$pid}", 'b'))->assertNotFound();
+        $this->actingAs($b['user'])->post($url("/settings/channels/{$pid}", 'b'))->assertNotFound();
 
-        $this->actingAs($this->a['user'])->delete($url("/configuracion/canales/{$pid}"))->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->delete($url("/settings/channels/{$pid}"))->assertSessionHas('success');
         $this->in(fn () => $this->assertSame(0, ChannelConnection::count() + ChannelMapping::count()));
         $this->assertSame(0, DB::connection('directory')->table('channex_properties')->count());
     }

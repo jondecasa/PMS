@@ -52,7 +52,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
     if (picked || q.length < 2) { setFound([]); return }
     let live = true
     const timer = setTimeout(() => {
-      getJson<Found[]>(`/clientes/buscar?${new URLSearchParams({ q })}`).then(r => live && setFound(r)).catch(() => live && setFound([]))
+      getJson<Found[]>(`/customers/search?${new URLSearchParams({ q })}`).then(r => live && setFound(r)).catch(() => live && setFound([]))
     }, 200)
     return () => { live = false; clearTimeout(timer) }
   }, [data.holder_name, picked])
@@ -75,7 +75,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
     const q = new URLSearchParams({ unit_id: data.unit_id, arrival: data.arrival, departure: data.departure, adults: String(data.adults), children: String(data.children), channel: data.channel })
     let live = true
     const timer = setTimeout(() => {
-      getJson<{ plans: PlanQuote[] }>(`/presupuesto?${q}`).then(r => {
+      getJson<{ plans: PlanQuote[] }>(`/quote?${q}`).then(r => {
         if (!live) return
         setPlans(r.plans)
         if (!r.plans.some(p => p.id === data.rate_plan_id)) setData('rate_plan_id', r.plans.find(p => p.is_default)?.id ?? r.plans[0]?.id ?? '')
@@ -92,7 +92,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
   useEffect(() => {
     let live = true
     const timer = setTimeout(() => {
-      getJson<{ free: string[] }>(`/unidades-libres?${new URLSearchParams({ arrival: data.arrival, departure: data.departure })}`)
+      getJson<{ free: string[] }>(`/free-units?${new URLSearchParams({ arrival: data.arrival, departure: data.departure })}`)
         .then(r => {
           if (!live) return
           setFree(r.free)
@@ -116,7 +116,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
 
   const save = (e: React.FormEvent) => {
     e.preventDefault()
-    form.post('/reservas', { preserveScroll: true, preserveState: true })
+    form.post('/reservations', { preserveScroll: true, preserveState: true })
   }
 
   return (

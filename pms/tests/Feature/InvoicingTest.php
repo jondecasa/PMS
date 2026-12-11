@@ -54,7 +54,7 @@ class InvoicingTest extends TestCase
         $this->as(fn () => app(Folio::class)->addCharge($r, ['category' => 'parking', 'concept' => 'Parking', 'quantity' => 2, 'unit_price' => 12.10], null));
 
         $this->actingAs($this->a['user'])
-            ->post($this->url("/reservas/{$r->id}/facturar"), ['type' => 'F2'])
+            ->post($this->url("/reservations/{$r->id}/invoice"), ['type' => 'F2'])
             ->assertSessionHas('invoice');
 
         $this->as(function () use ($r) {
@@ -123,13 +123,13 @@ class InvoicingTest extends TestCase
     public function test_la_ficha_ofrece_facturar_y_despues_muestra_la_factura(): void
     {
         $r = $this->a['reservation'];
-        $this->actingAs($this->a['user'])->getJson($this->url("/reservas/{$r->id}"))
+        $this->actingAs($this->a['user'])->getJson($this->url("/reservations/{$r->id}"))
             ->assertJsonPath('can_invoice', true)
             ->assertJsonPath('invoice', null);
 
-        $this->post($this->url("/reservas/{$r->id}/facturar"), ['type' => 'F2']);
+        $this->post($this->url("/reservations/{$r->id}/invoice"), ['type' => 'F2']);
 
-        $this->getJson($this->url("/reservas/{$r->id}"))
+        $this->getJson($this->url("/reservations/{$r->id}"))
             ->assertJsonPath('can_invoice', false)
             ->assertJsonPath('folio_open', false)
             ->assertJsonPath('invoice.number', 'S'.now()->year.'-000001')
@@ -141,15 +141,15 @@ class InvoicingTest extends TestCase
         $inv = app(Invoicing::class);
         $r = $this->a['reservation'];
 
-        $this->actingAs($this->a['user'])->post($this->url("/reservas/{$r->id}/facturar"), ['type' => 'F1'])
+        $this->actingAs($this->a['user'])->post($this->url("/reservations/{$r->id}/invoice"), ['type' => 'F1'])
             ->assertSessionHasErrors(['customer_name', 'customer_tax_id']);
 
         $this->as(fn () => $inv->issueForReservation($r, 'F2', [], null));
-        $this->post($this->url("/reservas/{$r->id}/facturar"), ['type' => 'F2'])->assertSessionHas('error');
+        $this->post($this->url("/reservations/{$r->id}/invoice"), ['type' => 'F2'])->assertSessionHas('error');
 
         // Más de 3.000 €: no cabe simplificada.
         $big = $this->reservation(1, '2027-07-01', 30);
-        $this->post($this->url("/reservas/{$big->id}/facturar"), ['type' => 'F2'])
+        $this->post($this->url("/reservations/{$big->id}/invoice"), ['type' => 'F2'])
             ->assertSessionHas('error', 'La factura simplificada no puede superar 3.000 €: emite una factura completa.');
     }
 
@@ -159,7 +159,7 @@ class InvoicingTest extends TestCase
         $this->as(fn () => app(Invoicing::class)->issueForReservation($r, 'F2', [], null));
 
         $this->actingAs($this->a['user'])
-            ->post($this->url("/reservas/{$r->id}/cargos"), ['category' => 'otros', 'concept' => 'Tarde', 'quantity' => 1, 'unit_price' => 5])
+            ->post($this->url("/reservations/{$r->id}/charges"), ['category' => 'otros', 'concept' => 'Tarde', 'quantity' => 1, 'unit_price' => 5])
             ->assertSessionHas('error');
     }
 
@@ -170,7 +170,7 @@ class InvoicingTest extends TestCase
         $orig = $this->as(fn () => $inv->issueForReservation($r, 'F2', [], null));
 
         $this->actingAs($this->a['user'])
-            ->post($this->url("/facturas/{$orig->id}/rectificar"), ['reason' => 'El cliente pide factura completa'])
+            ->post($this->url("/invoices/{$orig->id}/rectify"), ['reason' => 'El cliente pide factura completa'])
             ->assertRedirect();
 
         $this->as(function () use ($orig, $r) {
@@ -183,7 +183,7 @@ class InvoicingTest extends TestCase
             $this->assertStringContainsString("<sum1:NumSerieFactura>{$orig->number}</sum1:NumSerieFactura>", $rect->altaRecord->xml);
         });
 
-        $this->post($this->url("/reservas/{$r->id}/facturar"), [
+        $this->post($this->url("/reservations/{$r->id}/invoice"), [
             'type' => 'F1', 'customer_name' => 'Lucía Martín', 'customer_tax_id' => '48213765K',
         ])->assertSessionHas('invoice');
         $this->as(fn () => $this->assertSame(3, VerifactuRecord::count()));
@@ -194,7 +194,7 @@ class InvoicingTest extends TestCase
         $inv = app(Invoicing::class);
         $orig = $this->as(fn () => $inv->issueForReservation($this->a['reservation'], 'F2', [], null));
 
-        $this->actingAs($this->a['user'])->post($this->url("/facturas/{$orig->id}/anular"), ['reason' => 'Emitida por error'])->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->post($this->url("/invoices/{$orig->id}/void"), ['reason' => 'Emitida por error'])->assertSessionHas('success');
 
         $this->as(function () use ($orig) {
             $rec = VerifactuRecord::where('kind', 'anulacion')->first();
@@ -205,7 +205,7 @@ class InvoicingTest extends TestCase
             $this->assertNull($this->a['reservation']->fresh()->invoice_id);
             $this->assertSame([], app(Chain::class)->verify($orig->legalEntity));
         });
-        $this->post($this->url("/facturas/{$orig->id}/anular"), ['reason' => 'Otra vez'])->assertSessionHas('error');
+        $this->post($this->url("/invoices/{$orig->id}/void"), ['reason' => 'Otra vez'])->assertSessionHas('error');
     }
 
     public function test_facturas_y_registros_son_inmutables(): void
@@ -245,7 +245,7 @@ class InvoicingTest extends TestCase
         $this->assertStringContainsString('fecha='.now()->format('d-m-Y'), $url);
         $this->assertStringContainsString('importe=300.00', $url);
 
-        $this->actingAs($this->a['user'])->get($this->url("/facturas/{$orig->id}"))
+        $this->actingAs($this->a['user'])->get($this->url("/invoices/{$orig->id}"))
             ->assertOk()
             ->assertInertia(fn (Assert $p) => $p->component('InvoiceView')->where('invoice.number', $orig->number)->where('qr_url', $url)->has('invoice.breakdown', 1));
     }
@@ -256,10 +256,10 @@ class InvoicingTest extends TestCase
         $b = $this->makeTenantWithData('b');
         $restricted = $this->as(fn () => User::create(['name' => 'Sin acceso', 'email' => 'x@a.test', 'password' => 'secret-pass']));
 
-        $this->actingAs($b['user'])->get("http://b.pms.test/facturas/{$orig->id}")->assertNotFound();
-        $this->actingAs($restricted)->get($this->url("/facturas/{$orig->id}"))->assertNotFound();
-        $this->actingAs($restricted)->get($this->url('/facturas'))->assertInertia(fn (Assert $p) => $p->has('invoices', 0));
-        $this->actingAs($this->a['user'])->get($this->url('/facturas'))
+        $this->actingAs($b['user'])->get("http://b.pms.test/invoices/{$orig->id}")->assertNotFound();
+        $this->actingAs($restricted)->get($this->url("/invoices/{$orig->id}"))->assertNotFound();
+        $this->actingAs($restricted)->get($this->url('/invoices'))->assertInertia(fn (Assert $p) => $p->has('invoices', 0));
+        $this->actingAs($this->a['user'])->get($this->url('/invoices'))
             ->assertInertia(fn (Assert $p) => $p->has('invoices', 1)->where('chains.0.errors', []));
     }
 

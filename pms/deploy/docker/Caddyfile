@@ -8,7 +8,7 @@
 	frankenphp
 	email {$ACME_EMAIL}
 	on_demand_tls {
-		ask http://127.0.0.1:8081/_tls/permitido
+		ask http://127.0.0.1:8081/_tls/allowed
 	}
 }
 

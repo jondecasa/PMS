@@ -40,7 +40,7 @@ class RolesPermissionsTest extends TestCase
 
     public function test_cada_rol_entra_en_su_pagina_de_inicio(): void
     {
-        $expected = ['propietario' => '/hoy', 'gerente' => '/hoy', 'recepcion' => '/hoy', 'limpieza' => '/limpieza', 'contabilidad' => '/facturas'];
+        $expected = ['propietario' => '/today', 'gerente' => '/today', 'recepcion' => '/today', 'limpieza' => '/housekeeping', 'contabilidad' => '/invoices'];
         foreach ($expected as $role => $home) {
             $this->post($this->url('/login'), ['email' => $this->u[$role]->email, 'password' => 'secret-pass'])
                 ->assertRedirect($this->url($home));
@@ -52,19 +52,19 @@ class RolesPermissionsTest extends TestCase
     {
         $this->actingAs($this->u['limpieza']);
 
-        $this->get($this->url('/hoy'))->assertForbidden();
+        $this->get($this->url('/today'))->assertForbidden();
         $this->get($this->url('/planning'))->assertForbidden();
-        $this->getJson($this->url("/reservas/{$this->today->id}"))->assertForbidden();
-        $this->get($this->url('/facturas'))->assertForbidden();
+        $this->getJson($this->url("/reservations/{$this->today->id}"))->assertForbidden();
+        $this->get($this->url('/invoices'))->assertForbidden();
 
-        $res = $this->get($this->url('/limpieza'))->assertOk()
+        $res = $this->get($this->url('/housekeeping'))->assertOk()
             ->assertInertia(fn (Assert $p) => $p->component('Housekeeping')->has('units', 2)
                 ->where('units.1.arrival_today', true)
                 ->where('auth.permissions', ['housekeeping']));
         $this->assertStringNotContainsString('Lucía', $res->getContent());
         $this->assertStringNotContainsString('Titular a', $res->getContent());
 
-        $this->patch($this->url("/unidades/{$this->a['units'][0]->id}/limpieza"), ['status' => 'dirty'])->assertRedirect();
+        $this->patch($this->url("/units/{$this->a['units'][0]->id}/housekeeping"), ['status' => 'dirty'])->assertRedirect();
     }
 
     public function test_recepcion_opera_pero_no_rectifica_ni_anula_facturas(): void
@@ -72,15 +72,15 @@ class RolesPermissionsTest extends TestCase
         $this->actingAs($this->u['recepcion']);
         $r = $this->a['reservation'];
 
-        $this->get($this->url('/hoy'))->assertOk();
-        $this->post($this->url("/reservas/{$r->id}/cargos"), ['category' => 'otros', 'concept' => 'Toalla', 'quantity' => 1, 'unit_price' => 3])->assertSessionHas('success');
-        $this->post($this->url("/reservas/{$r->id}/facturar"), ['type' => 'F2'])->assertSessionHas('invoice');
+        $this->get($this->url('/today'))->assertOk();
+        $this->post($this->url("/reservations/{$r->id}/charges"), ['category' => 'otros', 'concept' => 'Toalla', 'quantity' => 1, 'unit_price' => 3])->assertSessionHas('success');
+        $this->post($this->url("/reservations/{$r->id}/invoice"), ['type' => 'F2'])->assertSessionHas('invoice');
         $invoiceId = session('invoice');
 
-        $this->get($this->url("/facturas/{$invoiceId}"))->assertOk();
-        $this->post($this->url("/facturas/{$invoiceId}/rectificar"), ['reason' => 'Prueba de permisos'])->assertForbidden();
-        $this->post($this->url("/facturas/{$invoiceId}/anular"), ['reason' => 'Prueba de permisos'])->assertForbidden();
-        $this->get($this->url('/configuracion'))->assertForbidden();
+        $this->get($this->url("/invoices/{$invoiceId}"))->assertOk();
+        $this->post($this->url("/invoices/{$invoiceId}/rectify"), ['reason' => 'Prueba de permisos'])->assertForbidden();
+        $this->post($this->url("/invoices/{$invoiceId}/void"), ['reason' => 'Prueba de permisos'])->assertForbidden();
+        $this->get($this->url('/settings'))->assertForbidden();
     }
 
     public function test_gerente_rectifica_pero_no_configura(): void
@@ -88,8 +88,8 @@ class RolesPermissionsTest extends TestCase
         $inv = $this->ctx()->run($this->a['tenant'], fn () => app(Invoicing::class)->issueForReservation($this->a['reservation'], 'F2', [], null));
         $this->actingAs($this->u['gerente']);
 
-        $this->post($this->url("/facturas/{$inv->id}/rectificar"), ['reason' => 'Corrección de importe'])->assertRedirect();
-        $this->get($this->url('/configuracion'))->assertForbidden();
+        $this->post($this->url("/invoices/{$inv->id}/rectify"), ['reason' => 'Corrección de importe'])->assertRedirect();
+        $this->get($this->url('/settings'))->assertForbidden();
     }
 
     public function test_contabilidad_solo_facturas(): void
@@ -97,16 +97,16 @@ class RolesPermissionsTest extends TestCase
         $inv = $this->ctx()->run($this->a['tenant'], fn () => app(Invoicing::class)->issueForReservation($this->a['reservation'], 'F2', [], null));
         $this->actingAs($this->u['contabilidad']);
 
-        $this->get($this->url('/facturas'))->assertOk()->assertInertia(fn (Assert $p) => $p->has('invoices', 1));
-        $this->get($this->url("/facturas/{$inv->id}"))->assertOk();
-        $this->post($this->url("/facturas/{$inv->id}/anular"), ['reason' => 'Emitida por error'])->assertSessionHas('success');
+        $this->get($this->url('/invoices'))->assertOk()->assertInertia(fn (Assert $p) => $p->has('invoices', 1));
+        $this->get($this->url("/invoices/{$inv->id}"))->assertOk();
+        $this->post($this->url("/invoices/{$inv->id}/void"), ['reason' => 'Emitida por error'])->assertSessionHas('success');
 
-        $this->get($this->url('/hoy'))->assertForbidden();
-        $this->post($this->url('/reservas'), [
+        $this->get($this->url('/today'))->assertForbidden();
+        $this->post($this->url('/reservations'), [
             'unit_id' => $this->a['units'][0]->id, 'arrival' => today()->addDays(30)->toDateString(), 'departure' => today()->addDays(31)->toDateString(),
             'holder_name' => 'X', 'adults' => 1, 'channel' => 'direct',
         ])->assertForbidden();
-        $this->patch($this->url("/unidades/{$this->a['units'][0]->id}/limpieza"), ['status' => 'dirty'])->assertForbidden();
+        $this->patch($this->url("/units/{$this->a['units'][0]->id}/housekeeping"), ['status' => 'dirty'])->assertForbidden();
     }
 
     public function test_la_api_aplica_los_mismos_permisos(): void
@@ -121,7 +121,7 @@ class RolesPermissionsTest extends TestCase
 
     public function test_el_propietario_siempre_ve_todos_los_alojamientos(): void
     {
-        $this->actingAs($this->a['user'])->post($this->url('/configuracion/equipo'), [
+        $this->actingAs($this->a['user'])->post($this->url('/settings/team'), [
             'name' => 'Socio', 'email' => 'socio@a.test', 'password' => 'una-clave-larga', 'role' => 'propietario',
             'all_properties' => false, 'property_ids' => [$this->a['property']->id],
         ])->assertSessionHasNoErrors();
@@ -133,7 +133,7 @@ class RolesPermissionsTest extends TestCase
     {
         $odd = $this->ctx()->run($this->a['tenant'], fn () => User::create(['name' => 'Raro', 'email' => 'raro@a.test', 'password' => 'secret-pass', 'role' => 'inventado', 'all_properties' => true]));
 
-        $this->actingAs($odd)->get($this->url('/'))->assertRedirect('/sin-acceso');
-        $this->get($this->url('/hoy'))->assertForbidden();
+        $this->actingAs($odd)->get($this->url('/'))->assertRedirect('/no-access');
+        $this->get($this->url('/today'))->assertForbidden();
     }
 }

@@ -26,7 +26,7 @@ class DemoController extends Controller
 
         $n = $demo->regenerate($tenant);
 
-        return redirect('/hoy')->with('success', __('Demo regenerada con las fechas de hoy: :n reservas nuevas.', ['n' => $n]));
+        return redirect('/today')->with('success', __('Demo regenerada con las fechas de hoy: :n reservas nuevas.', ['n' => $n]));
     }
 
     public function switchUser(Request $request, TenantContext $context, Activity $activity): RedirectResponse

@@ -164,7 +164,7 @@ export default function GuestCheckin({ token, property, reservation: r, etas, ex
                   <p>{t('Pendiente de pago:')} <b>{eur(Number(r.balance))}</b></p>
                   {can_pay ? (
                     <>
-                      <button className="btn primary block" disabled={paying} onClick={() => { setPaying(true); router.post(`/checkin/${token}/pagar`, {}, { onFinish: () => setPaying(false) }) }}>
+                      <button className="btn primary block" disabled={paying} onClick={() => { setPaying(true); router.post(`/checkin/${token}/pay`, {}, { onFinish: () => setPaying(false) }) }}>
                         {paying ? t('Abriendo el pago…') : t('Pagar ahora · :amount', { amount: eur(Number(r.balance)) })}
                       </button>
                       <p className="small muted">{t('Pago seguro con tarjeta. Si lo prefieres, puedes pagar en recepción al llegar.')}</p>

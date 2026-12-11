@@ -55,7 +55,7 @@ class GroupsTest extends TestCase
 
     private function group(): ReservationGroup
     {
-        $this->post($this->url('/grupos'), $this->payload())->assertSessionHasNoErrors()->assertRedirect();
+        $this->post($this->url('/groups'), $this->payload())->assertSessionHasNoErrors()->assertRedirect();
 
         return $this->in(fn () => ReservationGroup::firstOrFail());
     }
@@ -63,7 +63,7 @@ class GroupsTest extends TestCase
     public function test_alta_de_grupo_con_sus_habitaciones_y_quien_paga(): void
     {
         // Disponibles: A1 está ocupada del 1 al 4 de marzo.
-        $this->getJson($this->url("/grupos/disponibles?property_id={$this->a['property']->id}&arrival=2027-03-02&departure=2027-03-04"))
+        $this->getJson($this->url("/groups/available?property_id={$this->a['property']->id}&arrival=2027-03-02&departure=2027-03-04"))
             ->assertJsonCount(3)->assertJsonPath('0.name', 'A2')->assertJsonPath('0.total', '200.00');
 
         $g = $this->group();
@@ -76,23 +76,23 @@ class GroupsTest extends TestCase
         // Para la ficha de quien paga, el grupo cuenta como una estancia.
         $this->assertSame(1, $this->in(fn () => app(Customers::class)->stats([$g->customer_id], null)[$g->customer_id]['stays']));
 
-        $this->get($this->url("/grupos/{$g->id}"))->assertOk()->assertInertia(fn ($p) => $p->component('Group')
+        $this->get($this->url("/groups/{$g->id}"))->assertOk()->assertInertia(fn ($p) => $p->component('Group')
             ->has('rooms', 3)->where('summary.total', '600.00')->where('summary.pending', '600.00')->where('group.nights', 2));
-        $this->get($this->url('/grupos'))->assertInertia(fn ($p) => $p->component('Groups')->where('groups.0.rooms', 3));
-        $this->getJson($this->url("/reservas/{$rooms[0]->id}"))->assertJsonPath('group.name', 'Boda García')->assertJsonPath('group.rooms', 3);
+        $this->get($this->url('/groups'))->assertInertia(fn ($p) => $p->component('Groups')->where('groups.0.rooms', 3));
+        $this->getJson($this->url("/reservations/{$rooms[0]->id}"))->assertJsonPath('group.name', 'Boda García')->assertJsonPath('group.rooms', 3);
     }
 
     public function test_si_una_habitacion_no_esta_libre_no_se_crea_nada(): void
     {
-        $this->post($this->url('/grupos'), $this->payload(['arrival' => '2027-03-02', 'departure' => '2027-03-04', 'rooms' => [
+        $this->post($this->url('/groups'), $this->payload(['arrival' => '2027-03-02', 'departure' => '2027-03-04', 'rooms' => [
             ['unit_id' => $this->units[0]->id, 'adults' => 2], // ocupada
             ['unit_id' => $this->units[1]->id, 'adults' => 2],
         ]]))->assertSessionHas('error');
 
         $this->assertSame([0, 0], $this->in(fn () => [ReservationGroup::count(), Reservation::whereNotNull('group_id')->count()]));
         // Una sola habitación no es un grupo; la misma unidad dos veces tampoco.
-        $this->post($this->url('/grupos'), $this->payload(['rooms' => [['unit_id' => $this->units[1]->id, 'adults' => 2]]]))->assertSessionHasErrors('rooms');
-        $this->post($this->url('/grupos'), $this->payload(['rooms' => [['unit_id' => $this->units[1]->id, 'adults' => 2], ['unit_id' => $this->units[1]->id, 'adults' => 2]]]))
+        $this->post($this->url('/groups'), $this->payload(['rooms' => [['unit_id' => $this->units[1]->id, 'adults' => 2]]]))->assertSessionHasErrors('rooms');
+        $this->post($this->url('/groups'), $this->payload(['rooms' => [['unit_id' => $this->units[1]->id, 'adults' => 2], ['unit_id' => $this->units[1]->id, 'adults' => 2]]]))
             ->assertSessionHasErrors('rooms.0.unit_id');
     }
 
@@ -101,11 +101,11 @@ class GroupsTest extends TestCase
         $g = $this->group();
         $ids = $this->in(fn () => Reservation::where('group_id', $g->id)->orderBy('holder_name')->pluck('id')->all());
 
-        $this->put($this->url("/grupos/{$g->id}/rooming"), ['names' => [$ids[0] => 'Ana Ruiz', $ids[1] => '  ']])->assertSessionHas('success');
+        $this->put($this->url("/groups/{$g->id}/rooming"), ['names' => [$ids[0] => 'Ana Ruiz', $ids[1] => '  ']])->assertSessionHas('success');
         $this->assertSame('Ana Ruiz', $this->in(fn () => Reservation::find($ids[0])->holder_name));
         $this->assertNotSame('', $this->in(fn () => Reservation::find($ids[1])->holder_name));
 
-        $csv = $this->get($this->url("/grupos/{$g->id}/rooming.csv"))->assertOk()->streamedContent();
+        $csv = $this->get($this->url("/groups/{$g->id}/rooming.csv"))->assertOk()->streamedContent();
         $this->assertStringContainsString('Unidad;Tipología;Huésped', $csv);
         $this->assertStringContainsString('Ana Ruiz', $csv);
         $this->assertSame(4, substr_count(trim($csv), "\n") + 1);
@@ -115,14 +115,14 @@ class GroupsTest extends TestCase
     {
         $g = $this->group();
 
-        $this->post($this->url("/grupos/{$g->id}/cobro"), ['amount' => '350', 'method' => 'transfer'])->assertSessionHas('success');
+        $this->post($this->url("/groups/{$g->id}/payment"), ['amount' => '350', 'method' => 'transfer'])->assertSessionHas('success');
         $paid = $this->in(fn () => Reservation::where('group_id', $g->id)->with('unit')->get()->sortBy('unit.sort')->map(fn ($r) => (string) $r->paid)->values()->all());
         $this->assertSame(['200.00', '150.00', '0.00'], $paid);
         $this->assertSame(2, $this->in(fn () => Payment::where('method', 'transfer')->count()));
 
         // Lo que sobra va a la primera habitación.
-        $this->post($this->url("/grupos/{$g->id}/cobro"), ['amount' => '260', 'method' => 'cash']);
-        $this->get($this->url("/grupos/{$g->id}"))->assertInertia(fn ($p) => $p->where('summary.paid', '610.00')->where('summary.pending', '-10.00'));
+        $this->post($this->url("/groups/{$g->id}/payment"), ['amount' => '260', 'method' => 'cash']);
+        $this->get($this->url("/groups/{$g->id}"))->assertInertia(fn ($p) => $p->where('summary.paid', '610.00')->where('summary.pending', '-10.00'));
     }
 
     public function test_una_factura_para_todo_el_grupo(): void
@@ -130,8 +130,8 @@ class GroupsTest extends TestCase
         $g = $this->group();
         $ids = $this->in(fn () => Reservation::where('group_id', $g->id)->pluck('id'));
 
-        $this->post($this->url("/grupos/{$g->id}/facturar"), ['type' => 'F1', 'customer_name' => 'Laura García'])->assertSessionHas('error');
-        $this->post($this->url("/grupos/{$g->id}/facturar"), ['type' => 'F2'])->assertSessionHas('success');
+        $this->post($this->url("/groups/{$g->id}/invoice"), ['type' => 'F1', 'customer_name' => 'Laura García'])->assertSessionHas('error');
+        $this->post($this->url("/groups/{$g->id}/invoice"), ['type' => 'F2'])->assertSessionHas('success');
 
         $invoice = $this->in(fn () => Invoice::with('lines')->firstOrFail());
         $this->assertSame(['600.00', 3], [(string) $invoice->total, $invoice->lines->count()]);
@@ -139,11 +139,11 @@ class GroupsTest extends TestCase
         $this->assertSame([$invoice->id], $this->in(fn () => Reservation::whereIn('id', $ids)->pluck('invoice_id')->unique()->values()->all()));
 
         // Facturado: la ficha de cada habitación queda cerrada y no se puede volver a facturar.
-        $this->post($this->url("/reservas/{$ids[0]}/cargos"), ['category' => 'otros', 'concept' => 'X', 'quantity' => 1, 'unit_price' => 5])->assertSessionHas('error');
-        $this->post($this->url("/grupos/{$g->id}/facturar"), ['type' => 'F2'])->assertSessionHas('error');
+        $this->post($this->url("/reservations/{$ids[0]}/charges"), ['category' => 'otros', 'concept' => 'X', 'quantity' => 1, 'unit_price' => 5])->assertSessionHas('error');
+        $this->post($this->url("/groups/{$g->id}/invoice"), ['type' => 'F2'])->assertSessionHas('error');
 
         // La rectificativa libera todas las habitaciones.
-        $this->post($this->url("/facturas/{$invoice->id}/rectificar"), ['reason' => 'Cambio de titular'])->assertRedirect();
+        $this->post($this->url("/invoices/{$invoice->id}/rectify"), ['reason' => 'Cambio de titular'])->assertRedirect();
         $this->assertSame(0, $this->in(fn () => Reservation::whereIn('id', $ids)->whereNotNull('invoice_id')->count()));
     }
 
@@ -153,13 +153,13 @@ class GroupsTest extends TestCase
         $this->in(fn () => $this->a['property']->units()->create(['unit_type_id' => $this->a['units'][0]->unit_type_id, 'name' => 'A5', 'sort' => 4]));
         $a5 = $this->in(fn () => \App\Modules\Properties\Models\Unit::where('name', 'A5')->value('id'));
 
-        $this->post($this->url("/grupos/{$g->id}/habitaciones"), ['unit_id' => $a5, 'adults' => 2, 'guest_name' => 'Tardío'])->assertSessionHas('success');
+        $this->post($this->url("/groups/{$g->id}/rooms"), ['unit_id' => $a5, 'adults' => 2, 'guest_name' => 'Tardío'])->assertSessionHas('success');
         $added = $this->in(fn () => Reservation::where('unit_id', $a5)->firstOrFail());
         $this->assertSame([$g->id, '2027-03-08', 'Tardío'], [$added->group_id, $added->arrival->toDateString(), $added->holder_name]);
 
         // Una ya en casa no se cancela con el grupo.
         $this->in(fn () => $added->forceFill(['status' => Reservation::CHECKED_IN])->save());
-        $this->post($this->url("/grupos/{$g->id}/cancelar"))->assertSessionHas('success');
+        $this->post($this->url("/groups/{$g->id}/cancel"))->assertSessionHas('success');
         $this->assertSame([3, 1], $this->in(fn () => [
             Reservation::where('group_id', $g->id)->where('status', Reservation::CANCELLED)->count(),
             Reservation::where('group_id', $g->id)->where('status', Reservation::CHECKED_IN)->count(),
@@ -171,7 +171,7 @@ class GroupsTest extends TestCase
         $g = $this->group();
         $b = $this->makeTenantWithData('b');
 
-        $this->actingAs($b['user'])->get("http://b.pms.test/grupos/{$g->id}")->assertNotFound();
-        $this->post("http://b.pms.test/grupos/{$g->id}/cancelar")->assertNotFound();
+        $this->actingAs($b['user'])->get("http://b.pms.test/groups/{$g->id}")->assertNotFound();
+        $this->post("http://b.pms.test/groups/{$g->id}/cancel")->assertNotFound();
     }
 }

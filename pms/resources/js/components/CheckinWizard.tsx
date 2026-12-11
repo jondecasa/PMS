@@ -21,14 +21,14 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
   const [due, setDue] = useState(0)
 
   useEffect(() => {
-    getJson<ReservationDetail>(`/reservas/${id}`).then(d => {
+    getJson<ReservationDetail>(`/reservations/${id}`).then(d => {
       setR(d)
       // El primer huésped hereda el contacto de la reserva.
       setGuests(Array.from({ length: Math.max(1, d.adults + (d.children ?? 0)) }, (_, i) => i === 0 ? { ...emptyGuest(), phone: d.holder_phone ?? '', email: d.holder_email ?? '' } : emptyGuest()))
       // Si el huésped hizo el check-in online, se cargan sus datos para revisarlos y la firma ya consta.
       if (d.online_checkin_at) {
         setSigned(true)
-        getJson<GuestForm[]>(`/reservas/${id}/huespedes`).then(gs => gs.length && setGuests(gs.map(g => ({ ...emptyGuest(), ...g }))))
+        getJson<GuestForm[]>(`/reservations/${id}/guests`).then(gs => gs.length && setGuests(gs.map(g => ({ ...emptyGuest(), ...g }))))
       }
       const b = Math.max(0, parseFloat(d.balance))
       setDue(b)
@@ -41,13 +41,13 @@ export default function CheckinWizard({ id, onClose }: { id: string; onClose: ()
 
   const submit = () => {
     setSaving(true)
-    router.post(`/reservas/${id}/checkin`, { guests: guests as never, signed, payment: pay }, {
+    router.post(`/reservations/${id}/checkin`, { guests: guests as never, signed, payment: pay }, {
       preserveScroll: true,
       preserveState: true,
       onSuccess: page => {
         if ((page.props as { flash?: { checked_in?: string } }).flash?.checked_in !== id) return
         setStep(3)
-        getJson<ReservationDetail>(`/reservas/${id}`).then(setR)
+        getJson<ReservationDetail>(`/reservations/${id}`).then(setR)
       },
       onError: errs => {
         setErrors(errs)

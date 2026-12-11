@@ -42,10 +42,10 @@ export default function Seasons(props: Props) {
     if (!brush) return
     if (brush.kind === 'manual') { setSelection({ from, to }); return }
     setSelection(null)
-    router.post('/configuracion/precios/pintar', { property_id: property.id, price_season_id: brush.kind === 'season' ? brush.id : null, from, to }, formOpts)
+    router.post('/settings/prices/paint', { property_id: property.id, price_season_id: brush.kind === 'season' ? brush.id : null, from, to }, formOpts)
   }
 
-  const goYear = (y: number) => router.get('/configuracion/precios', { property: property.id, year: y }, { preserveScroll: true, preserveState: true })
+  const goYear = (y: number) => router.get('/settings/prices', { property: property.id, year: y }, { preserveScroll: true, preserveState: true })
 
   return (
     <Layout title={t('Temporadas')}>
@@ -116,9 +116,9 @@ function SeasonForm({ propertyId, season, colors, used, onDone }: { propertyId: 
     const o = { ...formOpts, onSuccess: onDone }
     if (season) {
       f.transform(({ property_id: _, ...d }) => d)
-      f.put(`/configuracion/precios/temporadas/${season.id}`, o)
+      f.put(`/settings/prices/seasons/${season.id}`, o)
     } else {
-      f.post('/configuracion/precios/temporadas', o)
+      f.post('/settings/prices/seasons', o)
     }
   }
   return (
@@ -136,7 +136,7 @@ function SeasonForm({ propertyId, season, colors, used, onDone }: { propertyId: 
       <div className="row gap">
         <button className="btn primary sm" disabled={f.processing}>{season ? t('Guardar') : t('Crear temporada')}</button>
         <button type="button" className="btn ghost sm" onClick={onDone}>{t('Cancelar')}</button>
-        {season && <DeleteButton url={`/configuracion/precios/temporadas/${season.id}`} label={t('Borrar :name', { name: season.name })} />}
+        {season && <DeleteButton url={`/settings/prices/seasons/${season.id}`} label={t('Borrar :name', { name: season.name })} />}
       </div>
     </form>
   )
@@ -147,7 +147,7 @@ function ManualPrice({ propertyId, from, to, types, onDone }: { propertyId: stri
   const f = useForm({ property_id: propertyId, unit_type_ids: types.map(ty => ty.id), from: toIso(from), to: toIso(to), weekdays: [1, 2, 3, 4, 5, 6, 7], price: '' as string | null })
   const send = (clear: boolean) => {
     f.transform(d => ({ ...d, price: clear ? null : d.price }))
-    f.post('/configuracion/precios', { ...formOpts, onSuccess: onDone })
+    f.post('/settings/prices', { ...formOpts, onSuccess: onDone })
   }
   const toggle = (id: string) => f.setData('unit_type_ids', f.data.unit_type_ids.includes(id) ? f.data.unit_type_ids.filter(x => x !== id) : [...f.data.unit_type_ids, id])
   return (

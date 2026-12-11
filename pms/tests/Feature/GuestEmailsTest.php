@@ -160,32 +160,32 @@ class GuestEmailsTest extends TestCase
         ]];
 
         // Pedir reseñas sin enlace donde dejarlas: no.
-        $this->actingAs($user)->put($this->url("/configuracion/emails/{$pid}/review"), $payload())->assertSessionHasErrors('enabled');
-        $this->actingAs($user)->put($this->url("/configuracion/emails/{$pid}"), ['review_url' => 'https://g.page/r/abc/review', 'reply_to' => 'reservas@a.test'])->assertSessionHas('success');
-        $this->actingAs($user)->put($this->url("/configuracion/emails/{$pid}/review"), $payload())->assertSessionHas('success');
+        $this->actingAs($user)->put($this->url("/settings/emails/{$pid}/review"), $payload())->assertSessionHasErrors('enabled');
+        $this->actingAs($user)->put($this->url("/settings/emails/{$pid}"), ['review_url' => 'https://g.page/r/abc/review', 'reply_to' => 'reservas@a.test'])->assertSessionHas('success');
+        $this->actingAs($user)->put($this->url("/settings/emails/{$pid}/review"), $payload())->assertSessionHas('success');
         $this->in(function () {
             $this->assertSame([true, 2, 18], [GuestEmailRule::sole()->enabled, GuestEmailRule::sole()->offset_days, GuestEmailRule::sole()->send_hour]);
             $this->assertSame(0, GuestEmailTemplate::count()); // igual que el de por defecto: no se guarda
         });
 
-        $this->actingAs($user)->put($this->url("/configuracion/emails/{$pid}/review"), $payload(['body' => 'Gracias {nombre} {apellidos}']))
+        $this->actingAs($user)->put($this->url("/settings/emails/{$pid}/review"), $payload(['body' => 'Gracias {nombre} {apellidos}']))
             ->assertSessionHasErrors('templates.es.body');
-        $this->actingAs($user)->put($this->url("/configuracion/emails/{$pid}/review"), $payload(['body' => 'Gracias, {nombre}: {enlace_resena}']))->assertSessionHas('success');
+        $this->actingAs($user)->put($this->url("/settings/emails/{$pid}/review"), $payload(['body' => 'Gracias, {nombre}: {enlace_resena}']))->assertSessionHas('success');
         $this->in(fn () => $this->assertSame('Gracias, {nombre}: {enlace_resena}', GuestEmailTemplate::sole()->body));
 
-        $this->actingAs($user)->postJson($this->url("/configuracion/emails/{$pid}/reminder/vista-previa"), ['locale' => 'es', 'subject' => 'Hola {nombre}', 'body' => 'Enlace: {enlace_checkin}'])
+        $this->actingAs($user)->postJson($this->url("/settings/emails/{$pid}/reminder/preview"), ['locale' => 'es', 'subject' => 'Hola {nombre}', 'body' => 'Enlace: {enlace_checkin}'])
             ->assertOk()->assertJsonPath('subject', 'Hola Titular')->assertJsonPath('code', $this->a['reservation']->code);
         $this->assertNull($this->in(fn () => $this->a['reservation']->fresh()->checkin_token_hash)); // la vista previa no genera enlaces
 
         // Envío manual desde la reserva y su registro en la ficha.
         $r = $this->book();
-        $this->actingAs($user)->patch($this->url("/reservas/{$r->id}/idioma"), ['locale' => 'en'])->assertSessionHas('success');
-        $this->actingAs($user)->post($this->url("/reservas/{$r->id}/emails"), ['kind' => 'arrival'])->assertSessionHas('success');
+        $this->actingAs($user)->patch($this->url("/reservations/{$r->id}/language"), ['locale' => 'en'])->assertSessionHas('success');
+        $this->actingAs($user)->post($this->url("/reservations/{$r->id}/emails"), ['kind' => 'arrival'])->assertSessionHas('success');
         Mail::assertSent(GuestMessageMail::class, fn (GuestMessageMail $m) => str_starts_with($m->subjectLine, 'How to get to') && $m->replyToAddress === 'reservas@a.test');
-        $this->actingAs($user)->getJson($this->url("/reservas/{$r->id}"))->assertJsonPath('emails.0.kind', 'arrival')
+        $this->actingAs($user)->getJson($this->url("/reservations/{$r->id}"))->assertJsonPath('emails.0.kind', 'arrival')
             ->assertJsonPath('emails.0.manual', true)->assertJsonPath('emails.0.user', 'Recepción')->assertJsonPath('locale', 'en');
 
         // Sin email: se avisa.
-        $this->actingAs($user)->post($this->url("/reservas/{$this->a['reservation']->id}/emails"), ['kind' => 'arrival'])->assertSessionHas('error');
+        $this->actingAs($user)->post($this->url("/reservations/{$this->a['reservation']->id}/emails"), ['kind' => 'arrival'])->assertSessionHas('error');
     }
 }

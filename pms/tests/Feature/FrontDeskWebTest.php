@@ -53,19 +53,19 @@ class FrontDeskWebTest extends TestCase
         Cell::create(['id' => config('cells.id'), 'name' => 'local', 'region' => 'eu', 'base_url' => 'http://x', 'capacity' => 10]);
         DirectoryTenant::create(['id' => $this->a['tenant']->id, 'slug' => 'a', 'name' => 'A', 'cell_id' => config('cells.id')]);
 
-        $this->post('http://pms.test/entrar', ['slug' => 'a'])->assertRedirect('http://a.pms.test/login');
-        $this->post('http://pms.test/entrar', ['slug' => 'no-existe'])->assertSessionHasErrors('slug');
+        $this->post('http://pms.test/sign-in', ['slug' => 'a'])->assertRedirect('http://a.pms.test/login');
+        $this->post('http://pms.test/sign-in', ['slug' => 'no-existe'])->assertSessionHasErrors('slug');
     }
 
     public function test_sin_cliente_en_el_navegador_se_vuelve_al_login_central(): void
     {
-        $this->get('http://pms.test/hoy')->assertRedirect('http://pms.test/entrar');
+        $this->get('http://pms.test/today')->assertRedirect('http://pms.test/sign-in');
     }
 
     public function test_inicio_de_sesion_en_el_subdominio(): void
     {
         $this->post($this->url('a', '/login'), ['email' => 'recepcion@a.test', 'password' => 'secret-pass'])
-            ->assertRedirect($this->url('a', '/hoy'));
+            ->assertRedirect($this->url('a', '/today'));
         $this->assertAuthenticated();
     }
 
@@ -78,14 +78,14 @@ class FrontDeskWebTest extends TestCase
         $this->assertGuest();
 
         // Aunque llegara con una sesión de A, en el subdominio de B se le rechaza.
-        $this->actingAs($this->a['user'])->get($this->url('b', '/hoy'))->assertForbidden();
+        $this->actingAs($this->a['user'])->get($this->url('b', '/today'))->assertForbidden();
     }
 
     public function test_la_pagina_hoy_muestra_las_llegadas_del_cliente(): void
     {
         $this->arrivalToday();
 
-        $this->actingAs($this->a['user'])->get($this->url('a', '/hoy'))
+        $this->actingAs($this->a['user'])->get($this->url('a', '/today'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Today')
@@ -111,7 +111,7 @@ class FrontDeskWebTest extends TestCase
         $r = $this->arrivalToday();
 
         $this->actingAs($this->a['user'])
-            ->post($this->url('a', "/reservas/{$r->id}/checkin"), [
+            ->post($this->url('a', "/reservations/{$r->id}/checkin"), [
                 'guests' => [$this->guest('Lucía'), $this->guest('Javier')],
                 'signed' => true,
                 'payment' => 'card',
@@ -135,7 +135,7 @@ class FrontDeskWebTest extends TestCase
         $r = $this->arrivalToday();
 
         $this->actingAs($this->a['user'])
-            ->post($this->url('a', "/reservas/{$r->id}/checkin"), [
+            ->post($this->url('a', "/reservations/{$r->id}/checkin"), [
                 'guests' => [['first_name' => 'Lucía']],
                 'payment' => 'card',
             ])
@@ -145,7 +145,7 @@ class FrontDeskWebTest extends TestCase
     public function test_no_se_puede_hacer_check_in_de_una_llegada_futura(): void
     {
         $this->actingAs($this->a['user'])
-            ->post($this->url('a', "/reservas/{$this->a['reservation']->id}/checkin"), [
+            ->post($this->url('a', "/reservations/{$this->a['reservation']->id}/checkin"), [
                 'guests' => [$this->guest('Ana')], 'signed' => true, 'payment' => 'later',
             ])
             ->assertSessionHas('error');
@@ -154,14 +154,14 @@ class FrontDeskWebTest extends TestCase
     public function test_check_out_exige_saldo_cero_y_deja_la_unidad_por_limpiar(): void
     {
         $r = $this->arrivalToday();
-        $this->actingAs($this->a['user'])->post($this->url('a', "/reservas/{$r->id}/checkin"), [
+        $this->actingAs($this->a['user'])->post($this->url('a', "/reservations/{$r->id}/checkin"), [
             'guests' => [$this->guest('Lucía'), $this->guest('Javier')], 'signed' => true, 'payment' => 'later',
         ]);
 
-        $this->post($this->url('a', "/reservas/{$r->id}/checkout"))->assertSessionHas('error');
+        $this->post($this->url('a', "/reservations/{$r->id}/checkout"))->assertSessionHas('error');
 
-        $this->post($this->url('a', "/reservas/{$r->id}/cobro"), ['amount' => $r->total])->assertSessionHas('success');
-        $this->post($this->url('a', "/reservas/{$r->id}/checkout"))->assertSessionHas('success');
+        $this->post($this->url('a', "/reservations/{$r->id}/payment"), ['amount' => $r->total])->assertSessionHas('success');
+        $this->post($this->url('a', "/reservations/{$r->id}/checkout"))->assertSessionHas('success');
 
         $this->ctx()->run($this->a['tenant'], function () use ($r) {
             $this->assertSame(Reservation::CHECKED_OUT, $r->fresh()->status);
@@ -174,7 +174,7 @@ class FrontDeskWebTest extends TestCase
         $r = $this->a['reservation'];
 
         $this->actingAs($this->a['user'])
-            ->patch($this->url('a', "/reservas/{$r->id}/mover"), ['unit_id' => $this->a['units'][1]->id, 'arrival' => '2027-03-02', 'departure' => '2027-03-05'])
+            ->patch($this->url('a', "/reservations/{$r->id}/move"), ['unit_id' => $this->a['units'][1]->id, 'arrival' => '2027-03-02', 'departure' => '2027-03-05'])
             ->assertSessionHas('undo', ['id' => $r->id, 'unit_id' => $this->a['units'][0]->id, 'arrival' => '2027-03-01', 'departure' => '2027-03-04']);
     }
 
@@ -182,8 +182,8 @@ class FrontDeskWebTest extends TestCase
     {
         $b = $this->makeTenantWithData('b');
 
-        $this->actingAs($this->a['user'])->getJson($this->url('a', "/reservas/{$b['reservation']->id}"))->assertNotFound();
-        $this->actingAs($this->a['user'])->getJson($this->url('a', "/reservas/{$this->a['reservation']->id}"))
+        $this->actingAs($this->a['user'])->getJson($this->url('a', "/reservations/{$b['reservation']->id}"))->assertNotFound();
+        $this->actingAs($this->a['user'])->getJson($this->url('a', "/reservations/{$this->a['reservation']->id}"))
             ->assertOk()
             ->assertJsonPath('balance', '300.00')
             ->assertJsonMissingPath('guests.0.document_number');

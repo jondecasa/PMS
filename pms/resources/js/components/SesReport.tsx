@@ -20,7 +20,7 @@ export default function SesReport({ r, canManage, onDone }: { r: ReservationDeta
   const send = (guests?: GuestForm[]) => {
     setBusy(true)
     setErrors({})
-    router.post(`/reservas/${r.id}/parte-ses`, guests ? { guests: guests as never } : {}, {
+    router.post(`/reservations/${r.id}/ses-report`, guests ? { guests: guests as never } : {}, {
       preserveScroll: true,
       preserveState: true,
       onSuccess: () => { setEditing(null); onDone() },
@@ -29,14 +29,14 @@ export default function SesReport({ r, canManage, onDone }: { r: ReservationDeta
     })
   }
 
-  const edit = () => getJson<GuestForm[]>(`/reservas/${r.id}/huespedes`).then(gs => setEditing(gs.map(g => ({ ...emptyGuest(), ...g }))))
+  const edit = () => getJson<GuestForm[]>(`/reservations/${r.id}/guests`).then(gs => setEditing(gs.map(g => ({ ...emptyGuest(), ...g }))))
   const errorsOf = (i: number) =>
     Object.fromEntries(Object.entries(errors).filter(([k]) => k.startsWith(`guests.${i}.`)).map(([k, v]) => [k.split('.')[2], v]))
 
   const bookings = r.ses_bookings ?? []
   const retry = (id: string) => {
     setBusy(true)
-    router.post(`/reservas/${r.id}/ses-reserva/${id}`, {}, { preserveScroll: true, preserveState: true, onSuccess: onDone, onFinish: () => setBusy(false) })
+    router.post(`/reservations/${r.id}/ses-booking/${id}`, {}, { preserveScroll: true, preserveState: true, onSuccess: onDone, onFinish: () => setBusy(false) })
   }
   const bookingText = (c: NonNullable<ReservationDetail['ses_bookings']>[number]) => {
     if (c.operation === 'B') {

@@ -48,7 +48,7 @@ class HousekeepingReportTest extends TestCase
     private function rows(string $date): array
     {
         $rows = [];
-        $this->get($this->url("/limpieza/parte?fecha={$date}"))->assertOk()
+        $this->get($this->url("/housekeeping/report?date={$date}"))->assertOk()
             ->assertInertia(function (AssertableInertia $p) use (&$rows) {
                 $p->component('HousekeepingReport');
                 $rows = collect($p->toArray()['props']['rows'])->keyBy('name')->all();
@@ -82,8 +82,8 @@ class HousekeepingReportTest extends TestCase
         $unit = $this->a['units'][0];
         Carbon::setTestNow('2027-03-02 10:25:00');
 
-        $this->put($this->url("/limpieza/parte/{$unit->id}/tarea"), ['date' => '2027-03-02', 'task' => 'towels', 'done' => true])->assertRedirect();
-        $this->put($this->url("/limpieza/parte/{$unit->id}/tarea"), ['date' => '2027-03-02', 'task' => 'towels', 'done' => true]); // doble clic
+        $this->put($this->url("/housekeeping/report/{$unit->id}/task"), ['date' => '2027-03-02', 'task' => 'towels', 'done' => true])->assertRedirect();
+        $this->put($this->url("/housekeeping/report/{$unit->id}/task"), ['date' => '2027-03-02', 'task' => 'towels', 'done' => true]); // doble clic
 
         $task = $this->in(fn () => HousekeepingTask::sole());
         $this->assertSame(['towels', '2027-03-02', 'Rosa Limpieza', $this->maid->id], [$task->task, $task->date, $task->user_name, $task->user_id]);
@@ -91,12 +91,12 @@ class HousekeepingReportTest extends TestCase
         $this->assertSame('Rosa Limpieza', $done['towels']['user']);
         $this->assertStringStartsWith('2027-03-02T10:25', $done['towels']['at']);
 
-        $this->put($this->url("/limpieza/parte/{$unit->id}/tarea"), ['date' => '2027-03-02', 'task' => 'towels', 'done' => false]);
+        $this->put($this->url("/housekeeping/report/{$unit->id}/task"), ['date' => '2027-03-02', 'task' => 'towels', 'done' => false]);
         $this->assertSame(0, $this->in(fn () => HousekeepingTask::count()));
 
         // Ni días futuros ni tareas inventadas.
-        $this->put($this->url("/limpieza/parte/{$unit->id}/tarea"), ['date' => '2027-03-03', 'task' => 'towels', 'done' => true])->assertSessionHasErrors('date');
-        $this->put($this->url("/limpieza/parte/{$unit->id}/tarea"), ['date' => '2027-03-02', 'task' => 'pintar', 'done' => true])->assertSessionHasErrors('task');
+        $this->put($this->url("/housekeeping/report/{$unit->id}/task"), ['date' => '2027-03-03', 'task' => 'towels', 'done' => true])->assertSessionHasErrors('date');
+        $this->put($this->url("/housekeeping/report/{$unit->id}/task"), ['date' => '2027-03-02', 'task' => 'pintar', 'done' => true])->assertSessionHasErrors('task');
         $this->assertSame(0, $this->in(fn () => HousekeepingTask::count()));
     }
 
@@ -115,7 +115,7 @@ class HousekeepingReportTest extends TestCase
 
         // Abrir los grifos reinicia la cuenta.
         $unit = $this->a['units'][0];
-        $this->put($this->url("/limpieza/parte/{$unit->id}/tarea"), ['date' => '2027-03-11', 'task' => 'faucets', 'done' => true]);
+        $this->put($this->url("/housekeeping/report/{$unit->id}/task"), ['date' => '2027-03-11', 'task' => 'faucets', 'done' => true]);
         $this->assertFalse($this->rows('2027-03-12')['A1']['faucets_due']);
         $this->assertTrue($this->rows('2027-03-18')['A1']['faucets_due']);
 
@@ -132,13 +132,13 @@ class HousekeepingReportTest extends TestCase
         Carbon::setTestNow('2027-03-01 09:00:00');
 
         // Se puede preparar el parte de mañana.
-        $this->put($this->url("/limpieza/parte/{$unit->id}/nota"), ['date' => '2027-03-02', 'planned_time' => '11:30', 'note' => 'Cuna'])->assertRedirect();
+        $this->put($this->url("/housekeeping/report/{$unit->id}/note"), ['date' => '2027-03-02', 'planned_time' => '11:30', 'note' => 'Cuna'])->assertRedirect();
         $r = $this->rows('2027-03-02')['A2'];
         $this->assertSame(['11:30', 'Cuna'], [$r['planned_time'], $r['note']]);
         $this->assertNull($this->rows('2027-03-01')['A2']['note']);
 
-        $this->put($this->url("/limpieza/parte/{$unit->id}/nota"), ['date' => '2027-03-02', 'planned_time' => '25:00'])->assertSessionHasErrors('planned_time');
-        $this->put($this->url("/limpieza/parte/{$unit->id}/nota"), ['date' => '2027-03-02', 'planned_time' => null, 'note' => null]);
+        $this->put($this->url("/housekeeping/report/{$unit->id}/note"), ['date' => '2027-03-02', 'planned_time' => '25:00'])->assertSessionHasErrors('planned_time');
+        $this->put($this->url("/housekeeping/report/{$unit->id}/note"), ['date' => '2027-03-02', 'planned_time' => null, 'note' => null]);
         $this->assertSame(0, $this->in(fn () => HousekeepingNote::count()));
     }
 
@@ -148,9 +148,9 @@ class HousekeepingReportTest extends TestCase
         Carbon::setTestNow('2027-03-02 09:00:00');
 
         // La unidad de otra cuenta no existe para esta.
-        $this->put($this->url("/limpieza/parte/{$b['units'][0]->id}/tarea"), ['date' => '2027-03-02', 'task' => 'towels', 'done' => true])->assertNotFound();
+        $this->put($this->url("/housekeeping/report/{$b['units'][0]->id}/task"), ['date' => '2027-03-02', 'task' => 'towels', 'done' => true])->assertNotFound();
 
         $accountant = $this->in(fn () => User::create(['name' => 'Conta', 'email' => 'conta@a.test', 'password' => 'secret-pass', 'role' => 'contabilidad', 'all_properties' => true]));
-        $this->actingAs($accountant)->get($this->url('/limpieza/parte'))->assertForbidden();
+        $this->actingAs($accountant)->get($this->url('/housekeeping/report'))->assertForbidden();
     }
 }

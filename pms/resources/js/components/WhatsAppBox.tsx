@@ -30,7 +30,7 @@ export default function WhatsAppBox({ r, onChanged }: { r: ReservationDetail; on
     // La ventana se abre antes de pedir el enlace: si no, el navegador la bloquea.
     const w = window.open('', '_blank')
     try {
-      const { url } = await getJson<{ url: string }>(`/reservas/${r.id}/whatsapp/enlace?kind=${linkKind}`)
+      const { url } = await getJson<{ url: string }>(`/reservations/${r.id}/whatsapp/link?kind=${linkKind}`)
       if (w) w.location.href = url
       else window.location.href = url
     } catch {
@@ -63,7 +63,7 @@ export default function WhatsAppBox({ r, onChanged }: { r: ReservationDetail; on
       {manage && wa.phone && wa.configured && (
         <>
           {wa.window_open ? (
-            <form className="wa-reply" onSubmit={e => { e.preventDefault(); router.post(`/reservas/${r.id}/whatsapp/respuesta`, { text }, { ...opts, onSuccess: () => { setText(''); onChanged() } }) }}>
+            <form className="wa-reply" onSubmit={e => { e.preventDefault(); router.post(`/reservations/${r.id}/whatsapp/reply`, { text }, { ...opts, onSuccess: () => { setText(''); onChanged() } }) }}>
               <textarea rows={2} value={text} onChange={e => setText(e.target.value)} placeholder={t('Escribe la respuesta…')} aria-label={t('Respuesta por WhatsApp')} />
               <button className="btn sm primary" disabled={busy || !text.trim()}>{t('Enviar')}</button>
             </form>
@@ -77,7 +77,7 @@ export default function WhatsAppBox({ r, onChanged }: { r: ReservationDetail; on
                   {wa.templates.map(k => <option key={k} value={k}>{GUEST_EMAIL_KINDS[k]}</option>)}
                 </select>
               </label>
-              <button className="btn sm ghost" disabled={busy} onClick={() => router.post(`/reservas/${r.id}/whatsapp`, { kind }, opts)}>{t('Enviar plantilla')}</button>
+              <button className="btn sm ghost" disabled={busy} onClick={() => router.post(`/reservations/${r.id}/whatsapp`, { kind }, opts)}>{t('Enviar plantilla')}</button>
             </div>
           ) : <p className="small muted">{t('Aún no hay plantillas de WhatsApp: se configuran en Configuración → WhatsApp.')}</p>}
         </>

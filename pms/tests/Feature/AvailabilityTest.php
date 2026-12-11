@@ -13,7 +13,7 @@ class AvailabilityTest extends TestCase
         $a = $this->makeTenantWithData('a'); // A1 ocupada del 1 al 4 de marzo de 2027; A2 libre
         [$a1, $a2] = [$a['units'][0]->id, $a['units'][1]->id];
         $this->actingAs($a['user']);
-        $free = fn (string $from, string $to) => $this->getJson("http://a.pms.test/unidades-libres?arrival={$from}&departure={$to}")->assertOk()->json('free');
+        $free = fn (string $from, string $to) => $this->getJson("http://a.pms.test/free-units?arrival={$from}&departure={$to}")->assertOk()->json('free');
 
         $this->assertSame([$a2], $free('2027-03-02', '2027-03-05'));
         $this->assertEqualsCanonicalizing([$a1, $a2], $free('2027-03-04', '2027-03-06')); // el día de salida ya está libre
@@ -26,12 +26,12 @@ class AvailabilityTest extends TestCase
         });
         $this->assertSame([$a1], $free('2027-03-02', '2027-03-05'));
 
-        $this->getJson('http://a.pms.test/unidades-libres?arrival=2027-03-05&departure=2027-03-05')->assertUnprocessable();
+        $this->getJson('http://a.pms.test/free-units?arrival=2027-03-05&departure=2027-03-05')->assertUnprocessable();
 
         // Otra empresa no ve las de esta.
         $b = $this->makeTenantWithData('b');
         $this->actingAs($b['user']);
-        $other = $this->getJson('http://b.pms.test/unidades-libres?arrival=2027-05-01&departure=2027-05-02')->json('free');
+        $other = $this->getJson('http://b.pms.test/free-units?arrival=2027-05-01&departure=2027-05-02')->json('free');
         $this->assertEmpty(array_intersect([$a1, $a2], $other));
     }
 }

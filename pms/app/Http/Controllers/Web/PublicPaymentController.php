@@ -64,7 +64,7 @@ class PublicPaymentController extends Controller
         if ($request->isMethod('post')) {
             $this->payments->confirm($p, ['simulated_result' => $request->input('result') === 'ok' ? 'ok' : 'ko']);
 
-            return redirect("/pago/{$token}");
+            return redirect("/pay/{$token}");
         }
 
         return Inertia::render('GuestPay', [...$this->props($p, $token), 'simulated' => true]);
@@ -83,16 +83,16 @@ class PublicPaymentController extends Controller
         [$new, $newToken] = $this->payments->createLink($r, (string) $p->amount, 'charge', null);
         $new->forceFill(['expires_at' => $r->hold_expires_at, 'description' => $p->description])->save();
 
-        return redirect("/pago/{$newToken}");
+        return redirect("/pay/{$newToken}");
     }
 
     private function urls(string $token): array
     {
         return [
-            'ok' => url("/pago/{$token}/ok"),
-            'ko' => url("/pago/{$token}/ko"),
-            'notify' => url("/pago/{$token}/notificacion"),
-            'simulated' => url("/pago/{$token}/simulado"),
+            'ok' => url("/pay/{$token}/ok"),
+            'ko' => url("/pay/{$token}/ko"),
+            'notify' => url("/pay/{$token}/notification"),
+            'simulated' => url("/pay/{$token}/simulated"),
         ];
     }
 

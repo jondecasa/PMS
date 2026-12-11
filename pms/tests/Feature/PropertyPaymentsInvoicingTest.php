@@ -54,26 +54,26 @@ class PropertyPaymentsInvoicingTest extends TestCase
         $entity = $this->a['property']->legal_entity_id;
 
         // Sociedad: Stripe (simulado). Apartamentos: su propio TPV Redsys.
-        $this->post($this->url("/configuracion/cobros/{$entity}/stripe"));
-        $this->get($this->url("/configuracion/cobros/{$entity}/stripe/vuelta"))->assertSessionHas('success');
-        $this->put($this->url("/configuracion/cobros/alojamiento/{$this->other->id}/redsys"), ['use_test' => true])->assertSessionHasNoErrors();
+        $this->post($this->url("/settings/payments/{$entity}/stripe"));
+        $this->get($this->url("/settings/payments/{$entity}/stripe/return"))->assertSessionHas('success');
+        $this->put($this->url("/settings/payments/property/{$this->other->id}/redsys"), ['use_test' => true])->assertSessionHasNoErrors();
 
         $this->assertSame('stripe', $this->accountOf($this->a['reservation'])->provider);
         $this->assertSame('redsys', $this->accountOf($this->rOther)->provider);
         $this->assertSame($this->other->id, $this->accountOf($this->rOther)->property_id);
 
         // Guardar otra vez actualiza su cuenta, no crea otra.
-        $this->put($this->url("/configuracion/cobros/alojamiento/{$this->other->id}/redsys"), [
+        $this->put($this->url("/settings/payments/property/{$this->other->id}/redsys"), [
             'merchant_code' => '123456789', 'terminal' => '2', 'environment' => 'test',
         ])->assertSessionHasNoErrors();
         $this->assertSame(2, $this->as(fn () => PaymentAccount::count()));
         $this->assertSame('2', $this->accountOf($this->rOther)->redsys_terminal);
 
         // Quitar la cuenta propia: vuelve a cobrar en la de la sociedad.
-        $this->delete($this->url("/configuracion/cobros/alojamiento/{$this->other->id}"))->assertSessionHas('success');
+        $this->delete($this->url("/settings/payments/property/{$this->other->id}"))->assertSessionHas('success');
         $this->assertSame('stripe', $this->accountOf($this->rOther)->provider);
 
-        $this->get($this->url('/configuracion'))->assertInertia(fn ($p) => $p
+        $this->get($this->url('/settings'))->assertInertia(fn ($p) => $p
             ->where('payment_accounts.0.properties.1.property.name', 'Apartamentos')
             ->where('payment_accounts.0.properties.1.account.status', 'disabled')
             ->missing('payment_accounts.0.properties.1.account.redsys_secret'));
@@ -83,12 +83,12 @@ class PropertyPaymentsInvoicingTest extends TestCase
     {
         $this->actingAs($this->a['user']);
         $p = $this->other;
-        $this->put($this->url("/configuracion/alojamientos/{$p->id}"), [
+        $this->put($this->url("/settings/properties/{$p->id}"), [
             'name' => $p->name, 'type' => $p->type, 'legal_entity_id' => $p->legal_entity_id, 'invoice_prefix' => 'apt',
         ])->assertSessionHasNoErrors();
 
-        $this->post($this->url("/reservas/{$this->rOther->id}/facturar"), ['type' => 'F2'])->assertSessionHasNoErrors();
-        $this->post($this->url("/reservas/{$this->a['reservation']->id}/facturar"), ['type' => 'F2'])->assertSessionHasNoErrors();
+        $this->post($this->url("/reservations/{$this->rOther->id}/invoice"), ['type' => 'F2'])->assertSessionHasNoErrors();
+        $this->post($this->url("/reservations/{$this->a['reservation']->id}/invoice"), ['type' => 'F2'])->assertSessionHasNoErrors();
 
         $year = now()->year;
         $this->as(function () use ($year) {
@@ -107,16 +107,16 @@ class PropertyPaymentsInvoicingTest extends TestCase
         $p = $this->other;
         $base = ['name' => $p->name, 'type' => $p->type, 'legal_entity_id' => $p->legal_entity_id];
 
-        $this->put($this->url("/configuracion/alojamientos/{$p->id}"), $base + ['invoice_prefix' => 'A-1'])->assertSessionHasErrors('invoice_prefix');
-        $this->put($this->url("/configuracion/alojamientos/{$p->id}"), $base + ['invoice_prefix' => 'APT'])->assertSessionHasNoErrors();
+        $this->put($this->url("/settings/properties/{$p->id}"), $base + ['invoice_prefix' => 'A-1'])->assertSessionHasErrors('invoice_prefix');
+        $this->put($this->url("/settings/properties/{$p->id}"), $base + ['invoice_prefix' => 'APT'])->assertSessionHasNoErrors();
         $q = $this->a['property'];
-        $this->put($this->url("/configuracion/alojamientos/{$q->id}"), ['name' => $q->name, 'type' => $q->type ?? 'hotel', 'legal_entity_id' => $q->legal_entity_id, 'invoice_prefix' => 'apt'])
+        $this->put($this->url("/settings/properties/{$q->id}"), ['name' => $q->name, 'type' => $q->type ?? 'hotel', 'legal_entity_id' => $q->legal_entity_id, 'invoice_prefix' => 'apt'])
             ->assertSessionHasErrors('invoice_prefix');
     }
 
     public function test_no_se_configura_la_cuenta_de_un_alojamiento_ajeno(): void
     {
         $b = $this->makeTenantWithData('b');
-        $this->actingAs($this->a['user'])->put($this->url("/configuracion/cobros/alojamiento/{$b['property']->id}/redsys"), ['use_test' => true])->assertNotFound();
+        $this->actingAs($this->a['user'])->put($this->url("/settings/payments/property/{$b['property']->id}/redsys"), ['use_test' => true])->assertNotFound();
     }
 }

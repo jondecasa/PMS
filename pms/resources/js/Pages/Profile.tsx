@@ -27,11 +27,11 @@ export default function Profile({ profile, locales, two_factor }: Props) {
     e.preventDefault()
     const changedLocale = f.data.locale !== profile.locale
     // Con otro idioma se recarga entera: los textos se resuelven al pintar.
-    f.put('/perfil', { preserveScroll: true, onSuccess: () => { if (changedLocale) window.location.reload() } })
+    f.put('/profile', { preserveScroll: true, onSuccess: () => { if (changedLocale) window.location.reload() } })
   }
   const savePassword = (e: React.FormEvent) => {
     e.preventDefault()
-    pw.put('/perfil/contrasena', { preserveScroll: true, onSuccess: () => pw.reset() })
+    pw.put('/profile/password', { preserveScroll: true, onSuccess: () => pw.reset() })
   }
 
   return (
@@ -90,13 +90,13 @@ function TwoFactorSection({ s }: { s: TwoFactorState }) {
   const opts = { preserveScroll: true, onSuccess: () => { pw.reset(); setAction(null) } }
   const withPassword = (e: React.FormEvent) => {
     e.preventDefault()
-    if (action === 'start') pw.post('/perfil/doble-factor', opts)
-    if (action === 'codes') pw.post('/perfil/doble-factor/codigos', opts)
-    if (action === 'disable') pw.delete('/perfil/doble-factor', opts)
+    if (action === 'start') pw.post('/profile/two-factor', opts)
+    if (action === 'codes') pw.post('/profile/two-factor/codes', opts)
+    if (action === 'disable') pw.delete('/profile/two-factor', opts)
   }
   const confirmCode = (e: React.FormEvent) => {
     e.preventDefault()
-    code.post('/perfil/doble-factor/confirmar', { preserveScroll: true, onSuccess: () => code.reset() })
+    code.post('/profile/two-factor/confirm', { preserveScroll: true, onSuccess: () => code.reset() })
   }
   const since = s.confirmed_at ? new Date(s.confirmed_at).toLocaleDateString(intlLocale(), { day: 'numeric', month: 'long', year: 'numeric' }) : ''
 
@@ -133,7 +133,7 @@ function TwoFactorSection({ s }: { s: TwoFactorState }) {
             </label>
             <div className="row gap">
               <button className="btn primary" disabled={code.processing || code.data.code.length < 6}>{t('Activar')}</button>
-              <button type="button" className="btn ghost" onClick={() => router.delete('/perfil/doble-factor', { preserveScroll: true })}>{t('Cancelar')}</button>
+              <button type="button" className="btn ghost" onClick={() => router.delete('/profile/two-factor', { preserveScroll: true })}>{t('Cancelar')}</button>
             </div>
           </div>
         </form>

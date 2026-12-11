@@ -25,8 +25,8 @@ export default function Legal({ page, info, updated_at, retention_months, cookie
       <SiteHeader />
       <main className="lp-wrap lp-legal">
         <nav className="lp-legal-tabs" aria-label={t('Textos legales')}>
-          <Link href="/aviso-legal" className={page === 'notice' ? 'on' : ''} aria-current={page === 'notice' ? 'page' : undefined}>{t('Aviso legal')}</Link>
-          <Link href="/privacidad" className={page === 'privacy' ? 'on' : ''} aria-current={page === 'privacy' ? 'page' : undefined}>{t('Política de privacidad')}</Link>
+          <Link href="/legal-notice" className={page === 'notice' ? 'on' : ''} aria-current={page === 'notice' ? 'page' : undefined}>{t('Aviso legal')}</Link>
+          <Link href="/privacy" className={page === 'privacy' ? 'on' : ''} aria-current={page === 'privacy' ? 'page' : undefined}>{t('Política de privacidad')}</Link>
         </nav>
         <h1>{title}</h1>
         <p className="muted">{t('Última actualización: :date', { date: updated })}</p>
@@ -86,7 +86,7 @@ function Notice({ info, v }: { info: Info; v: (x: string | null) => string }) {
         <p>{t('El titular procura que la web funcione sin interrupciones ni errores, pero no puede garantizarlo en todo momento. No responde de los daños que se deriven de un uso indebido de la web, de interrupciones ajenas a su control ni del contenido de las webs de terceros a las que se enlace.')}</p>
       </Section>
       <Section title={t('Protección de datos')}>
-        <p>{t('Los datos personales que nos facilitas a través de esta web se tratan según la')} <Link href="/privacidad">{t('política de privacidad')}</Link>.</p>
+        <p>{t('Los datos personales que nos facilitas a través de esta web se tratan según la')} <Link href="/privacy">{t('política de privacidad')}</Link>.</p>
       </Section>
       <Section title={t('Legislación y jurisdicción')}>
         <p>{t('Este aviso se rige por la ley española. Para cualquier controversia, las partes se someten a los juzgados y tribunales del domicilio del titular, salvo que la ley establezca otro fuero, como el del domicilio del consumidor.')}</p>

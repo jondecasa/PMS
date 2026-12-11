@@ -67,7 +67,7 @@ class GoogleHotelAds
     public function content(Property $p): array
     {
         $design = app(BookingDesign::class)->of($p);
-        $urls = UnitPhoto::whereIn('unit_id', $p->units()->select('id'))->orderBy('sort')->limit(30)->pluck('id')->map(fn ($id) => url('/fotos/'.$id));
+        $urls = UnitPhoto::whereIn('unit_id', $p->units()->select('id'))->orderBy('sort')->limit(30)->pluck('id')->map(fn ($id) => url('/photos/'.$id));
         $hero = app(BookingDesign::class)->public($p)['hero'];
         $photos = collect($hero ? [url($hero)] : [])->concat($urls)->values()->map(fn ($u, $i) => ['url' => $u, 'position' => $i])->all();
 

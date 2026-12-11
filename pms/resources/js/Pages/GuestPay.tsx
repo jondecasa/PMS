@@ -66,7 +66,7 @@ export default function GuestPay({ token, payment: p, property, first_name, stay
             <>
               <p className="banner danger-banner">{t('El pago no se ha completado')}{p.failure ? `: ${p.failure}` : '.'}</p>
               {canRetry ? (
-                <button className="btn primary block" disabled={busy} onClick={() => { setBusy(true); router.post(`/pago/${token}/reintentar`, {}, { onFinish: () => setBusy(false) }) }}>{t('Volver a intentarlo')}</button>
+                <button className="btn primary block" disabled={busy} onClick={() => { setBusy(true); router.post(`/pay/${token}/retry`, {}, { onFinish: () => setBusy(false) }) }}>{t('Volver a intentarlo')}</button>
               ) : booking ? (
                 <a className="btn primary block" href={booking.path}>{t('Volver a buscar')}</a>
               ) : (
@@ -87,8 +87,8 @@ export default function GuestPay({ token, payment: p, property, first_name, stay
                 <div className="sim-card">
                   <p className="small"><b>{t('Pasarela simulada')}</b> {t('(desarrollo): con Stripe real aquí se abriría su página segura.')}</p>
                   <div className="row gap">
-                    <button className="btn primary grow" disabled={busy} onClick={() => { setBusy(true); router.post(`/pago/${token}/simulado`, { result: 'ok' }) }}>{t('Pagar con Visa ···4242')}</button>
-                    <button className="btn ghost" disabled={busy} onClick={() => { setBusy(true); router.post(`/pago/${token}/simulado`, { result: 'ko' }) }}>{t('Rechazar')}</button>
+                    <button className="btn primary grow" disabled={busy} onClick={() => { setBusy(true); router.post(`/pay/${token}/simulated`, { result: 'ok' }) }}>{t('Pagar con Visa ···4242')}</button>
+                    <button className="btn ghost" disabled={busy} onClick={() => { setBusy(true); router.post(`/pay/${token}/simulated`, { result: 'ko' }) }}>{t('Rechazar')}</button>
                   </div>
                 </div>
               ) : redsys_form ? (
@@ -98,7 +98,7 @@ export default function GuestPay({ token, payment: p, property, first_name, stay
                   <button className="btn primary block" disabled={busy}>{busy ? t('Abriendo el pago seguro…') : t('Pagar :p0 con tarjeta', { p0: eur(p.amount) })}</button>
                 </form>
               ) : (
-                <button className="btn primary block" disabled={busy} onClick={() => { setBusy(true); router.post(`/pago/${token}/iniciar`, {}, { onFinish: () => setBusy(false) }) }}>
+                <button className="btn primary block" disabled={busy} onClick={() => { setBusy(true); router.post(`/pay/${token}/start`, {}, { onFinish: () => setBusy(false) }) }}>
                   {busy ? t('Abriendo el pago seguro…') : t('Pagar :p0 con tarjeta', { p0: eur(p.amount) })}
                 </button>
               )}

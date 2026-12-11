@@ -50,7 +50,7 @@ export default function RatesSettings({ rates, types }: { rates: PropertyRates[]
       <div className="card">
         <header>
           <div><h3>{t('Restricciones por fechas')}</h3><small className="muted">{t('Estancia mínima y cierres a llegadas o salidas por periodos, en un calendario.')}</small></div>
-          <Link className="btn ghost sm" href={`/configuracion/precios/restricciones?property=${p.id}`}>{t('Abrir restricciones')}</Link>
+          <Link className="btn ghost sm" href={`/settings/prices/restrictions?property=${p.id}`}>{t('Abrir restricciones')}</Link>
         </header>
       </div>
     </section>
@@ -60,7 +60,7 @@ export default function RatesSettings({ rates, types }: { rates: PropertyRates[]
 function Weekend({ p }: { p: PropertyRates }) {
   const f = useForm({ weekend_percent: String(+p.weekend_percent) })
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/tarifas/alojamiento/${p.id}`, opts) }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/settings/rates/property/${p.id}`, opts) }}>
       <header><h3>{t('Fin de semana')}</h3></header>
       <div className="row gap wrap">
         <label><Req>{t('Viernes y sábado (%)')}</Req><input inputMode="decimal" value={f.data.weekend_percent} onChange={e => f.setData('weekend_percent', num(e.target.value))} style={{ maxWidth: 120 }} /></label>
@@ -98,7 +98,7 @@ function Plans({ p }: { p: PropertyRates }) {
                 <td>{+pl.per_guest ? eur(pl.per_guest) : '—'}</td>
                 <td className="num">
                   <button className="btn ghost sm" onClick={() => setEditing(pl)}>{t('Editar')}</button>
-                  {pl.reservations === 0 && <DeleteButton url={`/configuracion/tarifas/planes/${pl.id}`} label={t('Borrar :name', { name: pl.name })} />}
+                  {pl.reservations === 0 && <DeleteButton url={`/settings/rates/plans/${pl.id}`} label={t('Borrar :name', { name: pl.name })} />}
                 </td>
               </tr>
             ))}
@@ -121,9 +121,9 @@ function PlanForm({ propertyId, plan, onDone }: { propertyId: string; plan: Rate
     const o = { ...opts, onSuccess: onDone }
     if (plan) {
       f.transform(({ property_id: _, ...d }) => d)
-      f.put(`/configuracion/tarifas/planes/${plan.id}`, o)
+      f.put(`/settings/rates/plans/${plan.id}`, o)
     } else {
-      f.post('/configuracion/tarifas/planes', o)
+      f.post('/settings/rates/plans', o)
     }
   }
   return (

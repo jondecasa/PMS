@@ -103,7 +103,7 @@ function AccountCard({ p, encryptions }: { p: PropertyMail; encryptions: Enc[] }
   }
   const save = (test: boolean) => {
     f.transform(d => ({ ...d, test }))
-    f.put(`/configuracion/correo/${p.id}`, { ...opts, onSuccess: () => f.setData(d => ({ ...d, smtp_password: '', imap_password: '' })) })
+    f.put(`/settings/mail/${p.id}`, { ...opts, onSuccess: () => f.setData(d => ({ ...d, smtp_password: '', imap_password: '' })) })
   }
   const err = (k: keyof typeof f.data) => f.errors[k] && <span className="err">{f.errors[k]}</span>
   const enc = (k: 'smtp_encryption' | 'imap_encryption') => (
@@ -170,9 +170,9 @@ function AccountCard({ p, encryptions }: { p: PropertyMail; encryptions: Enc[] }
       <div className="row gap wrap">
         <button className="btn primary" disabled={f.processing}>{t('Guardar')}</button>
         <button type="button" className="btn ghost" disabled={f.processing} onClick={() => save(true)}>{t('Guardar y enviar prueba')}</button>
-        {a?.imap_enabled && <button type="button" className="btn ghost" disabled={f.processing} onClick={() => router.post(`/configuracion/correo/${p.id}/probar-buzon`, {}, opts)}>{t('Leer el buzón ahora')}</button>}
+        {a?.imap_enabled && <button type="button" className="btn ghost" disabled={f.processing} onClick={() => router.post(`/settings/mail/${p.id}/test-inbox`, {}, opts)}>{t('Leer el buzón ahora')}</button>}
         {a && (sure
-          ? <><button type="button" className="btn danger" onClick={() => router.delete(`/configuracion/correo/${p.id}`, opts)}>{t('Sí, quitar la cuenta')}</button><button type="button" className="btn ghost" onClick={() => setSure(false)}>{t('No')}</button></>
+          ? <><button type="button" className="btn danger" onClick={() => router.delete(`/settings/mail/${p.id}`, opts)}>{t('Sí, quitar la cuenta')}</button><button type="button" className="btn ghost" onClick={() => setSure(false)}>{t('No')}</button></>
           : <button type="button" className="btn ghost" onClick={() => setSure(true)}>{t('Quitar la cuenta')}</button>)}
       </div>
     </form>
@@ -190,9 +190,9 @@ function Alerts({ p, labels }: { p: PropertyMail; labels: Record<AlertKind, stri
 
 function AlertRow({ p, a, label }: { p: PropertyMail; a: PropertyMail['alerts'][number]; label: string }) {
   const f = useForm({ enabled: a.enabled, recipients: a.recipients || p.suggested_recipients })
-  const toggle = (enabled: boolean) => { f.setData('enabled', enabled); f.transform(d => ({ ...d, enabled })); f.put(`/configuracion/correo/${p.id}/alertas/${a.kind}`, opts) }
+  const toggle = (enabled: boolean) => { f.setData('enabled', enabled); f.transform(d => ({ ...d, enabled })); f.put(`/settings/mail/${p.id}/alerts/${a.kind}`, opts) }
   return (
-    <form className="alert-row" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/correo/${p.id}/alertas/${a.kind}`, opts) }}>
+    <form className="alert-row" onSubmit={e => { e.preventDefault(); f.put(`/settings/mail/${p.id}/alerts/${a.kind}`, opts) }}>
       <label className="check"><input type="checkbox" checked={f.data.enabled} onChange={e => toggle(e.target.checked)} /><span><b>{label}</b><small className="muted">{ALERT_HINT[a.kind]}</small></span></label>
       <div>
         <input value={f.data.recipients} onChange={e => f.setData('recipients', e.target.value)} placeholder="recepcion@…, gerencia@…" aria-label={t('Destinatarios de :alert', { alert: label })} />
@@ -204,7 +204,7 @@ function AlertRow({ p, a, label }: { p: PropertyMail; a: PropertyMail['alerts'][
 }
 
 function Received({ p }: { p: PropertyMail }) {
-  const markRead = (m: Message) => !m.read && router.put(`/configuracion/correo/mensajes/${m.id}/leido`, { read: true }, opts)
+  const markRead = (m: Message) => !m.read && router.put(`/settings/mail/messages/${m.id}/read`, { read: true }, opts)
   return (
     <div className="card">
       <header>
@@ -226,7 +226,7 @@ function Received({ p }: { p: PropertyMail }) {
                 </summary>
                 <p className="mail-body">{m.body || '—'}</p>
                 <small className="muted">{m.from_email}</small>
-                {m.reservation && <> · <Link href={`/planning?reserva=${m.reservation.id}`}>{t('Abrir la reserva de :holder', { holder: m.reservation.holder_name })}</Link></>}
+                {m.reservation && <> · <Link href={`/planning?reservation=${m.reservation.id}`}>{t('Abrir la reserva de :holder', { holder: m.reservation.holder_name })}</Link></>}
               </details>
             </li>
           ))}

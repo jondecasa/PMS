@@ -83,23 +83,23 @@ class MessagingTest extends TestCase
         });
 
         $this->actingAs($this->a['user']);
-        $this->get($this->url('/mensajes'))->assertInertia(fn (Assert $p) => $p->component('Messages')
+        $this->get($this->url('/messages'))->assertInertia(fn (Assert $p) => $p->component('Messages')
             ->has('conversations', 1)->where('conversations.0.reservation_id', $l->id)
             ->where('conversations.0.unread', 2)->where('conversations.0.channels', ['whatsapp', 'email'])
             ->where('messages_unread', 2));
 
         // Al abrir la de Airbnb se traen sus mensajes de Channex.
-        $this->get($this->url("/mensajes?r={$r->id}"))->assertInertia(fn (Assert $p) => $p
+        $this->get($this->url("/messages?r={$r->id}"))->assertInertia(fn (Assert $p) => $p
             ->where('current.thread.0.body', 'What is the wifi password?')->where('current.thread.0.channel', 'ota')
             ->where('current.channels.ota.ready', true)->where('current.channels.whatsapp.ready', false)
             ->has('conversations', 2)->where('messages_unread', 2));
-        $this->get($this->url("/mensajes?r={$l->id}"))->assertInertia(fn (Assert $p) => $p
+        $this->get($this->url("/messages?r={$l->id}"))->assertInertia(fn (Assert $p) => $p
             ->has('current.thread', 2)->where('current.thread.0.channel', 'email')->where('messages_unread', 0));
-        $this->get($this->url('/mensajes?sin_leer=1'))->assertInertia(fn (Assert $p) => $p->has('conversations', 0));
-        $this->get($this->url('/mensajes?q=john'))->assertInertia(fn (Assert $p) => $p->has('conversations', 1)->where('conversations.0.holder', 'John Miller'));
+        $this->get($this->url('/messages?unread=1'))->assertInertia(fn (Assert $p) => $p->has('conversations', 0));
+        $this->get($this->url('/messages?q=john'))->assertInertia(fn (Assert $p) => $p->has('conversations', 1)->where('conversations.0.holder', 'John Miller'));
 
-        $this->post($this->url("/mensajes/{$l->id}/no-leido"))->assertRedirect('/mensajes');
-        $this->get($this->url('/mensajes'))->assertInertia(fn (Assert $p) => $p->where('messages_unread', 2));
+        $this->post($this->url("/messages/{$l->id}/unread"))->assertRedirect('/messages');
+        $this->get($this->url('/messages'))->assertInertia(fn (Assert $p) => $p->where('messages_unread', 2));
     }
 
     public function test_contestar_por_la_ota_y_por_email(): void
@@ -108,7 +108,7 @@ class MessagingTest extends TestCase
         $r = $this->airbnb();
         $this->actingAs($this->a['user']);
 
-        $this->post($this->url("/mensajes/{$r->id}"), ['channel' => 'ota', 'text' => 'La wifi es Kaku2027'])->assertSessionHas('success');
+        $this->post($this->url("/messages/{$r->id}"), ['channel' => 'ota', 'text' => 'La wifi es Kaku2027'])->assertSessionHas('success');
         $this->assertSame(['property', 'La wifi es Kaku2027'], [$this->sim()->bookingMessages('bk-123')[0]['sender'], $this->sim()->bookingMessages('bk-123')[0]['body']]);
         $this->in(function () {
             $m = ChannelMessage::sole();
@@ -119,19 +119,19 @@ class MessagingTest extends TestCase
         $this->in(fn () => app(\App\Modules\Messaging\Messaging::class)->pullOta($r->fresh(), force: true));
         $this->in(fn () => $this->assertSame(1, ChannelMessage::count()));
 
-        $this->post($this->url("/mensajes/{$r->id}"), ['channel' => 'email', 'text' => "Hola John,\nte esperamos.", 'subject' => ''])->assertSessionHas('success');
+        $this->post($this->url("/messages/{$r->id}"), ['channel' => 'email', 'text' => "Hola John,\nte esperamos.", 'subject' => ''])->assertSessionHas('success');
         Mail::assertSent(GuestMessageMail::class, fn (GuestMessageMail $m) => $m->hasTo('john@example.test') && str_contains($m->subjectLine, $r->code) && str_contains($m->body, 'te esperamos'));
         $this->in(fn () => $this->assertSame(['out', $r->id], [MailMessage::sole()->direction, MailMessage::sole()->reservation_id]));
 
         // Sin WhatsApp configurado no sale, y se explica.
-        $this->post($this->url("/mensajes/{$r->id}"), ['channel' => 'whatsapp', 'text' => 'Hola'])->assertSessionHas('error');
-        $this->post($this->url("/mensajes/{$r->id}"), ['channel' => 'fax', 'text' => 'Hola'])->assertSessionHasErrors('channel');
+        $this->post($this->url("/messages/{$r->id}"), ['channel' => 'whatsapp', 'text' => 'Hola'])->assertSessionHas('error');
+        $this->post($this->url("/messages/{$r->id}"), ['channel' => 'fax', 'text' => 'Hola'])->assertSessionHasErrors('channel');
 
         // Una reserva directa no tiene mensajería de OTA.
         $d = $this->book(['arrival' => '2027-02-20', 'departure' => '2027-02-22']);
-        $this->post($this->url("/mensajes/{$d->id}"), ['channel' => 'ota', 'text' => 'Hola'])->assertSessionHas('error');
+        $this->post($this->url("/messages/{$d->id}"), ['channel' => 'ota', 'text' => 'Hola'])->assertSessionHas('error');
         // Los emails enviados no aparecen como recibidos en Correo.
-        $this->get($this->url('/configuracion'))->assertInertia(fn (Assert $p) => $p->where('mail.properties.0.unread', 0)->has('mail.properties.0.messages', 0));
+        $this->get($this->url('/settings'))->assertInertia(fn (Assert $p) => $p->where('mail.properties.0.unread', 0)->has('mail.properties.0.messages', 0));
     }
 
     public function test_el_webhook_de_mensaje_trae_la_conversacion_y_avisa(): void
@@ -155,7 +155,7 @@ class MessagingTest extends TestCase
     {
         $b = $this->makeTenantWithData('b');
         $r = $this->book();
-        $this->actingAs($b['user'])->get("http://b.pms.test/mensajes?r={$r->id}")->assertNotFound();
-        $this->post("http://b.pms.test/mensajes/{$r->id}", ['channel' => 'email', 'text' => 'x'])->assertNotFound();
+        $this->actingAs($b['user'])->get("http://b.pms.test/messages?r={$r->id}")->assertNotFound();
+        $this->post("http://b.pms.test/messages/{$r->id}", ['channel' => 'email', 'text' => 'x'])->assertNotFound();
     }
 }

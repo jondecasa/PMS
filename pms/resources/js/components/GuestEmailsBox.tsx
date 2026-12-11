@@ -52,9 +52,9 @@ export default function GuestEmailsBox({ r, onChanged }: { r: ReservationDetail;
             {Object.entries(GUEST_EMAIL_KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
           <button className="btn sm ghost" disabled={busy || !r.holder_email} title={r.holder_email ? '' : t('La reserva no tiene email')}
-            onClick={() => router.post(`/reservas/${r.id}/emails`, { kind }, opts)}>{t('Enviar ahora')}</button>
+            onClick={() => router.post(`/reservations/${r.id}/emails`, { kind }, opts)}>{t('Enviar ahora')}</button>
           <label className="inline">{t('Idioma')}
-            <select value={r.locale ?? 'es'} disabled={busy} onChange={e => router.patch(`/reservas/${r.id}/idioma`, { locale: e.target.value }, opts)}>
+            <select value={r.locale ?? 'es'} disabled={busy} onChange={e => router.patch(`/reservations/${r.id}/language`, { locale: e.target.value }, opts)}>
               <option value="es">Español</option>
               <option value="en">English</option>
             </select>

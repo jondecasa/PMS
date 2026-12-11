@@ -58,7 +58,7 @@ class PlatformController extends Controller
             throw ValidationException::withMessages(['slug' => __('Ese identificador no vale o ya existe. Prueba con otro.')]);
         }
 
-        return redirect("/plataforma/clientes/{$r['tenant']->id}")
+        return redirect("/platform/customers/{$r['tenant']->id}")
             ->with('success', __('Cliente dado de alta.'))
             ->with('credentials', $r['password'] ? ['email' => strtolower($data['owner_email']), 'password' => $r['password'], 'slug' => $r['tenant']->slug] : null);
     }

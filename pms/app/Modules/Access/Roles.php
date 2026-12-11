@@ -75,10 +75,10 @@ class Roles
     public static function home(?string $role): string
     {
         return match (true) {
-            self::allows($role, 'frontdesk.view') => '/hoy',
-            self::allows($role, 'housekeeping') => '/limpieza',
-            self::allows($role, 'invoices.view') => '/facturas',
-            default => '/sin-acceso',
+            self::allows($role, 'frontdesk.view') => '/today',
+            self::allows($role, 'housekeeping') => '/housekeeping',
+            self::allows($role, 'invoices.view') => '/invoices',
+            default => '/no-access',
         };
     }
 }

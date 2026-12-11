@@ -55,7 +55,7 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
   const formTypes = typesOf(data.property_id)
 
   const go = (params: { from?: number; days?: number }) =>
-    router.get('/configuracion/precios/calendario', { from: toIso(params.from ?? from), days: params.days ?? span }, { preserveState: true, preserveScroll: true, replace: true })
+    router.get('/settings/prices/calendar', { from: toIso(params.from ?? from), days: params.days ?? span }, { preserveState: true, preserveScroll: true, replace: true })
 
   const cellOf = (ty: RateType, n: number): Cell | undefined => cells[`${ty.property_id}:${ty.id}`]?.[toIso(n)]
 
@@ -71,7 +71,7 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
     e?.preventDefault()
     if (clear && !(await confirmDialog(t('Las noches elegidas volverán al precio calculado con la base, las temporadas y el fin de semana. ¿Continuar?'), { title: t('Quitar los precios fijados'), confirm: t('Quitar precios') }))) return
     form.transform(d => ({ ...d, price: clear ? null : d.price }))
-    form.post('/configuracion/precios', { preserveScroll: true, preserveState: true })
+    form.post('/settings/prices', { preserveScroll: true, preserveState: true })
   }
 
   return (

@@ -44,7 +44,7 @@ export default function LoyaltySettings({ data }: { data: LoyaltyData }) {
 
   return (
     <>
-      <form className="card" onSubmit={e => { e.preventDefault(); f.put('/configuracion/club', opts) }}>
+      <form className="card" onSubmit={e => { e.preventDefault(); f.put('/settings/club', opts) }}>
         <header>
           <div>
             <h3>{t('Club de clientes')} {club.enabled ? <span className="tag good">{t('Activo')}</span> : <span className="tag">{t('Desactivado')}</span>}</h3>
@@ -66,7 +66,7 @@ export default function LoyaltySettings({ data }: { data: LoyaltyData }) {
         </div>
         <div className="row gap">
           <button className="btn primary sm" disabled={f.processing}>{t('Guardar')}</button>
-          {club.enabled && <button type="button" className="btn ghost sm" onClick={() => router.post('/configuracion/club/recalcular', {}, opts)}>{t('Recalcular niveles')}</button>}
+          {club.enabled && <button type="button" className="btn ghost sm" onClick={() => router.post('/settings/club/recalculate', {}, opts)}>{t('Recalcular niveles')}</button>}
         </div>
       </form>
 
@@ -93,10 +93,10 @@ export default function LoyaltySettings({ data }: { data: LoyaltyData }) {
                     {l.benefits ? ` · ${l.benefits}` : ''}
                   </small>
                 </div>
-                <Link className="club-members" href={`/clientes?nivel=${l.id}`}>{tn(l.members, ':n cliente', ':n clientes')}</Link>
+                <Link className="club-members" href={`/customers?level=${l.id}`}>{tn(l.members, ':n cliente', ':n clientes')}</Link>
                 <div className="row gap">
-                  <button className="btn ghost sm icon" disabled={i === 0} aria-label={t('Subir')} onClick={() => router.patch(`/configuracion/club/niveles/${l.id}/orden`, { direction: 'up' }, opts)}>↑</button>
-                  <button className="btn ghost sm icon" disabled={i === levels.length - 1} aria-label={t('Bajar')} onClick={() => router.patch(`/configuracion/club/niveles/${l.id}/orden`, { direction: 'down' }, opts)}>↓</button>
+                  <button className="btn ghost sm icon" disabled={i === 0} aria-label={t('Subir')} onClick={() => router.patch(`/settings/club/levels/${l.id}/order`, { direction: 'up' }, opts)}>↑</button>
+                  <button className="btn ghost sm icon" disabled={i === levels.length - 1} aria-label={t('Bajar')} onClick={() => router.patch(`/settings/club/levels/${l.id}/order`, { direction: 'down' }, opts)}>↓</button>
                   <button className="btn ghost sm" onClick={() => setEditing(l)}>{t('Editar')}</button>
                 </div>
               </li>
@@ -123,7 +123,7 @@ function LevelForm({ level, match, onDone }: { level: LoyaltyLevelRow | null; ma
   const o = { ...opts, onSuccess: onDone }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    level ? f.put(`/configuracion/club/niveles/${level.id}`, o) : f.post('/configuracion/club/niveles', o)
+    level ? f.put(`/settings/club/levels/${level.id}`, o) : f.post('/settings/club/levels', o)
   }
   const rules = [f.data.min_stays > 0, f.data.min_nights > 0, Number(f.data.min_spent) > 0].filter(Boolean).length
   return (
@@ -157,7 +157,7 @@ function LevelForm({ level, match, onDone }: { level: LoyaltyLevelRow | null; ma
         <button className="btn primary sm" disabled={f.processing}>{t('Guardar')}</button>
         <button type="button" className="btn ghost sm" onClick={onDone}>{t('Cancelar')}</button>
         {level && (sure
-          ? <><button type="button" className="btn danger sm" onClick={() => router.delete(`/configuracion/club/niveles/${level.id}`, o)}>{t('Sí, borrar')}</button><button type="button" className="btn ghost sm" onClick={() => setSure(false)}>{t('No')}</button></>
+          ? <><button type="button" className="btn danger sm" onClick={() => router.delete(`/settings/club/levels/${level.id}`, o)}>{t('Sí, borrar')}</button><button type="button" className="btn ghost sm" onClick={() => setSure(false)}>{t('No')}</button></>
           : <button type="button" className="btn ghost sm" onClick={() => setSure(true)}>{t('Borrar nivel')}</button>)}
       </div>
     </form>

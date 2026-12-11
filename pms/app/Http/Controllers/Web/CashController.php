@@ -37,7 +37,7 @@ class CashController extends Controller
             ->when(! $manager, fn ($q) => $q->where('user_id', $user->id))->latest('closed_at')->limit(60)->get();
 
         $detail = null;
-        if ($id = $request->query('turno')) {
+        if ($id = $request->query('shift')) {
             $shift = CashShift::with('user:id,name', 'property:id,name', 'closer:id,name')->whereIn('property_id', $this->access->allowedIds($user))->find($id);
             abort_unless($shift && $this->mayHandle($request, $shift), 404);
             $detail = $this->shift($shift, true);
@@ -103,7 +103,7 @@ class CashController extends Controller
 
         $diff = (float) $s->difference;
 
-        return redirect('/caja?turno='.$s->id)->with($diff == 0 ? 'success' : 'error', $diff == 0
+        return redirect('/cash?shift='.$s->id)->with($diff == 0 ? 'success' : 'error', $diff == 0
             ? __('Caja cerrada sin descuadre.')
             : __('Caja cerrada con un descuadre de :amount €.', ['amount' => number_format($diff, 2, ',', '.')]));
     }

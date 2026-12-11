@@ -468,7 +468,7 @@ function DemoForm({ legalName }: { legalName: string | null }) {
             {/* Primera capa de información (RGPD, art. 13); el resto, en la política de privacidad. */}
             <p className="lp-gdpr small muted">
               {t('Responsable: :name. Finalidad: contestar a tu petición de demo. Derechos: acceso, rectificación, supresión y los demás que explica la', { name: legalName || BRAND })}{' '}
-              <Link href="/privacidad">{t('política de privacidad')}</Link>.
+              <Link href="/privacy">{t('política de privacidad')}</Link>.
             </p>
             <button className="btn primary lg block" disabled={f.processing}>{f.processing ? t('Enviando…') : t('Pedir la demo')}</button>
           </form>

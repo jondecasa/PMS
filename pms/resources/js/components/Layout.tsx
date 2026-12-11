@@ -20,17 +20,17 @@ export const useUi = () => useContext(UiCtx)!
 // Cada entrada se muestra solo si el rol tiene el permiso (el servidor lo vuelve a comprobar).
 // Con varios permisos basta uno; `alt` es el destino para quien solo tiene el segundo.
 const NAV: { href: string; label: string; hint: string; match: string; perm: Permission | Permission[]; alt?: string }[] = lazy([
-  { href: '/hoy', label: 'Hoy', hint: 'Llegadas, salidas y limpieza', match: '/hoy', perm: 'frontdesk.view' },
+  { href: '/today', label: 'Hoy', hint: 'Llegadas, salidas y limpieza', match: '/today', perm: 'frontdesk.view' },
   { href: '/planning', label: 'Planning', hint: 'Calendario de ocupación', match: '/planning', perm: 'frontdesk.view' },
-  { href: '/grupos', label: 'Grupos', hint: 'Varias habitaciones, un pagador', match: '/grupos', perm: 'frontdesk.view' },
-  { href: '/mensajes', label: 'Mensajes', hint: 'WhatsApp, Airbnb, Booking y email', match: '/mensajes', perm: 'frontdesk.view' },
-  { href: '/clientes', label: 'Clientes', hint: 'Fichas, historial y lista negra', match: '/clientes', perm: 'frontdesk.view' },
-  { href: '/caja', label: 'Caja', hint: 'Apertura, cierre y descuadre', match: '/caja', perm: 'folio.manage' },
-  { href: '/limpieza', label: 'Limpieza', hint: 'Estado de las unidades', match: '/limpieza', perm: 'housekeeping' },
-  { href: '/facturas', label: 'Facturas', hint: 'Verifactu y TicketBAI', match: '/facturas', perm: 'invoices.view' },
-  { href: '/informes', label: 'Informes', hint: 'Ocupación, ingresos y caja', match: '/informes', perm: 'reports.view' },
+  { href: '/groups', label: 'Grupos', hint: 'Varias habitaciones, un pagador', match: '/groups', perm: 'frontdesk.view' },
+  { href: '/messages', label: 'Mensajes', hint: 'WhatsApp, Airbnb, Booking y email', match: '/messages', perm: 'frontdesk.view' },
+  { href: '/customers', label: 'Clientes', hint: 'Fichas, historial y lista negra', match: '/customers', perm: 'frontdesk.view' },
+  { href: '/cash', label: 'Caja', hint: 'Apertura, cierre y descuadre', match: '/cash', perm: 'folio.manage' },
+  { href: '/housekeeping', label: 'Limpieza', hint: 'Estado de las unidades', match: '/housekeeping', perm: 'housekeeping' },
+  { href: '/invoices', label: 'Facturas', hint: 'Verifactu y TicketBAI', match: '/invoices', perm: 'invoices.view' },
+  { href: '/reports', label: 'Informes', hint: 'Ocupación, ingresos y caja', match: '/reports', perm: 'reports.view' },
   // Los precios están dentro de Configuración: recepción (sin acceso al resto) entra directamente a ellos.
-  { href: '/configuracion', label: 'Configuración', hint: 'Precios, alojamientos y equipo', match: '/configuracion', perm: ['settings', 'rates.manage'], alt: '/configuracion/precios' },
+  { href: '/settings', label: 'Configuración', hint: 'Precios, alojamientos y equipo', match: '/settings', perm: ['settings', 'rates.manage'], alt: '/settings/prices' },
 ])
 
 interface Toast { id: number; text: string; tone: 'ok' | 'error'; undo?: Shared['flash']['undo'] }
@@ -57,9 +57,9 @@ export default function Layout({ title, actions, children }: { title: string; ac
     if (flash.opened) { setCreating(null); setDrawer(flash.opened) }
   }, [flash])
 
-  // Enlaces de los avisos por email: «…?reserva=<id>» abre esa reserva.
+  // Enlaces de los avisos por email: «…?reservation=<id>» abre esa reserva (y «?reserva=», el de los emails antiguos).
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('reserva')
+    const id = new URLSearchParams(window.location.search).get('reservation') ?? new URLSearchParams(window.location.search).get('reserva')
     if (id && /^[0-9a-f-]{36}$/i.test(id)) setDrawer(id)
   }, [])
 
@@ -72,7 +72,7 @@ export default function Layout({ title, actions, children }: { title: string; ac
   const undo = (t: Toast) => {
     if (!t.undo) return
     const { id, ...data } = t.undo
-    router.patch(`/reservas/${id}/mover`, { ...data, undo: true }, { preserveScroll: true, preserveState: true })
+    router.patch(`/reservations/${id}/move`, { ...data, undo: true }, { preserveScroll: true, preserveState: true })
     setToasts(ts => ts.filter(x => x.id !== t.id))
   }
 
@@ -93,7 +93,7 @@ export default function Layout({ title, actions, children }: { title: string; ac
               <span>{t('Alojamiento')}</span>
               <select
                 value={page.props.selected_property ?? 'all'}
-                onChange={e => router.post('/alojamiento', { property: e.target.value }, { preserveScroll: true })}
+                onChange={e => router.post('/property', { property: e.target.value }, { preserveScroll: true })}
               >
                 <option value="all">{t('Todos (:n)', { n: page.props.user_properties.length })}</option>
                 {page.props.user_properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -107,13 +107,13 @@ export default function Layout({ title, actions, children }: { title: string; ac
               const href = n.alt && !auth.permissions.includes([n.perm].flat()[0]) ? n.alt : n.href
               return (
                 <Link key={n.href} href={href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
-                  <span>{n.label}{n.href === '/mensajes' && page.props.messages_unread > 0 && <b className="nav-badge" aria-label={t(':n sin leer', { n: page.props.messages_unread })}>{page.props.messages_unread}</b>}</span>
+                  <span>{n.label}{n.href === '/messages' && page.props.messages_unread > 0 && <b className="nav-badge" aria-label={t(':n sin leer', { n: page.props.messages_unread })}>{page.props.messages_unread}</b>}</span>
                   <small>{n.hint}</small>
                 </Link>
               )
             })}
             {auth.is_platform && (
-              <Link href="/plataforma" className={page.url.startsWith('/plataforma') ? 'on' : ''} aria-current={page.url.startsWith('/plataforma') ? 'page' : undefined}>
+              <Link href="/platform" className={page.url.startsWith('/platform') ? 'on' : ''} aria-current={page.url.startsWith('/platform') ? 'page' : undefined}>
                 <span>{t('Plataforma')}</span>
                 <small>{t('Clientes, cobros y tarifas')}</small>
               </Link>
@@ -126,19 +126,19 @@ export default function Layout({ title, actions, children }: { title: string; ac
                 {page.props.demo && (
                   <button className="btn sm ghost" disabled={regenerating} onClick={async () => {
                     if (!(await confirmDialog(t('Se borrarán todas las reservas, huéspedes, cargos, cobros y facturas de esta cuenta y se crearán de nuevo con las fechas de hoy. La configuración (alojamientos, unidades, equipo) se mantiene. ¿Regenerar?'), { title: t('Regenerar la demostración'), confirm: t('Regenerar'), danger: true }))) return
-                    router.post('/configuracion/demo/regenerar', {}, { onStart: () => setRegenerating(true), onFinish: () => setRegenerating(false) })
+                    router.post('/settings/demo/regenerate', {}, { onStart: () => setRegenerating(true), onFinish: () => setRegenerating(false) })
                   }}>{regenerating ? t('Regenerando…') : t('↻ Regenerar con fechas de hoy')}</button>
                 )}
                 {page.props.demo_users?.length > 1 && (
                   <label className="demo-user">{t('Ver la aplicación como')}
-                    <select value={auth.user?.id ?? ''} onChange={e => router.post('/demo/usuario', { user_id: +e.target.value })}>
+                    <select value={auth.user?.id ?? ''} onChange={e => router.post('/demo/user', { user_id: +e.target.value })}>
                       {page.props.demo_users.map(u => <option key={u.id} value={u.id}>{u.name} · {u.role}</option>)}
                     </select>
                   </label>
                 )}
               </div>
             )}
-            <Link href="/perfil" className={`profile-link ${page.url.startsWith('/perfil') ? 'on' : ''}`}>
+            <Link href="/profile" className={`profile-link ${page.url.startsWith('/profile') ? 'on' : ''}`}>
               <b>{auth.user?.name}</b>
               <small>{t('Mi perfil')} · {LOCALES[getLocale()]}</small>
             </Link>
@@ -157,7 +157,7 @@ export default function Layout({ title, actions, children }: { title: string; ac
                   ? t('No se pueden crear reservas nuevas ni mover las existentes, y la venta en Booking, Airbnb y demás canales está cerrada hasta que se pague. Las llegadas, salidas, cobros y facturas siguen funcionando.')
                   : t('Si no se paga antes del :date, se bloquearán las reservas nuevas y los cambios de las existentes, y se cerrará la venta en los canales.', { date })}{' '}
                 {b.can_fix
-                  ? <Link href="/configuracion?tab=suscripcion">{t('Revisa el método de pago')}</Link>
+                  ? <Link href="/settings?tab=subscription">{t('Revisa el método de pago')}</Link>
                   : t('Avisa al propietario de la cuenta.')}
               </p>
             )

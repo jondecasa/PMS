@@ -22,7 +22,7 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    act(`/reservas/${r.id}/cargos`, {
+    act(`/reservations/${r.id}/charges`, {
       category, concept, quantity: quantity.replace(',', '.'), unit_price: price.replace(',', '.'),
     }, false, reset)
   }
@@ -48,7 +48,7 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
                   <span className="void-row">
                     <input autoFocus placeholder={t('Motivo de la anulación')} value={reason} onChange={e => setReason(e.target.value)} aria-label={t('Motivo')} />
                     <button className="btn sm danger" disabled={busy || reason.trim().length < 3}
-                      onClick={() => act(`/cargos/${c.id}/anular`, { reason }, false, () => { setVoiding(null); setReason('') })}>{t('Anular')}</button>
+                      onClick={() => act(`/charges/${c.id}/void`, { reason }, false, () => { setVoiding(null); setReason('') })}>{t('Anular')}</button>
                     <button className="btn sm ghost" onClick={() => setVoiding(null)}>{t('No')}</button>
                   </span>
                 )}
@@ -81,7 +81,7 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
             {r.products.map(p => (
               <button key={p.id} type="button" className="btn sm ghost" disabled={busy}
                 title={p.description ?? undefined}
-                onClick={() => act(`/reservas/${r.id}/productos`, { product_id: p.id }, false)}>
+                onClick={() => act(`/reservations/${r.id}/products`, { product_id: p.id }, false)}>
                 {p.name}{p.quantity !== 1 ? ` × ${p.quantity}` : ''} · {eur(Math.round(parseFloat(p.price) * p.quantity * 100) / 100)}
               </button>
             ))}
@@ -146,7 +146,7 @@ function TouristTaxNote({ r, busy, act }: { r: ReservationDetail; busy: boolean;
         </span>
       </span>
       {parseFloat(tt.amount) > 0 && (
-        <button type="button" className="btn sm ghost" disabled={busy} onClick={() => act(`/reservas/${r.id}/tasa-turistica`, {}, false)}>
+        <button type="button" className="btn sm ghost" disabled={busy} onClick={() => act(`/reservations/${r.id}/tourist-tax`, {}, false)}>
           {charged ? t('Actualizar en la ficha') : t('Añadir a la ficha')}
         </button>
       )}

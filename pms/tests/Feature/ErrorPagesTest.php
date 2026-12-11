@@ -23,7 +23,7 @@ class ErrorPagesTest extends TestCase
 
     public function test_con_sesion_el_404_sale_dentro_de_la_aplicacion(): void
     {
-        $this->actingAs($this->a['user'])->get($this->url('/grupos/'.Str::uuid()))
+        $this->actingAs($this->a['user'])->get($this->url('/groups/'.Str::uuid()))
             ->assertNotFound()
             ->assertInertia(fn ($p) => $p->component('Error')->where('status', 404)
                 ->has('user_properties')->where('auth.user.id', $this->a['user']->id));
@@ -46,7 +46,7 @@ class ErrorPagesTest extends TestCase
 
     public function test_las_peticiones_json_reciben_json(): void
     {
-        $this->actingAs($this->a['user'])->getJson($this->url('/grupos/'.Str::uuid()))
+        $this->actingAs($this->a['user'])->getJson($this->url('/groups/'.Str::uuid()))
             ->assertNotFound()->assertJsonStructure(['message']);
     }
 
@@ -55,8 +55,8 @@ class ErrorPagesTest extends TestCase
         // En los tests no se comprueba el token CSRF: una ruta que da el 419 a propósito.
         \Illuminate\Support\Facades\Route::middleware('web')->post('/_prueba-419', fn () => abort(419));
         $this->actingAs($this->a['user'])
-            ->withHeaders(['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest', 'referer' => $this->url('/hoy')])
+            ->withHeaders(['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest', 'referer' => $this->url('/today')])
             ->post($this->url('/_prueba-419'))
-            ->assertRedirect($this->url('/hoy'))->assertSessionHas('error');
+            ->assertRedirect($this->url('/today'))->assertSessionHas('error');
     }
 }

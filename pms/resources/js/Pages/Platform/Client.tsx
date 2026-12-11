@@ -45,15 +45,15 @@ export default function PlatformClient({ client: c, price_lists, types }: Props)
 
   const setStatus = (status: 'active' | 'suspended') => {
     setBusy('status')
-    router.put(`/plataforma/clientes/${c.id}/estado`, { status }, { preserveScroll: true, onFinish: () => { setBusy(null); setConfirmSuspend(false) } })
+    router.put(`/platform/customers/${c.id}/status`, { status }, { preserveScroll: true, onFinish: () => { setBusy(null); setConfirmSuspend(false) } })
   }
   const retry = (ch: Charge) => {
     setBusy(ch.id)
-    router.post(`/plataforma/cobros/${ch.id}/reintentar`, {}, { preserveScroll: true, onFinish: () => setBusy(null) })
+    router.post(`/platform/payments/${ch.id}/retry`, {}, { preserveScroll: true, onFinish: () => setBusy(null) })
   }
 
   return (
-    <Layout title={c.name} actions={<Link href="/plataforma" className="btn ghost">← {t('Clientes')}</Link>}>
+    <Layout title={c.name} actions={<Link href="/platform" className="btn ghost">← {t('Clientes')}</Link>}>
       <section className="settings wide">
         {flash.credentials && (
           <div className="panel-form">
@@ -117,7 +117,7 @@ export default function PlatformClient({ client: c, price_lists, types }: Props)
             </dl>
           </div>
 
-          <form className="card" onSubmit={e => { e.preventDefault(); plan.put(`/plataforma/clientes/${c.id}/tarifa`, { preserveScroll: true }) }}>
+          <form className="card" onSubmit={e => { e.preventDefault(); plan.put(`/platform/customers/${c.id}/price-list`, { preserveScroll: true }) }}>
             <header><h3>{t('Tarifa por defecto')}</h3></header>
             <p className="small muted">{t('La de los alojamientos que no tienen tarifa propia.')}</p>
             <label><Req>{t('Tarifa')}</Req>
@@ -146,7 +146,7 @@ export default function PlatformClient({ client: c, price_lists, types }: Props)
                 <tr key={ch.id} className={ch.status === 'void' ? 'dim-row' : ''}>
                   <td>{fmtPeriod(ch.period)}</td>
                   <td>{ch.property_name ?? <span className="muted">{t('Todos')}</span>}</td>
-                  <td>{ch.platform_invoice_id ? <Link href={`/facturas/${ch.platform_invoice_id}`}>{ch.invoice_number}</Link> : <span className="muted">{t('Sin emitir')}</span>}</td>
+                  <td>{ch.platform_invoice_id ? <Link href={`/invoices/${ch.platform_invoice_id}`}>{ch.invoice_number}</Link> : <span className="muted">{t('Sin emitir')}</span>}</td>
                   <td className="num">{eur(ch.net)}</td>
                   <td className="num">{eur(ch.total)}</td>
                   <td>
@@ -191,7 +191,7 @@ function Properties({ c, price_lists, types }: { c: Props['client']; price_lists
   const f = useForm({ name: '', type: 'hotel', city: '', legal_entity_id: c.entities[0]?.id ?? '', entity_name: '', entity_tax_id: '', price_list: '', billing_cycle: '' })
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    f.post(`/plataforma/clientes/${c.id}/alojamientos`, { preserveScroll: true, onSuccess: () => { f.reset(); setAdding(false) } })
+    f.post(`/platform/customers/${c.id}/properties`, { preserveScroll: true, onSuccess: () => { f.reset(); setAdding(false) } })
   }
   const listName = (v: string) => price_lists.find(p => p.version === v)?.name ?? v
 
@@ -265,7 +265,7 @@ function PropertyRow({ c, p, price_lists, types }: { c: Props['client']; p: Clie
   const [busy, setBusy] = useState(false)
   const save = (data: { price_list: string | null; billing_cycle: string | null }) => {
     setBusy(true)
-    router.put(`/plataforma/clientes/${c.id}/alojamientos/${p.id}/tarifa`, data, { preserveScroll: true, onFinish: () => setBusy(false) })
+    router.put(`/platform/customers/${c.id}/properties/${p.id}/price-list`, data, { preserveScroll: true, onFinish: () => setBusy(false) })
   }
   const own = p.own_price_list ?? ''
   const ownCycle = p.own_billing_cycle ?? ''
@@ -294,7 +294,7 @@ function PropertyRow({ c, p, price_lists, types }: { c: Props['client']; p: Clie
 function BookingCss({ c }: { c: Props['client'] }) {
   const f = useForm({ booking_css: c.booking_css ?? '' })
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/plataforma/clientes/${c.id}/css`, { preserveScroll: true }) }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/platform/customers/${c.id}/css`, { preserveScroll: true }) }}>
       <header><h3>{t('Estilo del motor de reservas')}</h3></header>
       <p className="small muted">{t('CSS que se añade a las páginas de reserva de este cliente, para adaptarlas a su web (colores, tipografía, logo…). La página usa las variables --brand, --bg, --ink y la clase .booking-page.')}</p>
       <textarea className="code" rows={10} spellCheck={false} value={f.data.booking_css} onChange={e => f.setData('booking_css', e.target.value)}

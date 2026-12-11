@@ -1,7 +1,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
-import SettingsTabs, { SettingsCards, SETTINGS_TABS, TAB_LABEL, type SettingsTab } from '../components/SettingsTabs'
+import SettingsTabs, { SettingsCards, TAB_LABEL, tabFromSlug, type SettingsTab } from '../components/SettingsTabs'
 import RatesSettings, { type PropertyRates } from '../components/RatesSettings'
 import ChannelsSettings, { type ChannelsData } from '../components/ChannelsSettings'
 import SurveysSettings, { type SurveysData } from '../components/SurveysSettings'
@@ -68,7 +68,7 @@ function GuestPaymentAccounts({ items, mode }: { items: PayItem[]; mode: 'stripe
             </div>
             <PayStatus a={it.account} />
           </header>
-          <PayAccountEditor a={it.account} base={`/configuracion/cobros/${it.entity.id}`} />
+          <PayAccountEditor a={it.account} base={`/settings/payments/${it.entity.id}`} />
           {it.properties.length > 0 && (
             <div className="pay-props">
               <h3 className="small muted">{t('Alojamientos de esta sociedad')}</h3>
@@ -94,7 +94,7 @@ function PayStatus({ a }: { a: PayAccount | null }) {
 function PropertyPayRow({ p, entityAccount }: { p: PayItem['properties'][number]; entityAccount: PayAccount | null }) {
   const own = p.account && p.account.status !== 'disabled' ? p.account : null
   const [open, setOpen] = useState(false)
-  const base = `/configuracion/cobros/alojamiento/${p.property.id}`
+  const base = `/settings/payments/property/${p.property.id}`
   return (
     <div className="pay-prop">
       <div className="row gap wrap pay-prop-head">
@@ -193,7 +193,7 @@ function BillingDetails({ d }: { d: NonNullable<Sub['billing']['details']> }) {
       {!open ? (
         <button className="btn sm ghost" onClick={() => setOpen(true)}>{t('Cambiar datos de facturación')}</button>
       ) : (
-        <form className="grid2" onSubmit={e => { e.preventDefault(); f.put('/configuracion/suscripcion/datos', { preserveScroll: true, onSuccess: () => setOpen(false) }) }}>
+        <form className="grid2" onSubmit={e => { e.preventDefault(); f.put('/settings/subscription/details', { preserveScroll: true, onSuccess: () => setOpen(false) }) }}>
           <label><Req>{t('Razón social')}</Req><input value={f.data.billing_name} onChange={e => f.setData('billing_name', e.target.value)} /><Err m={f.errors.billing_name} /></label>
           <label><Req>{t('NIF')}</Req><input value={f.data.billing_tax_id} onChange={e => f.setData('billing_tax_id', e.target.value.toUpperCase())} /><Err m={f.errors.billing_tax_id} /></label>
           <label className="span2">{t('Dirección fiscal')}<input value={f.data.billing_address} onChange={e => f.setData('billing_address', e.target.value)} /></label>
@@ -220,8 +220,8 @@ function Billing({ b }: { b: Sub['billing'] }) {
       {portalSim && <p className="banner">{t('Portal de Stripe (simulado): con Stripe real aquí cambiarías la tarjeta y descargarías los recibos.')}</p>}
       <div className="row gap wrap">
         <span><b>{t('Método de pago:')}</b> {b.payment_method ?? 'ninguno'}{b.email ? t(' · recibos a :email', { email: b.email }) : ''}</span>
-        <button className="btn sm primary" disabled={busy} onClick={() => go('/configuracion/suscripcion/metodo-pago')}>{b.payment_method ? t('Cambiar método de pago') : t('Añadir tarjeta o domiciliación')}</button>
-        {b.payment_method && <button className="btn sm ghost" disabled={busy} onClick={() => go('/configuracion/suscripcion/portal')}>{t('Recibos y datos de pago')}</button>}
+        <button className="btn sm primary" disabled={busy} onClick={() => go('/settings/subscription/payment-method')}>{b.payment_method ? t('Cambiar método de pago') : t('Añadir tarjeta o domiciliación')}</button>
+        {b.payment_method && <button className="btn sm ghost" disabled={busy} onClick={() => go('/settings/subscription/portal')}>{t('Recibos y datos de pago')}</button>}
       </div>
       {b.details && <BillingDetails d={b.details} />}
       {b.charges.length > 0 && (
@@ -231,7 +231,7 @@ function Billing({ b }: { b: Sub['billing'] }) {
             {b.charges.map(c => (
               <tr key={c.id}>
                 <td>{c.period}{c.property_name && <small className="muted"> · {c.property_name}</small>}</td>
-                <td>{c.invoice_number ? <Link href={`/configuracion/suscripcion/facturas/${c.id}`}>{c.invoice_number}</Link> : <span className="muted">—</span>}</td>
+                <td>{c.invoice_number ? <Link href={`/settings/subscription/invoices/${c.id}`}>{c.invoice_number}</Link> : <span className="muted">—</span>}</td>
                 <td className="num">{eur(c.net)}</td><td className="num">{eur(c.vat)}</td><td className="num">{eur(c.total)}</td>
                 <td>
                   <span className={`charge-st ${c.status}`}>{c.status_label}</span>
@@ -351,8 +351,8 @@ interface Props {
 /** Configuración del cliente: solo administradores. */
 export default function Settings(props: Props) {
   // Sin ?tab, la portada con una tarjeta por sección.
-  const asked = new URLSearchParams(usePage().url.split('?')[1] ?? '').get('tab') as SettingsTab
-  const tab = SETTINGS_TABS.includes(asked) && asked !== 'precios' ? asked : null
+  const asked = tabFromSlug(new URLSearchParams(usePage().url.split('?')[1] ?? '').get('tab'))
+  const tab = asked && asked !== 'precios' ? asked : null
   if (!tab) {
     return <Layout title={t('Configuración')}><SettingsCards /></Layout>
   }
@@ -444,7 +444,7 @@ function UnitTypes({ types, properties, amenities }: { types: PType[]; propertie
                 <td className="num nowrap">
                   <button className="btn sm ghost" onClick={() => setEditing(ty)}>{t('Editar')}</button>
                   {ty.units_count === 0 && (
-                    <button className="btn sm ghost" onClick={() => confirmThen(t('¿Borrar la tipología :name?', { name: ty.name }), { title: t('Borrar tipología'), confirm: t('Borrar'), danger: true }, () => router.delete(`/configuracion/tipologias/${ty.id}`, opts))}>{t('Borrar')}</button>
+                    <button className="btn sm ghost" onClick={() => confirmThen(t('¿Borrar la tipología :name?', { name: ty.name }), { title: t('Borrar tipología'), confirm: t('Borrar'), danger: true }, () => router.delete(`/settings/room-types/${ty.id}`, opts))}>{t('Borrar')}</button>
                   )}
                 </td>
               </tr>
@@ -466,7 +466,7 @@ function UnitTypeForm({ t: ty, amenities, onDone }: { t: PType | null; amenities
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const o = { ...opts, onSuccess: onDone }
-    ty ? f.put(`/configuracion/tipologias/${ty.id}`, o) : f.post('/configuracion/tipologias', o)
+    ty ? f.put(`/settings/room-types/${ty.id}`, o) : f.post('/settings/room-types', o)
   }
   return (
     <form className="panel-form inline" onSubmit={submit}>
@@ -518,8 +518,8 @@ function UnitsTable({ property, types }: { property: Prop; types: PType[] }) {
         ) : (
           <tr key={u.id} className={u.maintenance ? 'in-mnt' : ''}>
             <td className="ord">
-              <button className="icon-btn" disabled={i === 0} aria-label={t('Subir :name', { name: u.name })} onClick={() => router.patch(`/configuracion/unidades/${u.id}/orden`, { direction: 'up' }, opts)}>▲</button>
-              <button className="icon-btn" disabled={i === units.length - 1} aria-label={t('Bajar :name', { name: u.name })} onClick={() => router.patch(`/configuracion/unidades/${u.id}/orden`, { direction: 'down' }, opts)}>▼</button>
+              <button className="icon-btn" disabled={i === 0} aria-label={t('Subir :name', { name: u.name })} onClick={() => router.patch(`/settings/units/${u.id}/order`, { direction: 'up' }, opts)}>▲</button>
+              <button className="icon-btn" disabled={i === units.length - 1} aria-label={t('Bajar :name', { name: u.name })} onClick={() => router.patch(`/settings/units/${u.id}/order`, { direction: 'down' }, opts)}>▼</button>
             </td>
             <td><b>{u.name}</b></td>
             <td>{typeOf(u)?.name} <span className="muted small">· {typeOf(u)?.capacity} {t('pax')}</span></td>
@@ -541,9 +541,9 @@ function UnitsTable({ property, types }: { property: Prop; types: PType[] }) {
             <td className="num nowrap">
               <button className="btn sm ghost" onClick={() => setEditing(u.id)}>{t('Editar')}</button>
               {u.maintenance
-                ? <button className="btn sm ghost" onClick={() => router.patch(`/configuracion/unidades/${u.id}/mantenimiento`, { maintenance: false }, opts)}>{t('Quitar mantenimiento')}</button>
+                ? <button className="btn sm ghost" onClick={() => router.patch(`/settings/units/${u.id}/maintenance`, { maintenance: false }, opts)}>{t('Quitar mantenimiento')}</button>
                 : <button className="btn sm ghost" onClick={() => setMnt(mnt === u.id ? null : u.id)}>{t('Mantenimiento')}</button>}
-              <button className="btn sm ghost" onClick={() => confirmThen(t('¿Borrar :name? Solo se puede si nunca ha tenido reservas.', { name: u.name }), { title: t('Borrar unidad'), confirm: t('Borrar'), danger: true }, () => router.delete(`/configuracion/unidades/${u.id}`, opts))}>{t('Borrar')}</button>
+              <button className="btn sm ghost" onClick={() => confirmThen(t('¿Borrar :name? Solo se puede si nunca ha tenido reservas.', { name: u.name }), { title: t('Borrar unidad'), confirm: t('Borrar'), danger: true }, () => router.delete(`/settings/units/${u.id}`, opts))}>{t('Borrar')}</button>
               {mnt === u.id && <MaintenanceForm u={u} onDone={() => setMnt(null)} />}
             </td>
           </tr>
@@ -558,7 +558,7 @@ function UnitsTable({ property, types }: { property: Prop; types: PType[] }) {
 function MaintenanceForm({ u, onDone }: { u: PUnit; onDone: () => void }) {
   const [reason, setReason] = useState('')
   return (
-    <form className="mnt-form" onSubmit={e => { e.preventDefault(); router.patch(`/configuracion/unidades/${u.id}/mantenimiento`, { maintenance: true, reason }, { ...opts, onSuccess: onDone }) }}>
+    <form className="mnt-form" onSubmit={e => { e.preventDefault(); router.patch(`/settings/units/${u.id}/maintenance`, { maintenance: true, reason }, { ...opts, onSuccess: onDone }) }}>
       <input value={reason} onChange={e => setReason(e.target.value)} placeholder={t('Motivo (opcional): pintura, avería…')} maxLength={200} autoFocus aria-label={t('Motivo del mantenimiento de :name', { name: u.name })} />
       <button className="btn sm danger">{t('Poner en mantenimiento')}</button>
       <button type="button" className="btn sm ghost" onClick={onDone}>{t('Cancelar')}</button>
@@ -571,7 +571,7 @@ function UnitForm({ u, types, onDone }: { u: PUnit; types: PType[]; onDone: () =
   const f = useForm({ name: u.name, unit_type_id: u.unit_type_id, base_rate: u.base_rate ?? '' })
   const type = types.find(t => t.id === f.data.unit_type_id)
   return (
-    <form className="panel-form inline unit-form" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/unidades/${u.id}`, { ...opts, onSuccess: onDone }) }}>
+    <form className="panel-form inline unit-form" onSubmit={e => { e.preventDefault(); f.put(`/settings/units/${u.id}`, { ...opts, onSuccess: onDone }) }}>
       <label><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
       <label><Req>{t('Tipología')}</Req>
         <select value={f.data.unit_type_id} onChange={e => f.setData('unit_type_id', e.target.value)}>
@@ -606,7 +606,7 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const opts = { preserveScroll: true, onSuccess: onDone }
-    p ? f.put(`/configuracion/alojamientos/${p.id}`, opts) : f.post('/configuracion/alojamientos', opts)
+    p ? f.put(`/settings/properties/${p.id}`, opts) : f.post('/settings/properties', opts)
   }
   return (
     <form className="panel-form" onSubmit={submit}>
@@ -673,7 +673,7 @@ function NewUnits({ property, types }: { property: Prop; types: PType[] }) {
   if (!open) return <div><button className="btn sm ghost" onClick={() => setOpen(true)}>{t('+ Añadir unidades')}</button></div>
   if (types.length === 0) return <p className="muted small">{t('Crea antes una tipología arriba.')}</p>
   return (
-    <form className="panel-form inline" onSubmit={e => { e.preventDefault(); f.post(`/configuracion/alojamientos/${property.id}/unidades`, { ...opts, onSuccess: () => { f.reset('names', 'base_rate'); setOpen(false) } }) }}>
+    <form className="panel-form inline" onSubmit={e => { e.preventDefault(); f.post(`/settings/properties/${property.id}/units`, { ...opts, onSuccess: () => { f.reset('names', 'base_rate'); setOpen(false) } }) }}>
       <div className="grid2">
         <label><Req>{t('Tipología')}</Req>
           <select value={f.data.unit_type_id} onChange={e => f.setData('unit_type_id', e.target.value)} autoFocus>
@@ -735,7 +735,7 @@ function Entities({ entities, tbai, ses: { mode: sesMode } }: Props) {
 /** Credenciales del servicio web de SES.Hospedajes (parte de viajeros) de una sociedad. */
 function SesForm({ en, mode, onDone }: { en: Entity; mode: string; onDone: () => void }) {
   const f = useForm({ ses_landlord_code: en.ses_landlord_code ?? '', ses_ws_user: en.ses_ws_user ?? '', ses_ws_password: '', ses_bookings: en.ses_bookings })
-  const save = (e: React.FormEvent) => { e.preventDefault(); f.put(`/configuracion/sociedades/${en.id}/ses`, { preserveScroll: true, onSuccess: () => f.setData('ses_ws_password', '') }) }
+  const save = (e: React.FormEvent) => { e.preventDefault(); f.put(`/settings/companies/${en.id}/ses`, { preserveScroll: true, onSuccess: () => f.setData('ses_ws_password', '') }) }
   return (
     <form className="panel-form" onSubmit={save}>
       <h3>{t('SES.Hospedajes de :name', { name: en.name })}</h3>
@@ -766,10 +766,10 @@ function FiscalForm({ en, tbai, onDone }: { en: Entity; tbai: Props['tbai']; onD
   const f = useForm({ tax_system: en.tax_system, tbai_territory: en.tbai_territory ?? en.suggested_territory ?? '' })
   const cert = useForm<{ certificate: File | null; password: string }>({ certificate: null, password: '' })
   const locked = en.invoices_count > 0
-  const save = (e: React.FormEvent) => { e.preventDefault(); f.put(`/configuracion/sociedades/${en.id}/fiscal`, { preserveScroll: true }) }
+  const save = (e: React.FormEvent) => { e.preventDefault(); f.put(`/settings/companies/${en.id}/tax`, { preserveScroll: true }) }
   const upload = (e: React.FormEvent) => {
     e.preventDefault()
-    cert.post(`/configuracion/sociedades/${en.id}/certificado`, { preserveScroll: true, forceFormData: true, onSuccess: () => cert.reset() })
+    cert.post(`/settings/companies/${en.id}/certificate`, { preserveScroll: true, forceFormData: true, onSuccess: () => cert.reset() })
   }
   const info = en.tbai_certificate_info
   return (
@@ -808,7 +808,7 @@ function FiscalForm({ en, tbai, onDone }: { en: Entity; tbai: Props['tbai']; onD
             <p className="small">
               <b>{info.subject}</b>{info.tax_id ? ` · ${info.tax_id}` : ''} · {t('caduca el :date', { date: info.valid_to })}
               {info.test && <> · <span className="err">{t('de pruebas: solo vale en modo simulado')}</span></>}
-              {' '}<button type="button" className="link-btn inline" onClick={() => router.delete(`/configuracion/sociedades/${en.id}/certificado`, { preserveScroll: true })}>{t('Quitar')}</button>
+              {' '}<button type="button" className="link-btn inline" onClick={() => router.delete(`/settings/companies/${en.id}/certificate`, { preserveScroll: true })}>{t('Quitar')}</button>
             </p>
           ) : (
             <p className="small muted">{t('Sin certificado: hace falta para firmar cada factura. Sirve el certificado de representante de la sociedad (FNMT, Izenpe, Camerfirma...) en formato .p12 o .pfx.')}</p>
@@ -821,7 +821,7 @@ function FiscalForm({ en, tbai, onDone }: { en: Entity; tbai: Props['tbai']; onD
           <div className="row gap">
             <button className="btn primary" disabled={cert.processing || !cert.data.certificate}>{info ? t('Sustituir certificado') : t('Subir certificado')}</button>
             {tbai.mode === 'simulated' && (
-              <button type="button" className="btn ghost" onClick={() => router.post(`/configuracion/sociedades/${en.id}/certificado-pruebas`, {}, { preserveScroll: true })}>{t('Generar certificado de pruebas')}</button>
+              <button type="button" className="btn ghost" onClick={() => router.post(`/settings/companies/${en.id}/test-certificate`, {}, { preserveScroll: true })}>{t('Generar certificado de pruebas')}</button>
             )}
           </div>
         </form>
@@ -835,7 +835,7 @@ function EntityForm({ en, onDone }: { en: Entity | null; onDone: () => void }) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const opts = { preserveScroll: true, onSuccess: onDone }
-    en ? f.put(`/configuracion/sociedades/${en.id}`, opts) : f.post('/configuracion/sociedades', opts)
+    en ? f.put(`/settings/companies/${en.id}`, opts) : f.post('/settings/companies', opts)
   }
   return (
     <form className="panel-form" onSubmit={submit}>
@@ -865,7 +865,7 @@ function Team({ users, properties, roles, permissions, permission_labels }: Prop
     <section className="settings">
       <div className="toolbar">
         <p className="muted">{t('Cada persona ve solo los alojamientos que le asignes. Los propietarios con acceso a todos gestionan esta configuración.')}</p>
-        <Link className="btn ghost sm" href="/configuracion/actividad">{t('Registro de actividad')}</Link>
+        <Link className="btn ghost sm" href="/settings/activity">{t('Registro de actividad')}</Link>
       </div>
       <table className="data">
         <thead><tr><th>{t('Nombre')}</th><th>{t('Email')}</th><th>{t('Rol')}</th><th>{t('Alojamientos')}</th><th>{t('Doble factor')}</th><th /></tr></thead>
@@ -900,7 +900,7 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const opts = { preserveScroll: true, onSuccess: onDone }
-    u ? f.put(`/configuracion/equipo/${u.id}`, opts) : f.post('/configuracion/equipo', opts)
+    u ? f.put(`/settings/team/${u.id}`, opts) : f.post('/settings/team', opts)
   }
   return (
     <form className="panel-form" onSubmit={submit}>
@@ -948,7 +948,7 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
         {u?.two_factor && u.id !== me && (
           <p className="small">{t('Lo tiene activado.')}{' '}
             <button type="button" className="btn ghost sm" onClick={() => confirmThen(t('¿Quitar el doble factor a :name? Úsalo si ha perdido el móvil y los códigos de recuperación: tendrá que volver a activarlo.', { name: u.name }), { title: t('Quitar el doble factor'), confirm: t('Quitar'), danger: true },
-              () => router.delete(`/configuracion/equipo/${u.id}/doble-factor`, { preserveScroll: true, onSuccess: onDone }))}>{t('Quitar el doble factor')}</button>
+              () => router.delete(`/settings/team/${u.id}/two-factor`, { preserveScroll: true, onSuccess: onDone }))}>{t('Quitar el doble factor')}</button>
           </p>
         )}
       </fieldset>

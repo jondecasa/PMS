@@ -93,7 +93,7 @@ class RatesTest extends TestCase
         $this->assertSame('306.00', $this->quote(plan: $nonRef)['total']);    // 340 − 10 %
         $this->assertSame('412.00', $this->quote(plan: $breakfast)['total']); // 340 + 2 × 12 × 3
 
-        $this->actingAs($this->a['user'])->getJson($this->url('/presupuesto?unit_id='.$this->a['units'][1]->id.'&arrival=2027-03-04&departure=2027-03-07&adults=2'))
+        $this->actingAs($this->a['user'])->getJson($this->url('/quote?unit_id='.$this->a['units'][1]->id.'&arrival=2027-03-04&departure=2027-03-07&adults=2'))
             ->assertOk()
             ->assertJsonPath('plans.0.name', 'Estándar')
             ->assertJsonPath('plans.0.total', '340.00')
@@ -101,26 +101,26 @@ class RatesTest extends TestCase
 
         // Sin elegir plan se usa el de por defecto; eligiendo uno, ese.
         $base = ['unit_id' => $this->a['units'][1]->id, 'arrival' => '2027-03-04', 'departure' => '2027-03-07', 'holder_name' => 'Ane', 'adults' => 2, 'channel' => 'direct'];
-        $this->post($this->url('/reservas'), $base)->assertSessionHasNoErrors();
+        $this->post($this->url('/reservations'), $base)->assertSessionHasNoErrors();
         $r = $this->in(fn () => Reservation::where('holder_name', 'Ane')->sole());
         $this->assertSame([$standard->id, '340.00'], [$r->rate_plan_id, (string) $r->total]);
         $this->assertCount(3, $r->nightly);
 
-        $this->post($this->url('/reservas'), ['unit_id' => $this->a['units'][0]->id, 'arrival' => '2027-03-10', 'departure' => '2027-03-12', 'holder_name' => 'Mikel', 'adults' => 2, 'channel' => 'direct', 'rate_plan_id' => $nonRef->id])
+        $this->post($this->url('/reservations'), ['unit_id' => $this->a['units'][0]->id, 'arrival' => '2027-03-10', 'departure' => '2027-03-12', 'holder_name' => 'Mikel', 'adults' => 2, 'channel' => 'direct', 'rate_plan_id' => $nonRef->id])
             ->assertSessionHasNoErrors();
         $m = $this->in(fn () => Reservation::where('holder_name', 'Mikel')->sole());
         $this->assertSame([$nonRef->id, '180.00'], [$m->rate_plan_id, (string) $m->total]); // 2 noches entre semana − 10 %
 
         // Un plan de otro alojamiento o desactivado, no.
         $this->in(fn () => $nonRef->update(['active' => false]));
-        $this->post($this->url('/reservas'), [...$base, 'arrival' => '2027-04-01', 'departure' => '2027-04-02', 'rate_plan_id' => $nonRef->id])
+        $this->post($this->url('/reservations'), [...$base, 'arrival' => '2027-04-01', 'departure' => '2027-04-02', 'rate_plan_id' => $nonRef->id])
             ->assertSessionHasErrors('rate_plan_id');
     }
 
     public function test_mover_una_reserva_recalcula_con_su_plan(): void
     {
         $nonRef = $this->plan(['name' => 'No reembolsable', 'percent' => -10, 'is_default' => true]);
-        $this->actingAs($this->a['user'])->post($this->url('/reservas'), ['unit_id' => $this->a['units'][1]->id, 'arrival' => '2027-03-08', 'departure' => '2027-03-10', 'holder_name' => 'Ane', 'adults' => 2, 'channel' => 'direct']);
+        $this->actingAs($this->a['user'])->post($this->url('/reservations'), ['unit_id' => $this->a['units'][1]->id, 'arrival' => '2027-03-08', 'departure' => '2027-03-10', 'holder_name' => 'Ane', 'adults' => 2, 'channel' => 'direct']);
         $r = $this->in(fn () => Reservation::where('holder_name', 'Ane')->sole());
         $this->assertSame('180.00', (string) $r->total);
 
@@ -140,12 +140,12 @@ class RatesTest extends TestCase
         $this->assertCount(1, $this->quote('2027-04-23', '2027-04-25')['violations']); // salida cerrada
 
         $data = ['unit_id' => $this->a['units'][1]->id, 'arrival' => '2027-04-10', 'departure' => '2027-04-12', 'holder_name' => 'Ane', 'adults' => 2, 'channel' => 'direct'];
-        $this->actingAs($this->a['user'])->post($this->url('/reservas'), $data)
+        $this->actingAs($this->a['user'])->post($this->url('/reservations'), $data)
             ->assertSessionHasErrors(['restrictions' => 'Estancia mínima de 3 noches si se llega el 10/04.']);
         $this->assertSame(0, $this->in(fn () => Reservation::where('holder_name', 'Ane')->count()));
 
         // Recepción puede saltársela.
-        $this->post($this->url('/reservas'), $data + ['override_restrictions' => true])->assertSessionHasNoErrors();
+        $this->post($this->url('/reservations'), $data + ['override_restrictions' => true])->assertSessionHasNoErrors();
         $this->assertSame(1, $this->in(fn () => Reservation::where('holder_name', 'Ane')->count()));
     }
 
@@ -155,30 +155,30 @@ class RatesTest extends TestCase
         $pid = $this->a['property']->id;
         $plan = ['property_id' => $pid, 'board' => 'none', 'refundable' => true, 'percent' => 0, 'per_guest' => 0];
 
-        $this->post($this->url('/configuracion/tarifas/planes'), $plan + ['name' => 'Estándar'])->assertSessionHasNoErrors();
-        $this->post($this->url('/configuracion/tarifas/planes'), $plan + ['name' => 'Desayuno', 'board' => 'breakfast', 'per_guest' => 12, 'is_default' => true])->assertSessionHasNoErrors();
+        $this->post($this->url('/settings/rates/plans'), $plan + ['name' => 'Estándar'])->assertSessionHasNoErrors();
+        $this->post($this->url('/settings/rates/plans'), $plan + ['name' => 'Desayuno', 'board' => 'breakfast', 'per_guest' => 12, 'is_default' => true])->assertSessionHasNoErrors();
         $plans = $this->in(fn () => RatePlan::orderBy('name')->get()->keyBy('name'));
         $this->assertTrue($plans['Desayuno']->is_default); // solo uno por defecto
         $this->assertFalse($plans['Estándar']->is_default);
         $this->assertTrue($this->in(fn () => RatePlan::where('name', 'Estándar')->sole()->active));
 
         // Con reservas no se borra (se desactiva).
-        $this->post($this->url('/reservas'), ['unit_id' => $this->a['units'][1]->id, 'arrival' => '2027-05-03', 'departure' => '2027-05-04', 'holder_name' => 'Ane', 'adults' => 2, 'channel' => 'direct']);
-        $this->delete($this->url("/configuracion/tarifas/planes/{$plans['Desayuno']->id}"))->assertSessionHas('error');
-        $this->delete($this->url("/configuracion/tarifas/planes/{$plans['Estándar']->id}"))->assertSessionHas('success');
+        $this->post($this->url('/reservations'), ['unit_id' => $this->a['units'][1]->id, 'arrival' => '2027-05-03', 'departure' => '2027-05-04', 'holder_name' => 'Ane', 'adults' => 2, 'channel' => 'direct']);
+        $this->delete($this->url("/settings/rates/plans/{$plans['Desayuno']->id}"))->assertSessionHas('error');
+        $this->delete($this->url("/settings/rates/plans/{$plans['Estándar']->id}"))->assertSessionHas('success');
 
         $season = ['property_id' => $pid, 'name' => 'Verano', 'starts_on' => '2027-07-01', 'ends_on' => '2027-08-31', 'min_stay' => 2];
-        $this->post($this->url('/configuracion/precios/restricciones'), $season)->assertSessionHasNoErrors();
-        $this->post($this->url('/configuracion/precios/restricciones'), ['ends_on' => '2027-06-01'] + $season)->assertSessionHasErrors('ends_on');
+        $this->post($this->url('/settings/prices/restrictions'), $season)->assertSessionHasNoErrors();
+        $this->post($this->url('/settings/prices/restrictions'), ['ends_on' => '2027-06-01'] + $season)->assertSessionHasErrors('ends_on');
         $s = $this->in(fn () => RateSeason::sole());
         $this->assertSame(2, $s->min_stay);
 
-        $this->put($this->url("/configuracion/precios/restricciones/{$s->id}"), ['name' => 'Verano', 'starts_on' => '2027-07-01', 'ends_on' => '2027-08-31', 'closed_to_arrival' => true])->assertSessionHasNoErrors();
+        $this->put($this->url("/settings/prices/restrictions/{$s->id}"), ['name' => 'Verano', 'starts_on' => '2027-07-01', 'ends_on' => '2027-08-31', 'closed_to_arrival' => true])->assertSessionHasNoErrors();
         $s = $this->in(fn () => $s->fresh());
         $this->assertSame([null, true], [$s->min_stay, $s->closed_to_arrival]);
 
-        $this->put($this->url("/configuracion/tarifas/alojamiento/{$pid}"), ['weekend_percent' => 15])->assertSessionHasNoErrors();
-        $this->get($this->url('/configuracion'))->assertInertia(fn ($p) => $p
+        $this->put($this->url("/settings/rates/property/{$pid}"), ['weekend_percent' => 15])->assertSessionHasNoErrors();
+        $this->get($this->url('/settings'))->assertInertia(fn ($p) => $p
             ->where('rates.0.weekend_percent', '15.00')
             ->where('rates.0.plans.0.name', 'Desayuno'));
     }

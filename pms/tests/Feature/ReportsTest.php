@@ -82,9 +82,9 @@ class ReportsTest extends TestCase
     public function test_caja_por_forma_de_pago_y_dia_con_devoluciones(): void
     {
         $r = $this->a['reservation'];
-        $this->actingAs($this->a['user'])->post($this->url("/reservas/{$r->id}/cobro"), ['amount' => '100', 'method' => 'card'])->assertSessionHas('success');
-        $this->actingAs($this->a['user'])->post($this->url("/reservas/{$r->id}/cobro"), ['amount' => '50'])->assertSessionHas('success'); // efectivo por defecto
-        $this->actingAs($this->a['user'])->post($this->url("/reservas/{$r->id}/cobro"), ['amount' => '5', 'method' => 'online'])->assertSessionHasErrors('method'); // no se elige a mano
+        $this->actingAs($this->a['user'])->post($this->url("/reservations/{$r->id}/payment"), ['amount' => '100', 'method' => 'card'])->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->post($this->url("/reservations/{$r->id}/payment"), ['amount' => '50'])->assertSessionHas('success'); // efectivo por defecto
+        $this->actingAs($this->a['user'])->post($this->url("/reservations/{$r->id}/payment"), ['amount' => '5', 'method' => 'online'])->assertSessionHasErrors('method'); // no se elige a mano
         $this->in(fn () => app(FrontDesk::class)->pay($r->fresh(), '-20.00', 'card', null, 'Devolución'));
         $this->travelTo('2027-02-21 09:00:00');
         $this->in(fn () => app(FrontDesk::class)->pay($r->fresh(), '30.00', 'transfer'));
@@ -121,12 +121,12 @@ class ReportsTest extends TestCase
     public function test_pagina_csv_y_permisos(): void
     {
         $this->booking();
-        $this->actingAs($this->a['user'])->get($this->url('/informes?report=canales&from=2027-03-01&to=2027-03-31'))->assertOk()
-            ->assertInertia(fn ($p) => $p->component('Reports')->where('report', 'canales')->where('data.totals.revenue', '630.00'));
+        $this->actingAs($this->a['user'])->get($this->url('/reports?report=channels&from=2027-03-01&to=2027-03-31'))->assertOk()
+            ->assertInertia(fn ($p) => $p->component('Reports')->where('report', 'channels')->where('data.totals.revenue', '630.00'));
         // Sin fechas: el mes en curso.
-        $this->actingAs($this->a['user'])->get($this->url('/informes'))->assertInertia(fn ($p) => $p->where('from', '2027-02-01')->where('to', '2027-02-28'));
+        $this->actingAs($this->a['user'])->get($this->url('/reports'))->assertInertia(fn ($p) => $p->where('from', '2027-02-01')->where('to', '2027-02-28'));
 
-        $csv = $this->actingAs($this->a['user'])->get($this->url('/informes/ocupacion.csv?from=2027-03-01&to=2027-03-03'))->assertOk()->streamedContent();
+        $csv = $this->actingAs($this->a['user'])->get($this->url('/reports/occupancy.csv?from=2027-03-01&to=2027-03-03'))->assertOk()->streamedContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
         $lines = explode("\n", trim(substr($csv, 3)));
         $this->assertSame('Periodo;"Noches disponibles";"Noches vendidas";"Ocupación %";"Ingresos alojamiento";ADR;RevPAR', $lines[0]);
@@ -138,8 +138,8 @@ class ReportsTest extends TestCase
             User::create(['name' => 'R', 'email' => 'r@a.test', 'password' => 'x', 'role' => 'recepcion', 'all_properties' => true]),
             User::create(['name' => 'G', 'email' => 'g@a.test', 'password' => 'x', 'role' => 'gerente', 'all_properties' => true]),
         ]);
-        $this->actingAs($recepcion)->get($this->url('/informes'))->assertForbidden();
-        $this->actingAs($recepcion)->get($this->url('/informes/caja.csv'))->assertForbidden();
-        $this->actingAs($gerente)->get($this->url('/informes?report=facturacion'))->assertOk()->assertInertia(fn ($p) => $p->where('from', '2027-01-01')->where('to', '2027-01-31'));
+        $this->actingAs($recepcion)->get($this->url('/reports'))->assertForbidden();
+        $this->actingAs($recepcion)->get($this->url('/reports/cash.csv'))->assertForbidden();
+        $this->actingAs($gerente)->get($this->url('/reports?report=invoicing'))->assertOk()->assertInertia(fn ($p) => $p->where('from', '2027-01-01')->where('to', '2027-01-31'));
     }
 }

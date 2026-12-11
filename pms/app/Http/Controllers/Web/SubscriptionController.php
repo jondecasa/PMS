@@ -25,27 +25,27 @@ class SubscriptionController extends Controller
     public function setup(Request $request): Response
     {
         $t = $this->entry();
-        $back = url('/configuracion?tab=suscripcion');
+        $back = url('/settings?tab=subscription');
 
-        return Inertia::location($this->billing->startSetup($t, $t->billing_email ?? $request->user()->email, url('/configuracion/suscripcion/metodo-pago/ok'), $back));
+        return Inertia::location($this->billing->startSetup($t, $t->billing_email ?? $request->user()->email, url('/settings/subscription/payment-method/ok'), $back));
     }
 
     public function setupDone(Request $request): RedirectResponse
     {
         $session = (string) $request->query('session_id');
         if ($session === '') {
-            return redirect('/configuracion?tab=suscripcion')->with('error', __('No se completó el alta del método de pago.'));
+            return redirect('/settings?tab=subscription')->with('error', __('No se completó el alta del método de pago.'));
         }
 
         $t = $this->entry();
         $this->billing->completeSetup($t, $session);
 
-        return redirect('/configuracion?tab=suscripcion')->with('success', __('Método de pago guardado: :payment_method.', ['payment_method' => $t->fresh()->payment_method]));
+        return redirect('/settings?tab=subscription')->with('success', __('Método de pago guardado: :payment_method.', ['payment_method' => $t->fresh()->payment_method]));
     }
 
     public function portal(): Response
     {
-        return Inertia::location($this->billing->portalUrl($this->entry(), url('/configuracion?tab=suscripcion')));
+        return Inertia::location($this->billing->portalUrl($this->entry(), url('/settings?tab=subscription')));
     }
 
     /** Datos fiscales para la factura de la suscripción. */
@@ -79,7 +79,7 @@ class SubscriptionController extends Controller
         return Inertia::render('InvoiceView', [
             ...$props,
             'readonly' => true,
-            'back_url' => '/configuracion?tab=suscripcion',
+            'back_url' => '/settings?tab=subscription',
         ]);
     }
 

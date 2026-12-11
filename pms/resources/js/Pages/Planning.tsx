@@ -147,7 +147,7 @@ function Planning({ today: todayIso, days: span, from: fromIsoStr, properties, u
       if (same) return
       // Se ve al instante; el servidor confirma o rechaza (y entonces vuelve a su sitio).
       setPending(p => ({ ...p, [d.r.id]: { start: d.start, nights: d.nights, unitId: d.unitId } }))
-      router.patch(`/reservas/${d.r.id}/mover`, { unit_id: d.unitId, arrival: toIso(d.start), departure: toIso(d.start + d.nights) }, {
+      router.patch(`/reservations/${d.r.id}/move`, { unit_id: d.unitId, arrival: toIso(d.start), departure: toIso(d.start + d.nights) }, {
         preserveScroll: true,
         preserveState: true,
         onFinish: () => setPending(p => { const { [d.r.id]: _, ...rest } = p; return rest }),

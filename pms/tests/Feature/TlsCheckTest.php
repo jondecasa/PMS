@@ -9,7 +9,7 @@ class TlsCheckTest extends TestCase
 {
     private function check(string $domain, string $ip = '127.0.0.1')
     {
-        return $this->withServerVariables(['REMOTE_ADDR' => $ip])->get('http://127.0.0.1:8081/_tls/permitido?domain='.urlencode($domain));
+        return $this->withServerVariables(['REMOTE_ADDR' => $ip])->get('http://127.0.0.1:8081/_tls/allowed?domain='.urlencode($domain));
     }
 
     public function test_solo_autoriza_el_dominio_central_y_los_clientes_que_existen(): void

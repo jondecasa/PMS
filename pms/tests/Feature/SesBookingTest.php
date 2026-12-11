@@ -177,10 +177,10 @@ class SesBookingTest extends TestCase
         $c = $this->coms($r)[0];
         $this->as(fn () => $c->forceFill(['status' => 'failed', 'error' => 'Caído', 'reference' => null])->save());
 
-        $this->actingAs($this->a['user'])->post("http://a.pms.test/reservas/{$r->id}/ses-reserva/{$c->id}")->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->post("http://a.pms.test/reservations/{$r->id}/ses-booking/{$c->id}")->assertSessionHas('success');
         $this->assertSame('sent', $this->as(fn () => $c->fresh())->status);
 
-        $show = $this->actingAs($this->a['user'])->getJson("http://a.pms.test/reservas/{$r->id}")->assertOk();
+        $show = $this->actingAs($this->a['user'])->getJson("http://a.pms.test/reservations/{$r->id}")->assertOk();
         $this->assertSame('sent', $show->json('ses_bookings.0.status'));
     }
 

@@ -113,19 +113,19 @@ class BoardReportTest extends TestCase
         $url = fn (string $p) => "http://a.pms.test{$p}";
         $this->actingAs($this->a['user']);
 
-        $this->get($url('/informes?report=regimen&from=2027-02-04&to=2027-02-06'))->assertInertia(fn (Assert $p) => $p
-            ->where('report', 'regimen')->where('data.totals.breakfast', [4, 0])->has('data.detail.2027-02-05', 1));
+        $this->get($url('/reports?report=board&from=2027-02-04&to=2027-02-06'))->assertInertia(fn (Assert $p) => $p
+            ->where('report', 'board')->where('data.totals.breakfast', [4, 0])->has('data.detail.2027-02-05', 1));
         // Por defecto, las dos próximas semanas.
-        $this->get($url('/informes?report=regimen'))->assertInertia(fn (Assert $p) => $p->where('from', '2027-02-01')->where('to', '2027-02-14'));
+        $this->get($url('/reports?report=board'))->assertInertia(fn (Assert $p) => $p->where('from', '2027-02-01')->where('to', '2027-02-14'));
 
-        $csv = $this->get($url('/informes/regimen.csv?from=2027-02-04&to=2027-02-06'))->assertOk()->streamedContent();
+        $csv = $this->get($url('/reports/board.csv?from=2027-02-04&to=2027-02-06'))->assertOk()->streamedContent();
         $this->assertStringContainsString('Desayunos adultos', $csv);
         $this->assertStringContainsString('05/02/2027;2;0;2;0;0;0;0;0', $csv);
         $this->assertStringContainsString('Total;4;0;4;0;0;0;0;0', $csv);
 
-        $this->post($url("/configuracion/productos/{$this->a['property']->id}"), ['name' => 'Cena menú', 'category' => 'restauracion', 'price' => '18,00', 'pricing' => 'unit', 'active' => true, 'online' => false, 'meal' => 'dinner'])
+        $this->post($url("/settings/products/{$this->a['property']->id}"), ['name' => 'Cena menú', 'category' => 'restauracion', 'price' => '18,00', 'pricing' => 'unit', 'active' => true, 'online' => false, 'meal' => 'dinner'])
             ->assertSessionHasNoErrors();
-        $this->post($url("/configuracion/productos/{$this->a['property']->id}"), ['name' => 'X', 'category' => 'restauracion', 'price' => '1', 'pricing' => 'unit', 'active' => true, 'online' => false, 'meal' => 'merienda'])
+        $this->post($url("/settings/products/{$this->a['property']->id}"), ['name' => 'X', 'category' => 'restauracion', 'price' => '1', 'pricing' => 'unit', 'active' => true, 'online' => false, 'meal' => 'merienda'])
             ->assertSessionHasErrors('meal');
         $this->in(fn () => $this->assertSame('dinner', Product::where('name', 'Cena menú')->value('meal')));
     }

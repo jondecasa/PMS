@@ -46,7 +46,7 @@ class UnitPhotosTest extends TestCase
     {
         $this->actingAs($this->a['user']);
 
-        return $this->post($this->url("/configuracion/unidades/{$this->unit()->id}/fotos"), ['photos' => $files]);
+        return $this->post($this->url("/settings/units/{$this->unit()->id}/photos"), ['photos' => $files]);
     }
 
     public function test_sube_varias_fotos_en_webp_reducidas_y_sin_el_original(): void
@@ -85,12 +85,12 @@ class UnitPhotosTest extends TestCase
         $this->upload([UploadedFile::fake()->image('1.jpg', 40, 30), UploadedFile::fake()->image('2.jpg', 40, 30), UploadedFile::fake()->image('3.jpg', 40, 30)]);
         [$one, $two, $three] = $this->photos();
 
-        $this->patch($this->url("/configuracion/fotos/{$three->id}/orden"), ['direction' => 'up'])->assertRedirect();
-        $this->patch($this->url("/configuracion/fotos/{$three->id}/orden"), ['direction' => 'up']);
-        $this->patch($this->url("/configuracion/fotos/{$three->id}/orden"), ['direction' => 'up']); // ya es la portada: no hace nada
+        $this->patch($this->url("/settings/photos/{$three->id}/order"), ['direction' => 'up'])->assertRedirect();
+        $this->patch($this->url("/settings/photos/{$three->id}/order"), ['direction' => 'up']);
+        $this->patch($this->url("/settings/photos/{$three->id}/order"), ['direction' => 'up']); // ya es la portada: no hace nada
         $this->assertSame([$three->id, $one->id, $two->id], array_map(fn ($p) => $p->id, $this->photos()));
 
-        $this->delete($this->url("/configuracion/fotos/{$three->id}"))->assertSessionHas('success');
+        $this->delete($this->url("/settings/photos/{$three->id}"))->assertSessionHas('success');
         $this->assertSame([[$one->id, 0], [$two->id, 1]], array_map(fn ($p) => [$p->id, $p->sort], $this->photos()));
         $this->assertFalse(Storage::disk('local')->exists("tenants/{$this->a['tenant']->id}/".$three->file()));
         $this->assertFalse(Storage::disk('local')->exists("tenants/{$this->a['tenant']->id}/".$three->file('thumb')));
@@ -102,14 +102,14 @@ class UnitPhotosTest extends TestCase
         $photo = $this->photos()[0];
         auth()->logout();
 
-        $this->get($this->url("/fotos/{$photo->id}"))->assertOk()
+        $this->get($this->url("/photos/{$photo->id}"))->assertOk()
             ->assertHeader('Content-Type', 'image/webp')
             ->assertHeader('X-Content-Type-Options', 'nosniff');
-        $this->assertSame(480, getimagesizefromstring($this->get($this->url("/fotos/{$photo->id}/mini"))->getContent())[0]);
-        $this->get($this->url('/fotos/no-es-un-id'))->assertNotFound();
+        $this->assertSame(480, getimagesizefromstring($this->get($this->url("/photos/{$photo->id}/mini"))->getContent())[0]);
+        $this->get($this->url('/photos/no-es-un-id'))->assertNotFound();
 
         $this->makeTenantWithData('b');
-        $this->get($this->url("/fotos/{$photo->id}", 'b'))->assertNotFound();
+        $this->get($this->url("/photos/{$photo->id}", 'b'))->assertNotFound();
     }
 
     public function test_otro_cliente_no_puede_tocar_las_fotos(): void
@@ -119,8 +119,8 @@ class UnitPhotosTest extends TestCase
         $b = $this->makeTenantWithData('b');
 
         $this->actingAs($b['user']);
-        $this->delete($this->url("/configuracion/fotos/{$photo->id}", 'b'))->assertNotFound();
-        $this->post($this->url("/configuracion/unidades/{$this->unit()->id}/fotos", 'b'), ['photos' => [UploadedFile::fake()->image('x.jpg', 40, 30)]])->assertNotFound();
+        $this->delete($this->url("/settings/photos/{$photo->id}", 'b'))->assertNotFound();
+        $this->post($this->url("/settings/units/{$this->unit()->id}/photos", 'b'), ['photos' => [UploadedFile::fake()->image('x.jpg', 40, 30)]])->assertNotFound();
         $this->assertCount(1, $this->photos());
     }
 
@@ -129,7 +129,7 @@ class UnitPhotosTest extends TestCase
         $user = $this->as(fn () => User::create(['name' => 'Recepción', 'email' => 'r2@a.test', 'password' => 'secret-pass', 'role' => 'recepcion', 'all_properties' => true]));
         $this->actingAs($user);
 
-        $this->post($this->url("/configuracion/unidades/{$this->unit()->id}/fotos"), ['photos' => [UploadedFile::fake()->image('x.jpg', 40, 30)]])->assertForbidden();
+        $this->post($this->url("/settings/units/{$this->unit()->id}/photos"), ['photos' => [UploadedFile::fake()->image('x.jpg', 40, 30)]])->assertForbidden();
         $this->assertCount(0, $this->photos());
     }
 
@@ -137,9 +137,9 @@ class UnitPhotosTest extends TestCase
     {
         $this->actingAs($this->a['user']);
         $unit = $this->a['units'][1]; // sin reservas
-        $this->post($this->url("/configuracion/unidades/{$unit->id}/fotos"), ['photos' => [UploadedFile::fake()->image('x.jpg', 40, 30)]])->assertSessionHasNoErrors();
+        $this->post($this->url("/settings/units/{$unit->id}/photos"), ['photos' => [UploadedFile::fake()->image('x.jpg', 40, 30)]])->assertSessionHasNoErrors();
 
-        $this->delete($this->url("/configuracion/unidades/{$unit->id}"))->assertSessionHas('success');
+        $this->delete($this->url("/settings/units/{$unit->id}"))->assertSessionHas('success');
 
         $this->assertSame(0, $this->as(fn () => UnitPhoto::count()));
         $this->assertSame([], Storage::disk('local')->allFiles("tenants/{$this->a['tenant']->id}/fotos"));
@@ -149,13 +149,13 @@ class UnitPhotosTest extends TestCase
     {
         $this->upload([UploadedFile::fake()->image('1.jpg', 40, 30), UploadedFile::fake()->image('2.jpg', 40, 30)]);
         $this->actingAs($this->a['user']);
-        $this->post($this->url("/configuracion/unidades/{$this->a['units'][1]->id}/fotos"), ['photos' => [UploadedFile::fake()->image('3.jpg', 40, 30)]]);
+        $this->post($this->url("/settings/units/{$this->a['units'][1]->id}/photos"), ['photos' => [UploadedFile::fake()->image('3.jpg', 40, 30)]]);
         [$one, $two] = $this->photos();
 
         $photos = $this->as(fn () => app(BookingEngine::class)->photos($this->a['property'], $this->unit()->unit_type_id));
 
         $this->assertCount(3, $photos);
-        $this->assertSame(["/fotos/{$one->id}", "/fotos/{$one->id}/mini"], [$photos[0]['url'], $photos[0]['thumb']]);
+        $this->assertSame(["/photos/{$one->id}", "/photos/{$one->id}/mini"], [$photos[0]['url'], $photos[0]['thumb']]);
         $this->assertSame($two->id, $photos[1]['id']); // primero las de la primera unidad, en su orden
     }
 }

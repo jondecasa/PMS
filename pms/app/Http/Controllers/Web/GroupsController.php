@@ -89,7 +89,7 @@ class GroupsController extends Controller
 
         $group = $this->groups->create($data);
 
-        return redirect("/grupos/{$group->id}")->with('success', __('Grupo :code creado: :n habitaciones.', ['code' => $group->code, 'n' => count($data['rooms'])]));
+        return redirect("/groups/{$group->id}")->with('success', __('Grupo :code creado: :n habitaciones.', ['code' => $group->code, 'n' => count($data['rooms'])]));
     }
 
     public function show(ReservationGroup $group): Response

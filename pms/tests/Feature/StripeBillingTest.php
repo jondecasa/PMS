@@ -56,10 +56,10 @@ class StripeBillingTest extends TestCase
 
     public function test_el_propietario_anade_su_metodo_de_pago(): void
     {
-        $this->actingAs($this->a['user'])->post($this->url('/configuracion/suscripcion/metodo-pago'))
+        $this->actingAs($this->a['user'])->post($this->url('/settings/subscription/payment-method'))
             ->assertRedirect('https://checkout.stripe.test/c/pay/cs_test_123');
 
-        $this->get($this->url('/configuracion/suscripcion/metodo-pago/ok?session_id=cs_test_123'))->assertSessionHas('success');
+        $this->get($this->url('/settings/subscription/payment-method/ok?session_id=cs_test_123'))->assertSessionHas('success');
 
         $e = $this->entry->fresh();
         $this->assertSame('Visa ···4242', $e->payment_method);
@@ -68,7 +68,7 @@ class StripeBillingTest extends TestCase
         $this->assertSame('recepcion@a.test', $e->billing_email);
 
         // Cambiar de método no crea otro cliente en Stripe.
-        $this->post($this->url('/configuracion/suscripcion/metodo-pago'));
+        $this->post($this->url('/settings/subscription/payment-method'));
         $this->assertSame(1, $this->gw->count('createCustomer'));
     }
 
@@ -76,7 +76,7 @@ class StripeBillingTest extends TestCase
     {
         $staff = $this->ctx()->run($this->a['tenant'], fn () => User::create(['name' => 'R', 'email' => 'r@a.test', 'password' => 'secret-pass', 'role' => 'gerente', 'all_properties' => true]));
 
-        $this->actingAs($staff)->post($this->url('/configuracion/suscripcion/metodo-pago'))->assertForbidden();
+        $this->actingAs($staff)->post($this->url('/settings/subscription/payment-method'))->assertForbidden();
     }
 
     public function test_cobra_el_mes_con_la_tarifa_del_cliente_y_el_iva(): void
@@ -133,13 +133,13 @@ class StripeBillingTest extends TestCase
         $this->assertSame('failed', $first->status);
         $this->assertSame('past_due', $this->entry->fresh()->billing_status);
         $this->assertSame(today()->toDateString(), $this->entry->fresh()->past_due_since->toDateString());
-        $this->actingAs($this->a['user'])->get($this->url('/hoy'))->assertInertia(fn (Assert $p) => $p->where('billing_alert.blocked', false)
+        $this->actingAs($this->a['user'])->get($this->url('/today'))->assertInertia(fn (Assert $p) => $p->where('billing_alert.blocked', false)
             ->where('billing_alert.blocks_at', today()->addMonthNoOverflow()->toDateString())->where('billing_alert.can_fix', true));
 
         // Nueva tarjeta: se reintenta sobre la MISMA factura de Stripe.
         $this->gw->nextStatus = 'paid';
         $this->gw->customerForSession = 'cus_test_a';
-        $this->get($this->url('/configuracion/suscripcion/metodo-pago/ok?session_id=cs_test_456'));
+        $this->get($this->url('/settings/subscription/payment-method/ok?session_id=cs_test_456'));
 
         $c = SubscriptionCharge::first();
         $this->assertSame('paid', $c->status);
@@ -189,7 +189,7 @@ class StripeBillingTest extends TestCase
         $this->withPaymentMethod();
         app(SubscriptionBilling::class)->charge($this->entry, '2026-12');
 
-        $this->actingAs($this->a['user'])->get($this->url('/configuracion'))
+        $this->actingAs($this->a['user'])->get($this->url('/settings'))
             ->assertInertia(fn (Assert $p) => $p
                 ->where('subscription.billing.payment_method', 'Visa ···4242')
                 ->where('subscription.billing.status', 'active')

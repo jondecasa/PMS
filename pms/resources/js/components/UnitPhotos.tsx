@@ -19,7 +19,7 @@ export function UnitPhotosPanel({ unitId, unitName, photos }: { unitId: string; 
     if (!files?.length) return
     if (files.length > left) { setError(tn(left, 'Solo cabe :n foto más.', 'Solo caben :n fotos más.')); return }
     setError(null)
-    router.post(`/configuracion/unidades/${unitId}/fotos`, { photos: Array.from(files) }, {
+    router.post(`/settings/units/${unitId}/photos`, { photos: Array.from(files) }, {
       ...opts, forceFormData: true,
       onStart: () => setBusy(true),
       onFinish: () => { setBusy(false); if (input.current) input.current.value = '' },
@@ -37,9 +37,9 @@ export function UnitPhotosPanel({ unitId, unitName, photos }: { unitId: string; 
               <a href={p.url} target="_blank" rel="noreferrer"><img src={p.thumb} alt={t(':name, foto :n', { name: unitName, n: i + 1 })} loading="lazy" /></a>
               {i === 0 && <span className="photo-cover">{t('Portada')}</span>}
               <div className="photo-tools">
-                <button type="button" className="icon-btn" disabled={i === 0} aria-label={t('Mover la foto :n antes', { n: i + 1 })} onClick={() => router.patch(`/configuracion/fotos/${p.id}/orden`, { direction: 'up' }, opts)}>◀</button>
-                <button type="button" className="icon-btn" disabled={i === photos.length - 1} aria-label={t('Mover la foto :n después', { n: i + 1 })} onClick={() => router.patch(`/configuracion/fotos/${p.id}/orden`, { direction: 'down' }, opts)}>▶</button>
-                <button type="button" className="icon-btn" aria-label={t('Borrar la foto :n', { n: i + 1 })} onClick={() => confirmThen(t('¿Borrar esta foto?'), { title: t('Borrar foto'), confirm: t('Borrar'), danger: true }, () => router.delete(`/configuracion/fotos/${p.id}`, opts))}>✕</button>
+                <button type="button" className="icon-btn" disabled={i === 0} aria-label={t('Mover la foto :n antes', { n: i + 1 })} onClick={() => router.patch(`/settings/photos/${p.id}/order`, { direction: 'up' }, opts)}>◀</button>
+                <button type="button" className="icon-btn" disabled={i === photos.length - 1} aria-label={t('Mover la foto :n después', { n: i + 1 })} onClick={() => router.patch(`/settings/photos/${p.id}/order`, { direction: 'down' }, opts)}>▶</button>
+                <button type="button" className="icon-btn" aria-label={t('Borrar la foto :n', { n: i + 1 })} onClick={() => confirmThen(t('¿Borrar esta foto?'), { title: t('Borrar foto'), confirm: t('Borrar'), danger: true }, () => router.delete(`/settings/photos/${p.id}`, opts))}>✕</button>
               </div>
             </li>
           ))}

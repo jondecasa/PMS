@@ -34,7 +34,7 @@ export default function NewGroup({ onClose }: { onClose: () => void }) {
     if (!f.property_id || f.departure <= f.arrival) { setFree(null); return }
     let live = true
     const q = new URLSearchParams({ property_id: f.property_id, arrival: f.arrival, departure: f.departure, adults: String(f.adults) })
-    const timer = setTimeout(() => getJson<Free[]>(`/grupos/disponibles?${q}`).then(r => {
+    const timer = setTimeout(() => getJson<Free[]>(`/groups/available?${q}`).then(r => {
       if (!live) return
       setFree(r)
       setRooms(cur => Object.fromEntries(Object.entries(cur).filter(([id]) => r.some(u => u.id === id))))
@@ -56,7 +56,7 @@ export default function NewGroup({ onClose }: { onClose: () => void }) {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true)
-    router.post('/grupos', {
+    router.post('/groups', {
       ...f, override_restrictions: override,
       rooms: chosen.map(u => ({ unit_id: u.id, adults: rooms[u.id].adults, guest_name: rooms[u.id].guest_name })),
     }, { onError: setErrors, onFinish: () => setBusy(false) })

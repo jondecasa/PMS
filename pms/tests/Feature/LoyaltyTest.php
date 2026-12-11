@@ -47,9 +47,9 @@ class LoyaltyTest extends TestCase
 
     private function setUpClub(): void
     {
-        $this->put($this->url('/configuracion/club'), ['enabled' => true, 'name' => 'Club Amigos', 'period_months' => 24, 'show_in_booking' => true, 'description' => null])
+        $this->put($this->url('/settings/club'), ['enabled' => true, 'name' => 'Club Amigos', 'period_months' => 24, 'show_in_booking' => true, 'description' => null])
             ->assertSessionHasNoErrors();
-        $level = fn (array $d) => $this->post($this->url('/configuracion/club/niveles'), $d + ['color' => '#c9a227', 'min_nights' => 0, 'min_spent' => 0, 'match' => 'any', 'benefits' => null])->assertSessionHasNoErrors();
+        $level = fn (array $d) => $this->post($this->url('/settings/club/levels'), $d + ['color' => '#c9a227', 'min_nights' => 0, 'min_spent' => 0, 'match' => 'any', 'benefits' => null])->assertSessionHasNoErrors();
         $level(['name' => 'Plata', 'min_stays' => 2, 'discount_percent' => 5]);
         $level(['name' => 'Oro', 'min_stays' => 4, 'min_spent' => 700, 'discount_percent' => 10, 'benefits' => 'Salida tardía']);
     }
@@ -61,7 +61,7 @@ class LoyaltyTest extends TestCase
         $ana = fn () => $this->in(fn () => Customer::where('email', 'ana@example.com')->sole()->load('loyaltyLevel'));
 
         // Una estancia: aún no llega a Plata.
-        $this->post($this->url('/configuracion/club/recalcular'))->assertSessionHas('success');
+        $this->post($this->url('/settings/club/recalculate'))->assertSessionHas('success');
         $this->assertNull($ana()->loyalty_level_id);
 
         // La segunda estancia: al hacer la salida pasa a Plata sola.
@@ -77,37 +77,37 @@ class LoyaltyTest extends TestCase
 
         // …pero si el propietario pide todas (4 estancias y 700 €), baja a Plata.
         $oro = $this->in(fn () => LoyaltyLevel::where('name', 'Oro')->sole());
-        $this->put($this->url("/configuracion/club/niveles/{$oro->id}"), ['name' => 'Oro', 'color' => '#c9a227', 'min_stays' => 4, 'min_nights' => 0, 'min_spent' => 700, 'match' => 'all', 'discount_percent' => 10, 'benefits' => 'Salida tardía'])
+        $this->put($this->url("/settings/club/levels/{$oro->id}"), ['name' => 'Oro', 'color' => '#c9a227', 'min_stays' => 4, 'min_nights' => 0, 'min_spent' => 700, 'match' => 'all', 'discount_percent' => 10, 'benefits' => 'Salida tardía'])
             ->assertSessionHasNoErrors();
         $this->assertSame('Plata', $ana()->loyaltyLevel->name);
 
         // Ficha: nivel, cifras del periodo y lo que falta para Oro.
         $id = $ana()->id;
-        $this->getJson($this->url("/clientes/{$id}"))->assertOk()
+        $this->getJson($this->url("/customers/{$id}"))->assertOk()
             ->assertJsonPath('loyalty.name', 'Plata')
             ->assertJsonPath('club.stats', ['stays' => 3, 'nights' => 7, 'spent' => '700.00'])
             ->assertJsonPath('club.next.name', 'Oro')
             ->assertJsonPath('club.next.missing.stays', 1);
 
         // A mano: fijado en Oro no lo mueve el recálculo; fuera del club, tampoco.
-        $this->put($this->url("/clientes/{$id}/club"), ['mode' => 'level', 'level_id' => $oro->id])->assertSessionHasNoErrors();
+        $this->put($this->url("/customers/{$id}/club"), ['mode' => 'level', 'level_id' => $oro->id])->assertSessionHasNoErrors();
         $this->in(fn () => app(Loyalty::class)->recalc());
         $this->assertSame('Oro', $ana()->loyaltyLevel->name);
-        $this->put($this->url("/clientes/{$id}/club"), ['mode' => 'out'])->assertSessionHasNoErrors();
+        $this->put($this->url("/customers/{$id}/club"), ['mode' => 'out'])->assertSessionHasNoErrors();
         $this->in(fn () => app(Loyalty::class)->recalc());
         $this->assertNull($ana()->loyalty_level_id);
-        $this->put($this->url("/clientes/{$id}/club"), ['mode' => 'auto'])->assertSessionHasNoErrors();
+        $this->put($this->url("/customers/{$id}/club"), ['mode' => 'auto'])->assertSessionHasNoErrors();
         $this->assertSame('Plata', $ana()->loyaltyLevel->name);
 
         // Lista de clientes filtrada por nivel; la pestaña cuenta los socios.
         $plata = $this->in(fn () => LoyaltyLevel::where('name', 'Plata')->sole());
-        $this->get($this->url("/clientes?nivel={$plata->id}"))->assertInertia(fn (Assert $page) => $page
+        $this->get($this->url("/customers?level={$plata->id}"))->assertInertia(fn (Assert $page) => $page
             ->has('customers', 1)->where('customers.0.loyalty.name', 'Plata')->has('levels', 2));
-        $this->get($this->url('/configuracion?tab=club'))->assertInertia(fn (Assert $page) => $page
+        $this->get($this->url('/settings?tab=club'))->assertInertia(fn (Assert $page) => $page
             ->where('loyalty.levels.0.members', 1)->where('loyalty.levels.1.members', 0));
 
         // Al borrar un nivel sus socios pasan al que les toque.
-        $this->delete($this->url("/configuracion/club/niveles/{$plata->id}"))->assertSessionHasNoErrors();
+        $this->delete($this->url("/settings/club/levels/{$plata->id}"))->assertSessionHasNoErrors();
         $this->assertNull($ana()->loyalty_level_id);
     }
 
@@ -116,10 +116,10 @@ class LoyaltyTest extends TestCase
         \App\Directory\Models\Cell::create(['id' => config('cells.id'), 'name' => 'local', 'region' => 'eu', 'base_url' => 'http://x', 'capacity' => 50]);
         DirectoryTenant::create(['id' => $this->a['tenant']->id, 'slug' => 'a', 'name' => 'A', 'cell_id' => config('cells.id')]);
         $entity = $this->a['property']->legal_entity_id;
-        $this->post($this->url("/configuracion/cobros/{$entity}/stripe"));
-        $this->get($this->url("/configuracion/cobros/{$entity}/stripe/vuelta"))->assertSessionHas('success');
-        $this->put($this->url("/configuracion/motor-reservas/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 100, 'terms' => null])->assertSessionHasNoErrors();
-        $this->post($this->url("/configuracion/motor-reservas/{$this->a['property']->id}/promociones"), ['code' => 'INVIERNO', 'percent' => 15, 'active' => true])->assertSessionHasNoErrors();
+        $this->post($this->url("/settings/payments/{$entity}/stripe"));
+        $this->get($this->url("/settings/payments/{$entity}/stripe/return"))->assertSessionHas('success');
+        $this->put($this->url("/settings/booking-engine/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 100, 'terms' => null])->assertSessionHasNoErrors();
+        $this->post($this->url("/settings/booking-engine/{$this->a['property']->id}/promotions"), ['code' => 'INVIERNO', 'percent' => 15, 'active' => true])->assertSessionHasNoErrors();
         $this->setUpClub();
         $this->pastStay('2027-01-04', '2027-01-06');
         $this->pastStay('2027-01-10', '2027-01-12');
@@ -148,11 +148,11 @@ class LoyaltyTest extends TestCase
     public function test_con_el_club_apagado_no_hay_niveles(): void
     {
         $this->setUpClub();
-        $this->put($this->url('/configuracion/club'), ['enabled' => false, 'name' => 'Club Amigos', 'period_months' => null, 'show_in_booking' => true])->assertSessionHasNoErrors();
+        $this->put($this->url('/settings/club'), ['enabled' => false, 'name' => 'Club Amigos', 'period_months' => null, 'show_in_booking' => true])->assertSessionHasNoErrors();
         $this->pastStay('2027-01-04', '2027-01-06');
         $this->pastStay('2027-01-10', '2027-01-12');
         $this->assertSame(['up' => 0, 'down' => 0], $this->in(fn () => app(Loyalty::class)->recalc()));
         $this->assertNull($this->in(fn () => app(Loyalty::class)->memberDiscount('ana@example.com', null)));
-        $this->get($this->url('/clientes'))->assertInertia(fn (Assert $page) => $page->has('levels', 0));
+        $this->get($this->url('/customers'))->assertInertia(fn (Assert $page) => $page->has('levels', 0));
     }
 }

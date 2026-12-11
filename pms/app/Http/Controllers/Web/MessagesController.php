@@ -21,7 +21,7 @@ class MessagesController extends Controller
 
     public function index(Request $request): Response
     {
-        $filters = $request->validate(['r' => ['nullable', 'uuid'], 'sin_leer' => ['nullable', 'boolean'], 'q' => ['nullable', 'string', 'max:80']]);
+        $filters = $request->validate(['r' => ['nullable', 'uuid'], 'unread' => ['nullable', 'boolean'], 'q' => ['nullable', 'string', 'max:80']]);
         $ids = $this->access->scopeIds($request);
 
         $current = null;
@@ -45,9 +45,9 @@ class MessagesController extends Controller
         }
 
         return Inertia::render('Messages', [
-            'conversations' => $this->messaging->conversations($ids, (bool) ($filters['sin_leer'] ?? false), $filters['q'] ?? null),
+            'conversations' => $this->messaging->conversations($ids, (bool) ($filters['unread'] ?? false), $filters['q'] ?? null),
             'current' => $current,
-            'filters' => ['sin_leer' => (bool) ($filters['sin_leer'] ?? false), 'q' => $filters['q'] ?? ''],
+            'filters' => ['unread' => (bool) ($filters['unread'] ?? false), 'q' => $filters['q'] ?? ''],
         ]);
     }
 
@@ -73,6 +73,6 @@ class MessagesController extends Controller
             $last?->forceFill(['read_at' => null])->save();
         }
 
-        return redirect('/mensajes');
+        return redirect('/messages');
     }
 }

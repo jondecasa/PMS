@@ -46,14 +46,14 @@ class GuestPaymentsTest extends TestCase
 
     private function redsys(): void
     {
-        $this->actingAs($this->a['user'])->put($this->url("/configuracion/cobros/{$this->a['property']->legal_entity_id}/redsys"), ['use_test' => true])
+        $this->actingAs($this->a['user'])->put($this->url("/settings/payments/{$this->a['property']->legal_entity_id}/redsys"), ['use_test' => true])
             ->assertSessionHasNoErrors();
     }
 
     /** Crea un enlace como recepción y devuelve [pago, token]. */
     private function link(string $amount, string $kind = 'charge'): array
     {
-        $this->actingAs($this->a['user'])->post($this->url("/reservas/{$this->r->id}/cobros-tarjeta"), ['amount' => $amount, 'kind' => $kind])
+        $this->actingAs($this->a['user'])->post($this->url("/reservations/{$this->r->id}/card-payments"), ['amount' => $amount, 'kind' => $kind])
             ->assertSessionHas('payment_link');
         $token = basename(session('payment_link'));
 
@@ -66,7 +66,7 @@ class GuestPaymentsTest extends TestCase
     {
         $params = S::encodeParams($over + ['Ds_Order' => $p->order, 'Ds_Amount' => (string) RedsysProvider::cents($p->amount), 'Ds_Response' => '0000', 'Ds_AuthorisationCode' => '123456']);
 
-        return $this->post($this->url("/pago/{$token}/notificacion"), [
+        return $this->post($this->url("/pay/{$token}/notification"), [
             'Ds_SignatureVersion' => S::VERSION, 'Ds_MerchantParameters' => $params,
             'Ds_Signature' => strtr(S::sign($params, $p->order, $key ?? self::KEY), '+/', '-_'),
         ]);
@@ -92,7 +92,7 @@ class GuestPaymentsTest extends TestCase
         $this->assertStringNotContainsString(self::KEY, $raw);
         $this->assertSame(self::KEY, $this->as(fn () => PaymentAccount::first()->redsys_secret));
 
-        $this->get($this->url('/configuracion'))->assertInertia(fn (Assert $p) => $p
+        $this->get($this->url('/settings'))->assertInertia(fn (Assert $p) => $p
             ->where('payment_accounts.0.account.provider', 'redsys')
             ->where('payment_accounts.0.account.has_secret', true)
             ->missing('payment_accounts.0.account.redsys_secret'));
@@ -104,14 +104,14 @@ class GuestPaymentsTest extends TestCase
         [$p, $token] = $this->link('100.00');
 
         // La página del huésped lleva el formulario firmado hacia el entorno de pruebas de Redsys.
-        $this->get($this->url("/pago/{$token}"))->assertInertia(fn (Assert $page) => $page->component('GuestPay')
+        $this->get($this->url("/pay/{$token}"))->assertInertia(fn (Assert $page) => $page->component('GuestPay')
             ->where('redsys_form.action', RedsysProvider::ENDPOINTS['test']['redirect'])
             ->where('payment.amount', '100.00')
             ->missing('payment.order'));
 
         $this->notify($token, $p)->assertOk()->assertSee('OK');
         $this->notify($token, $p)->assertOk();                         // reintento de Redsys
-        $this->get($this->url("/pago/{$token}/ok"))->assertOk();       // vuelta del navegador
+        $this->get($this->url("/pay/{$token}/ok"))->assertOk();       // vuelta del navegador
 
         $this->as(fn () => $this->assertSame('paid', $p->fresh()->status));
         $this->assertSame('100.00', $this->paid()); // una sola vez en la ficha
@@ -150,14 +150,14 @@ class GuestPaymentsTest extends TestCase
         $this->assertSame('0.00', $this->paid()); // retener no es cobrar
 
         $this->fakeRedsysRest($p->order, '0900');
-        $this->post($this->url("/cobros-tarjeta/{$p->id}/capturar"), ['amount' => '40'])->assertSessionHas('success');
+        $this->post($this->url("/card-payments/{$p->id}/capture"), ['amount' => '40'])->assertSessionHas('success');
         $this->assertSame('40.00', $this->paid());
         Http::assertSent(fn ($req) => S::decode($req['Ds_MerchantParameters'])['DS_MERCHANT_TRANSACTIONTYPE'] === '2');
 
         [$p2, $token2] = $this->link('80.00', 'preauth');
         $this->notify($token2, $p2)->assertOk();
         $this->fakeRedsysRest($p2->order, '0400');
-        $this->post($this->url("/cobros-tarjeta/{$p2->id}/liberar"))->assertSessionHas('success');
+        $this->post($this->url("/card-payments/{$p2->id}/release"))->assertSessionHas('success');
         $this->as(fn () => $this->assertSame('released', $p2->fresh()->status));
         $this->assertSame('40.00', $this->paid());
     }
@@ -169,30 +169,30 @@ class GuestPaymentsTest extends TestCase
         $this->notify($token, $p);
         $staff = $this->as(fn () => User::create(['name' => 'R', 'email' => 'r@a.test', 'password' => 'secret-pass', 'role' => 'recepcion', 'all_properties' => true]));
 
-        $this->actingAs($staff)->post($this->url("/cobros-tarjeta/{$p->id}/devolver"), ['amount' => '10'])->assertForbidden();
+        $this->actingAs($staff)->post($this->url("/card-payments/{$p->id}/refund"), ['amount' => '10'])->assertForbidden();
 
         $this->fakeRedsysRest($p->order, '0900');
-        $this->actingAs($this->a['user'])->post($this->url("/cobros-tarjeta/{$p->id}/devolver"), ['amount' => '30'])->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->post($this->url("/card-payments/{$p->id}/refund"), ['amount' => '30'])->assertSessionHas('success');
         $this->assertSame('70.00', $this->paid());
-        $this->post($this->url("/cobros-tarjeta/{$p->id}/devolver"), ['amount' => '80'])->assertSessionHas('error'); // solo quedan 70
+        $this->post($this->url("/card-payments/{$p->id}/refund"), ['amount' => '80'])->assertSessionHas('error'); // solo quedan 70
         $this->assertSame('70.00', $this->paid());
     }
 
     public function test_stripe_connect_alta_y_pago_simulados(): void
     {
         $entity = $this->a['property']->legal_entity_id;
-        $this->actingAs($this->a['user'])->post($this->url("/configuracion/cobros/{$entity}/stripe"))
-            ->assertRedirect($this->url("/configuracion/cobros/{$entity}/stripe/vuelta"));
-        $this->get($this->url("/configuracion/cobros/{$entity}/stripe/vuelta"))->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->post($this->url("/settings/payments/{$entity}/stripe"))
+            ->assertRedirect($this->url("/settings/payments/{$entity}/stripe/return"));
+        $this->get($this->url("/settings/payments/{$entity}/stripe/return"))->assertSessionHas('success');
 
         $acct = $this->as(fn () => PaymentAccount::first());
         $this->assertSame(['stripe', 'active'], [$acct->provider, $acct->status]);
         $this->assertSame($this->a['tenant']->id, DB::connection('directory')->table('connected_accounts')->where('stripe_account_id', $acct->stripe_account_id)->value('tenant_id'));
 
         [$p, $token] = $this->link('120.00');
-        $this->post($this->url("/pago/{$token}/iniciar"))->assertRedirect($this->url("/pago/{$token}/simulado"));
-        $this->get($this->url("/pago/{$token}/simulado"))->assertOk()->assertInertia(fn ($page) => $page->component('GuestPay')->where('simulated', true));
-        $this->post($this->url("/pago/{$token}/simulado"), ['result' => 'ok'])->assertRedirect();
+        $this->post($this->url("/pay/{$token}/start"))->assertRedirect($this->url("/pay/{$token}/simulated"));
+        $this->get($this->url("/pay/{$token}/simulated"))->assertOk()->assertInertia(fn ($page) => $page->component('GuestPay')->where('simulated', true));
+        $this->post($this->url("/pay/{$token}/simulated"), ['result' => 'ok'])->assertRedirect();
 
         $this->as(fn () => $this->assertSame('paid', $p->fresh()->status));
         $this->assertSame('120.00', $this->paid());
@@ -200,13 +200,13 @@ class GuestPaymentsTest extends TestCase
 
     public function test_reglas_de_importe_y_sin_cuenta(): void
     {
-        $this->actingAs($this->a['user'])->post($this->url("/reservas/{$this->r->id}/cobros-tarjeta"), ['amount' => '10', 'kind' => 'charge'])
+        $this->actingAs($this->a['user'])->post($this->url("/reservations/{$this->r->id}/card-payments"), ['amount' => '10', 'kind' => 'charge'])
             ->assertSessionHas('error'); // sin cuenta de cobro
 
         $this->redsys();
-        $this->post($this->url("/reservas/{$this->r->id}/cobros-tarjeta"), ['amount' => '9999', 'kind' => 'charge'])
+        $this->post($this->url("/reservations/{$this->r->id}/card-payments"), ['amount' => '9999', 'kind' => 'charge'])
             ->assertSessionHas('error', 'El importe supera lo pendiente de la ficha.');
-        $this->post($this->url("/reservas/{$this->r->id}/cobros-tarjeta"), ['amount' => '500', 'kind' => 'preauth'])
+        $this->post($this->url("/reservations/{$this->r->id}/card-payments"), ['amount' => '500', 'kind' => 'preauth'])
             ->assertSessionHas('payment_link'); // una fianza puede superar el saldo
     }
 
@@ -216,18 +216,18 @@ class GuestPaymentsTest extends TestCase
         [$p, $token] = $this->link('100.00');
         $this->makeTenantWithData('b');
 
-        $this->get($this->url("/pago/{$token}", 'b'))->assertNotFound();
-        $this->get($this->url('/pago/'.str_repeat('x', 48)))->assertNotFound();
+        $this->get($this->url("/pay/{$token}", 'b'))->assertNotFound();
+        $this->get($this->url('/pay/'.str_repeat('x', 48)))->assertNotFound();
 
         $this->as(fn () => $p->forceFill(['expires_at' => now()->subMinute()])->save());
-        $this->get($this->url("/pago/{$token}"))->assertInertia(fn (Assert $page) => $page->where('payment.status', 'expired')->where('redsys_form', null));
+        $this->get($this->url("/pay/{$token}"))->assertInertia(fn (Assert $page) => $page->where('payment.status', 'expired')->where('redsys_form', null));
     }
 
     public function test_webhook_de_stripe_connect_firmado_se_enruta_al_cliente(): void
     {
         config(['services.stripe.connect_webhook_secret' => 'whsec_connect']);
         $entity = $this->a['property']->legal_entity_id;
-        $this->actingAs($this->a['user'])->post($this->url("/configuracion/cobros/{$entity}/stripe"));
+        $this->actingAs($this->a['user'])->post($this->url("/settings/payments/{$entity}/stripe"));
         $acct = $this->as(fn () => tap(PaymentAccount::first(), fn ($a) => $a->forceFill(['status' => 'pending'])->save()));
 
         $payload = json_encode(['id' => 'evt_c1', 'type' => 'account.updated', 'account' => $acct->stripe_account_id, 'data' => ['object' => ['id' => $acct->stripe_account_id]]]);
