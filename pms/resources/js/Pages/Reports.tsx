@@ -6,7 +6,7 @@ import { CHANNELS, eur, fmtDay, fromIso, todayIso, type Channel } from '../lib'
 import { intlLocale, lazy, t, tn } from '../i18n'
 import Req from '../components/Req'
 
-type Report = 'ocupacion' | 'canales' | 'regimen' | 'caja' | 'facturacion' | 'tasa' | 'ine'
+type Report = 'occupancy' | 'channels' | 'board' | 'cash' | 'invoicing' | 'tourist-tax' | 'ine'
 type Meal = 'breakfast' | 'lunch' | 'dinner'
 type AC = [number, number]
 interface BoardRow { date: string; guests: AC; breakfast: AC; lunch: AC; dinner: AC }
@@ -47,7 +47,7 @@ interface Props {
   methods: Record<string, string>; invoice_types: Record<string, string>
 }
 
-const TABS = lazy<Record<Report, string>>({ ocupacion: 'Ocupación, ADR y RevPAR', canales: 'Producción por canal', regimen: 'Régimen (comidas)', caja: 'Caja', facturacion: 'Facturación para la gestoría', tasa: 'Tasa turística', ine: 'Encuesta del INE' })
+const TABS = lazy<Record<Report, string>>({ occupancy: 'Ocupación, ADR y RevPAR', channels: 'Producción por canal', board: 'Régimen (comidas)', cash: 'Caja', invoicing: 'Facturación para la gestoría', 'tourist-tax': 'Tasa turística', ine: 'Encuesta del INE' })
 const STATUS = lazy<Record<string, string>>({ issued: 'Emitida', rectified: 'Rectificada', voided: 'Anulada' })
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -55,7 +55,7 @@ function presets(report: Report): { label: string; from: string; to: string }[] 
   const n = new Date()
   const y = n.getFullYear(), m = n.getMonth(), d = n.getDate(), q = Math.floor(m / 3) * 3
   // El régimen mira hacia delante: lo que va a servir la cocina.
-  if (report === 'regimen') return [
+  if (report === 'board') return [
     { label: t('Hoy'), from: todayIso(), to: todayIso() },
     { label: t('Mañana'), from: iso(new Date(y, m, d + 1)), to: iso(new Date(y, m, d + 1)) },
     { label: t('Próximos 7 días'), from: todayIso(), to: iso(new Date(y, m, d + 6)) },
@@ -81,9 +81,9 @@ const time = (s: string) => new Date(s).toLocaleTimeString(intlLocale(), { hour:
 export default function Reports({ report, from, to, data, methods, invoice_types }: Props) {
   const [range, setRange] = useState({ from, to })
   const go = (params: Partial<{ report: Report; from: string; to: string }>) =>
-    router.get('/informes', { report, ...range, ...params }, { preserveScroll: true, replace: true })
+    router.get('/reports', { report, ...range, ...params }, { preserveScroll: true, replace: true })
   const ine = report === 'ine' ? (data as Ine) : null
-  const csv = `/informes/${report}.csv?${new URLSearchParams({ from, to, ...(ine?.property ? { property: ine.property } : {}) })}`
+  const csv = `/reports/${report}.csv?${new URLSearchParams({ from, to, ...(ine?.property ? { property: ine.property } : {}) })}`
 
   return (
     <Layout title={t('Informes')} actions={<a className="btn ghost" href={csv} download>{t('Descargar para Excel')}</a>}>
@@ -91,7 +91,7 @@ export default function Reports({ report, from, to, data, methods, invoice_types
         <div className="seg tabs" role="tablist">
           {(Object.keys(TABS) as Report[]).map(k => (
             <button key={k} role="tab" aria-selected={k === report} className={`btn ghost ${k === report ? 'on' : ''}`}
-              onClick={() => router.get('/informes', { report: k }, { preserveScroll: true })}>{TABS[k]}</button>
+              onClick={() => router.get('/reports', { report: k }, { preserveScroll: true })}>{TABS[k]}</button>
           ))}
         </div>
 
@@ -107,12 +107,12 @@ export default function Reports({ report, from, to, data, methods, invoice_types
           </div>
         </form>}
 
-        {report === 'ocupacion' && <OccupancyReport d={data as Occupancy} />}
-        {report === 'canales' && <ChannelsReport d={data as Channels} />}
-        {report === 'regimen' && <BoardReport d={data as Board} />}
-        {report === 'caja' && <CashReport d={data as Cash} methods={methods} />}
-        {report === 'facturacion' && <InvoicingReport d={data as Invoicing} types={invoice_types} />}
-        {report === 'tasa' && <TaxReport d={data as Tax} />}
+        {report === 'occupancy' && <OccupancyReport d={data as Occupancy} />}
+        {report === 'channels' && <ChannelsReport d={data as Channels} />}
+        {report === 'board' && <BoardReport d={data as Board} />}
+        {report === 'cash' && <CashReport d={data as Cash} methods={methods} />}
+        {report === 'invoicing' && <InvoicingReport d={data as Invoicing} types={invoice_types} />}
+        {report === 'tourist-tax' && <TaxReport d={data as Tax} />}
         {ine && <IneReport d={ine} from={from} />}
       </section>
     </Layout>
@@ -312,7 +312,7 @@ function InvoicingReport({ d, types }: { d: Invoicing; types: Record<string, str
             {d.rows.map(r => (
               <tr key={r.id} className={r.status === 'voided' ? 'dim-row' : ''}>
                 <td className="nowrap">{fmtDay(fromIso(r.issue_date))}</td>
-                <td className="nowrap"><a href={`/facturas/${r.id}`}><b>{r.number}</b></a><br /><small className="muted">{types[r.type] ?? r.type}{r.rectifies ? ` · ${r.rectifies}` : ''}</small></td>
+                <td className="nowrap"><a href={`/invoices/${r.id}`}><b>{r.number}</b></a><br /><small className="muted">{types[r.type] ?? r.type}{r.rectifies ? ` · ${r.rectifies}` : ''}</small></td>
                 <td>{r.customer ?? <span className="muted">{t('Simplificada')}</span>}{r.customer_tax_id && <><br /><small className="muted">{r.customer_tax_id}</small></>}</td>
                 {d.rates.map(rate => <td key={rate} className="num">{r.by_rate[rate] ? eur(r.by_rate[rate].base) : '—'}</td>)}
                 <td className="num">{eur(r.vat)}</td><td className="num">{eur(r.total)}</td>
@@ -373,9 +373,9 @@ function IneReport({ d, from }: { d: Ine; from: string }) {
   const s = d.survey
   const [month, setMonth] = useState(from.slice(0, 7))
   const [open, setOpen] = useState(String(s?.open_days ?? ''))
-  const go = (params: Record<string, string>) => router.get('/informes', { report: 'ine', from: `${month}-01`, property: d.property ?? '', open_days: open, ...params }, { preserveScroll: true, replace: true })
+  const go = (params: Record<string, string>) => router.get('/reports', { report: 'ine', from: `${month}-01`, property: d.property ?? '', open_days: open, ...params }, { preserveScroll: true, replace: true })
   if (!s) return <p className="muted">{t('No hay alojamientos.')}</p>
-  const xml = `/informes/ine/${s.property_id}.xml?${new URLSearchParams({ month: s.month, open_days: String(s.open_days) })}`
+  const xml = `/reports/ine/${s.property_id}.xml?${new URLSearchParams({ month: s.month, open_days: String(s.open_days) })}`
   const blocked = s.issues.length > 0
 
   return (
@@ -452,7 +452,7 @@ function IneSettingsForm({ propertyId, settings, types, beds }: { propertyId: st
   const digits = (k: 'beds' | 'staff_unpaid' | 'staff_fixed' | 'staff_temporary') => (e: React.ChangeEvent<HTMLInputElement>) => f.setData(k, e.target.value.replace(/\D/g, ''))
   const save = (e: React.FormEvent) => {
     e.preventDefault()
-    f.put(`/informes/ine/${propertyId}`, { preserveScroll: true, onSuccess: () => setOpen(false) })
+    f.put(`/reports/ine/${propertyId}`, { preserveScroll: true, onSuccess: () => setOpen(false) })
   }
   const err = (k: keyof typeof f.errors) => f.errors[k] && <span className="err">{f.errors[k]}</span>
 

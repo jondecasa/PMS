@@ -43,7 +43,7 @@ class IneSurveyTest extends TestCase
 
     private function settings(array $over = []): void
     {
-        $this->put($this->url('/informes/ine/'.$this->a['property']->id), $over + [
+        $this->put($this->url('/reports/ine/'.$this->a['property']->id), $over + [
             'type' => 'Hoteles', 'category' => 'H3', 'registry' => 'HM-1234', 'postal_code' => '28013', 'municipality' => 'Madrid',
             'phone' => '910 000 000', 'address' => 'Calle Mayor 1', 'url' => 'https://hotel.example', 'beds' => null,
             'staff_unpaid' => 0, 'staff_fixed' => 3, 'staff_temporary' => 1,
@@ -166,22 +166,22 @@ class IneSurveyTest extends TestCase
     public function test_pantalla_descarga_y_datos_que_faltan(): void
     {
         // Sin teléfono ni categoría no se puede enviar.
-        $this->get($this->url('/informes?report=ine&from=2027-03-01'))
+        $this->get($this->url('/reports?report=ine&from=2027-03-01'))
             ->assertInertia(fn (AssertableInertia $p) => $p->component('Reports')
                 ->where('data.property', $this->a['property']->id)
                 ->where('data.survey.month', '2027-03')
                 ->where('data.survey.issues', fn ($i) => collect($i)->contains(fn ($t) => str_contains($t, 'teléfono'))));
-        $this->get($this->url('/informes/ine/'.$this->a['property']->id.'.xml?month=2027-03'))->assertStatus(422);
+        $this->get($this->url('/reports/ine/'.$this->a['property']->id.'.xml?month=2027-03'))->assertStatus(422);
 
         // La categoría tiene que ser del tipo.
-        $this->put($this->url('/informes/ine/'.$this->a['property']->id), ['type' => 'Hostales', 'category' => 'H3', 'postal_code' => '28013', 'municipality' => 'Madrid', 'phone' => '910000000', 'address' => 'Calle Mayor 1'])
+        $this->put($this->url('/reports/ine/'.$this->a['property']->id), ['type' => 'Hostales', 'category' => 'H3', 'postal_code' => '28013', 'municipality' => 'Madrid', 'phone' => '910000000', 'address' => 'Calle Mayor 1'])
             ->assertSessionHasErrors('category');
 
         $this->settings();
-        $res = $this->get($this->url('/informes/ine/'.$this->a['property']->id.'.xml?month=2027-03'))->assertOk();
+        $res = $this->get($this->url('/reports/ine/'.$this->a['property']->id.'.xml?month=2027-03'))->assertOk();
         $this->assertStringContainsString('EOH_HM1234_2027_03.xml', $res->headers->get('Content-Disposition'));
         $this->assertStringContainsString('<MES>03</MES>', $res->getContent());
 
-        $this->get($this->url('/informes/ine.csv?from=2027-03-01&to=2027-03-31'))->assertOk();
+        $this->get($this->url('/reports/ine.csv?from=2027-03-01&to=2027-03-31'))->assertOk();
     }
 }

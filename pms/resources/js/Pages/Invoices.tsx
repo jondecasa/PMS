@@ -19,7 +19,7 @@ export default function Invoices({ invoices, chains, q, mode, tbai_mode }: { inv
   const verifactu = chains.length === 0 || chains.some(c => c.system === 'verifactu')
   const tbai = chains.some(c => c.system === 'ticketbai')
   const [search, setSearch] = useState(q)
-  const go = (e: React.FormEvent) => { e.preventDefault(); router.get('/facturas', search ? { q: search } : {}, { preserveState: true, replace: true }) }
+  const go = (e: React.FormEvent) => { e.preventDefault(); router.get('/invoices', search ? { q: search } : {}, { preserveState: true, replace: true }) }
 
   return (
     <Layout title={t('Facturas')}>
@@ -53,7 +53,7 @@ export default function Invoices({ invoices, chains, q, mode, tbai_mode }: { inv
             <tbody>
               {invoices.map(i => (
                 <tr key={i.id} className={i.status !== 'issued' ? 'dim-row' : ''}>
-                  <td><Link href={`/facturas/${i.id}`}><b>{i.number}</b></Link></td>
+                  <td><Link href={`/invoices/${i.id}`}><b>{i.number}</b></Link></td>
                   <td>{fmtDay(fromIso(i.issue_date))}</td>
                   <td>{TYPE[i.type] ?? i.type}</td>
                   <td>{i.customer_name ?? <span className="muted">{i.description}</span>}</td>

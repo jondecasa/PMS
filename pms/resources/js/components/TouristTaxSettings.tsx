@@ -39,7 +39,7 @@ function PropertyTax({ p, regions }: { p: TouristTaxData['properties'][number]; 
   const save = (e: React.FormEvent) => {
     e.preventDefault()
     f.transform(x => ({ ...x, rate: x.rate.replace(',', '.'), max_nights: x.max_nights === '' ? null : Number(x.max_nights), long_from: x.long_from === '' ? null : Number(x.long_from) }) as unknown as Form)
-    f.put(`/configuracion/tasa-turistica/${p.id}`, { ...opts, onSuccess: () => setOpen(false) })
+    f.put(`/settings/tourist-tax/${p.id}`, { ...opts, onSuccess: () => setOpen(false) })
   }
   // Ejemplo: 2 adultos, 4 noches, sin reducciones.
   const example = 2 * Math.min(4, d.max_nights === '' ? 4 : Number(d.max_nights)) * (parseFloat(d.rate.replace(',', '.')) || 0)

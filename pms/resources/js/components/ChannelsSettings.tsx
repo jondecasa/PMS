@@ -4,6 +4,7 @@ import { intlLocale, lazy, t, tn } from '../i18n'
 import { eur, type Shared } from '../lib'
 import { useUi } from './Layout'
 import Req from './Req'
+import { settingsHref } from './SettingsTabs'
 
 export interface ChannelRow {
   kind: 'room' | 'rate'; unit_type_id: string; unit_type: string; units: number
@@ -102,7 +103,7 @@ function SalesChannels({ p, simulated }: { p: ChannelProperty; simulated: boolea
   const flash = usePage<Shared>().props.flash
   const [iframe, setIframe] = useState<{ label: string; url: string } | null>(null)
   useEffect(() => { if (flash.channel_iframe) setIframe(flash.channel_iframe) }, [flash.channel_iframe])
-  const closeIframe = () => { setIframe(null); router.post(`/configuracion/canales/${p.id}/ventas/actualizar`, {}, opts) }
+  const closeIframe = () => { setIframe(null); router.post(`/settings/channels/${p.id}/sales/update`, {}, opts) }
   const connected = p.sales.filter(s => s.status === 'active').length
 
   return (
@@ -112,7 +113,7 @@ function SalesChannels({ p, simulated }: { p: ChannelProperty; simulated: boolea
           <h3>{t('Canales de venta')} {connected > 0 && <span className="tag good">{tn(connected, ':n conectado', ':n conectados')}</span>}</h3>
           <small className="muted">{t('Conecta tu cuenta de cada canal. Sus reservas entran solas en el planning y el canal recibe tus precios, disponibilidad y restricciones.')}</small>
         </div>
-        {!simulated && p.connection && <button className="btn ghost sm" onClick={() => router.post(`/configuracion/canales/${p.id}/ventas/actualizar`, {}, opts)}>{t('Actualizar estado')}</button>}
+        {!simulated && p.connection && <button className="btn ghost sm" onClick={() => router.post(`/settings/channels/${p.id}/sales/update`, {}, opts)}>{t('Actualizar estado')}</button>}
       </header>
       <div className="sales-grid">
         {p.sales.map(s => <SalesTile key={s.code} p={p} s={s} simulated={simulated} />)}
@@ -138,7 +139,7 @@ function SalesTile({ p, s, simulated }: { p: ChannelProperty; s: SalesChannelRow
   const [sure, setSure] = useState(false)
   const f = useForm({ external_id: '' })
   const b = BRAND[s.code]
-  const url = `/configuracion/canales/${p.id}/ventas/${s.code}`
+  const url = `/settings/channels/${p.id}/sales/${s.code}`
   // Google va con la cuenta de Channex: no hay id que pedir.
   const google = s.google
   const missing = google?.checklist.filter(c => !c.ok) ?? []
@@ -163,7 +164,7 @@ function SalesTile({ p, s, simulated }: { p: ChannelProperty; s: SalesChannelRow
             {google.checklist.map(c => (
               <li key={c.key} className={c.ok ? 'ok' : 'no'}>
                 <span aria-hidden>{c.ok ? '✓' : '✗'}</span> {c.label}
-                {!c.ok && <> · <Link href={`/configuracion?tab=${c.where}`}>{t('Completar')}</Link></>}
+                {!c.ok && <> · <Link href={settingsHref(c.where)}>{t('Completar')}</Link></>}
               </li>
             ))}
           </ul>
@@ -183,7 +184,7 @@ function SalesTile({ p, s, simulated }: { p: ChannelProperty; s: SalesChannelRow
           {s.tariff
             ? <>{s.tariff.own_prices ? t('Precios propios') : Number(s.tariff.percent) ? t('Tarifa base :p %', { p: (Number(s.tariff.percent) > 0 ? '+' : '') + Number(s.tariff.percent) }) : t('Tarifa base')}{Number(s.tariff.commission) ? ` · ${t('comisión :p %', { p: Number(s.tariff.commission) })}` : ''}</>
             : t('Tarifa base')}
-          {' · '}<Link href={`/configuracion/precios/tarifas?property=${p.id}`}>{t('Cambiar')}</Link>
+          {' · '}<Link href={`/settings/prices/rates?property=${p.id}`}>{t('Cambiar')}</Link>
         </small>
       )}
       {s.stats && s.stats.reservations > 0 && (
@@ -215,7 +216,7 @@ function Connect({ p }: { p: ChannelProperty }) {
   const [existing, setExisting] = useState(false)
   const f = useForm({ channex_property_id: '' })
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); f.post(`/configuracion/canales/${p.id}`, opts) }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); f.post(`/settings/channels/${p.id}`, opts) }}>
       <header><div><h3>{t('Conectar :name', { name: p.name })}</h3><small className="muted">{t('Avanzado: también se hace solo al conectar el primer canal de venta.')}</small></div></header>
       <p className="muted">{t('Se crea el alojamiento en Channex con un tipo de habitación por tipología y una tarifa por cada plan de tarifa. Después, en Channex, se conecta cada canal (Booking.com, Airbnb…) y se asocian sus habitaciones.')}</p>
       <label className="check"><input type="checkbox" checked={existing} onChange={e => setExisting(e.target.checked)} />{t('Ya lo tengo dado de alta en Channex')}</label>
@@ -236,7 +237,7 @@ function Status({ p, simulated }: { p: ChannelProperty; simulated: boolean }) {
   const [busy, setBusy] = useState(false)
   const [sure, setSure] = useState(false)
   const post = (url: string, method: 'post' | 'put' | 'delete' = 'post', data: Record<string, unknown> = {}) =>
-    router[method](`/configuracion/canales/${p.id}${url}`, data as never, { ...opts, onStart: () => setBusy(true), onFinish: () => { setBusy(false); setSure(false) } })
+    router[method](`/settings/channels/${p.id}${url}`, data as never, { ...opts, onStart: () => setBusy(true), onFinish: () => { setBusy(false); setSure(false) } })
 
   return (
     <div className="card">
@@ -245,7 +246,7 @@ function Status({ p, simulated }: { p: ChannelProperty; simulated: boolean }) {
           <h3>{t('Channex')} {c.active ? <span className="tag good">{t('Sincronizando')}</span> : <span className="tag warn">{t('En pausa')}</span>}</h3>
           <small className="muted">{t('Propiedad')} <code>{c.channex_property_id}</code>{simulated ? ` · ${t('simulado')}` : ''}</small>
         </div>
-        <button className="btn ghost sm" disabled={busy} onClick={() => post('/activa', 'put', { active: !c.active })}>{c.active ? t('Pausar') : t('Reanudar')}</button>
+        <button className="btn ghost sm" disabled={busy} onClick={() => post('/active', 'put', { active: !c.active })}>{c.active ? t('Pausar') : t('Reanudar')}</button>
       </header>
       <dl className="facts">
         <dt>{t('Último envío')}</dt><dd>{when(c.last_push_at)}{c.pending ? ` · ${tn(c.pending, ':n cambio pendiente', ':n cambios pendientes')}` : ''}</dd>
@@ -253,9 +254,9 @@ function Status({ p, simulated }: { p: ChannelProperty; simulated: boolean }) {
       </dl>
       {c.last_error && <p className="err">{c.last_error}</p>}
       <div className="row gap wrap">
-        <button className="btn primary sm" disabled={busy || !c.active} onClick={() => post('/enviar')}>{t('Enviar disponibilidad y precios')}</button>
-        <button className="btn ghost sm" disabled={busy || !c.active} onClick={() => post('/recibir')}>{t('Recoger reservas')}</button>
-        <button className="btn ghost sm" disabled={busy} onClick={() => post('/estructura')}>{t('Crear en Channex lo que falte')}</button>
+        <button className="btn primary sm" disabled={busy || !c.active} onClick={() => post('/send')}>{t('Enviar disponibilidad y precios')}</button>
+        <button className="btn ghost sm" disabled={busy || !c.active} onClick={() => post('/receive')}>{t('Recoger reservas')}</button>
+        <button className="btn ghost sm" disabled={busy} onClick={() => post('/structure')}>{t('Crear en Channex lo que falte')}</button>
         {sure
           ? <><button className="btn danger sm" disabled={busy} onClick={() => post('', 'delete')}>{t('Sí, desconectar')}</button><button className="btn ghost sm" onClick={() => setSure(false)}>{t('No')}</button></>
           : <button className="btn ghost sm" onClick={() => setSure(true)}>{t('Desconectar')}</button>}
@@ -268,7 +269,7 @@ function Status({ p, simulated }: { p: ChannelProperty; simulated: boolean }) {
 function Simulate({ p }: { p: ChannelProperty }) {
   const [busy, setBusy] = useState(false)
   const send = (action: 'new' | 'cancel', ota?: string) =>
-    router.post(`/configuracion/canales/${p.id}/simular`, { action, ...(ota ? { ota } : {}) }, { ...opts, onStart: () => setBusy(true), onFinish: () => setBusy(false) })
+    router.post(`/settings/channels/${p.id}/simulate`, { action, ...(ota ? { ota } : {}) }, { ...opts, onStart: () => setBusy(true), onFinish: () => setBusy(false) })
   return (
     <div className="card">
       <header><div><h3>{t('Probar')}</h3><small className="muted">{t('Reservas de ejemplo, como si llegasen de cada canal.')}</small></div></header>
@@ -307,7 +308,7 @@ function MappingRow({ p, r }: { p: ChannelProperty; r: ChannelRow }) {
       </td>
       <td>{r.kind === 'room' ? t('Tipo de habitación') : t('Tarifa')}</td>
       <td>
-        <form className="row gap" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/canales/${p.id}/correspondencias`, opts) }}>
+        <form className="row gap" onSubmit={e => { e.preventDefault(); f.put(`/settings/channels/${p.id}/mappings`, opts) }}>
           <input value={f.data.channex_id} onChange={e => f.setData('channex_id', e.target.value.trim())} placeholder={t('sin asociar')} aria-label={t('Id en Channex')} style={{ minWidth: 220, fontFamily: 'ui-monospace, monospace', fontSize: 12 }} />
           {f.isDirty && <button className="btn primary sm" disabled={f.processing}>{t('Guardar')}</button>}
         </form>

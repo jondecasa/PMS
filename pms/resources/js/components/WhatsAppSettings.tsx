@@ -53,7 +53,7 @@ export default function WhatsAppSettings({ data }: { data: WhatsAppSettingsData 
 function Account({ p, webhookUrl, webhookReady }: { p: PropertyWa; webhookUrl: string; webhookReady: boolean }) {
   const f = useForm({ phone_number_id: p.account?.phone_number_id ?? '', access_token: '', active: p.account?.active ?? true })
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/whatsapp/${p.id}`, { ...opts, onSuccess: () => f.setData('access_token', '') }) }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/settings/whatsapp/${p.id}`, { ...opts, onSuccess: () => f.setData('access_token', '') }) }}>
       <header>
         <h3>{t('Número de WhatsApp Business')}</h3>
         {p.account && <span className={`tag ${p.account.active ? '' : 'warn'}`}>{p.account.active ? (p.account.display_phone ?? t('Conectado')) : t('En pausa')}</span>}
@@ -76,7 +76,7 @@ function Account({ p, webhookUrl, webhookReady }: { p: PropertyWa; webhookUrl: s
       <div className="row gap wrap">
         <button className="btn primary" disabled={f.processing || !f.data.phone_number_id || (!p.account && !f.data.access_token)}>{p.account ? t('Guardar') : t('Conectar')}</button>
         {p.account && (
-          <button type="button" className="btn ghost" onClick={() => confirmThen(t('¿Desconectar WhatsApp de :name? Dejarán de salir los mensajes automáticos.', { name: p.name }), { title: t('Desconectar WhatsApp'), confirm: t('Desconectar'), danger: true }, () => router.delete(`/configuracion/whatsapp/${p.id}`, opts))}>
+          <button type="button" className="btn ghost" onClick={() => confirmThen(t('¿Desconectar WhatsApp de :name? Dejarán de salir los mensajes automáticos.', { name: p.name }), { title: t('Desconectar WhatsApp'), confirm: t('Desconectar'), danger: true }, () => router.delete(`/settings/whatsapp/${p.id}`, opts))}>
             {t('Desconectar')}
           </button>
         )}
@@ -96,7 +96,7 @@ function TemplateCard({ p, k, placeholders }: { p: PropertyWa; k: KindData; plac
   const [add, setAdd] = useState('')
   const errs = f.errors as Record<string, string | undefined>
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/whatsapp/${p.id}/${k.kind}`, opts) }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/settings/whatsapp/${p.id}/${k.kind}`, opts) }}>
       <header>
         <h3>{GUEST_EMAIL_KINDS[k.kind]}</h3>
         <label className="check"><input type="checkbox" checked={f.data.enabled} onChange={e => f.setData('enabled', e.target.checked)} /> {t('Enviar automáticamente')}</label>

@@ -54,18 +54,18 @@ class CustomersController extends Controller
 
     public function index(Request $request): Response
     {
-        $f = $request->validate(['q' => ['nullable', 'string', 'max:80'], 'filter' => ['nullable', 'in:vip,blocked,repeat'], 'c' => ['nullable', 'uuid'], 'nivel' => ['nullable', 'uuid']]);
+        $f = $request->validate(['q' => ['nullable', 'string', 'max:80'], 'filter' => ['nullable', 'in:vip,blocked,repeat'], 'c' => ['nullable', 'uuid'], 'level' => ['nullable', 'uuid']]);
         $loyalty = app(\App\Modules\Loyalty\Loyalty::class);
         $q = $this->search($this->visible($request), $f['q'] ?? '')
             ->when(($f['filter'] ?? null) === 'vip', fn ($q) => $q->where('vip', true))
             ->when(($f['filter'] ?? null) === 'blocked', fn ($q) => $q->where('blocked', true))
             ->when(($f['filter'] ?? null) === 'repeat', fn ($q) => $q->has('reservations', '>', 1))
-            ->when($f['nivel'] ?? null, fn ($q, $level) => $q->where('loyalty_level_id', $level));
+            ->when($f['level'] ?? null, fn ($q, $level) => $q->where('loyalty_level_id', $level));
         $page = $q->with('loyaltyLevel')->orderBy('name')->paginate(50)->withQueryString();
         $stats = $this->customers->stats($page->pluck('id')->all(), $this->propertyScope($request));
 
         return Inertia::render('Customers', [
-            'filters' => ['q' => $f['q'] ?? '', 'filter' => $f['filter'] ?? null, 'nivel' => $f['nivel'] ?? null],
+            'filters' => ['q' => $f['q'] ?? '', 'filter' => $f['filter'] ?? null, 'level' => $f['level'] ?? null],
             // Niveles del club de fidelización (si está activo), para filtrar.
             'levels' => $loyalty->enabled() ? $loyalty->levels()->map(fn ($l) => $l->toTag())->values() : [],
             'customers' => collect($page->items())->map(fn (Customer $c) => [...$c->toSummary(), ...($stats[$c->id] ?? ['stays' => 0, 'nights' => 0, 'spent' => '0.00', 'last_stay' => null, 'next_stay' => null])]),

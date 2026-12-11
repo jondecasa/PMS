@@ -35,7 +35,7 @@ export default function Restrictions(props: Props) {
   const [editing, setEditing] = useState<Period | { from: string; to: string } | null>(null)
   const typeName = (id: string | null) => (id ? types.find(ty => ty.id === id)?.name ?? '—' : t('Todas'))
   const go = (params: { year?: number; type?: string | null }) =>
-    router.get('/configuracion/precios/restricciones', { property: property.id, year: params.year ?? year, ...(('type' in params ? params.type : type) ? { type: 'type' in params ? params.type : type } : {}) }, { preserveScroll: true, preserveState: true })
+    router.get('/settings/prices/restrictions', { property: property.id, year: params.year ?? year, ...(('type' in params ? params.type : type) ? { type: 'type' in params ? params.type : type } : {}) }, { preserveScroll: true, preserveState: true })
   const selected = editing ? ('id' in editing ? { from: editing.starts_on, to: editing.ends_on } : editing) : null
   const upcoming = periods.filter(p => p.ends_on >= props.today)
 
@@ -102,7 +102,7 @@ export default function Restrictions(props: Props) {
                   ].filter(Boolean).join(' · ')}</td>
                   <td className="num">
                     <button className="btn ghost sm" onClick={() => { setEditing(p); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>{t('Editar')}</button>
-                    <DeleteButton url={`/configuracion/precios/restricciones/${p.id}`} label={t('Borrar :name', { name: p.name })} />
+                    <DeleteButton url={`/settings/prices/restrictions/${p.id}`} label={t('Borrar :name', { name: p.name })} />
                   </td>
                 </tr>
               ))}
@@ -134,12 +134,12 @@ function RestrictionForm({ propertyId, types, defaultType, value, onDone }: {
     const o = { ...formOpts, onSuccess: onDone }
     f.transform(({ property_id, ...d }) => ({ ...d, ...(p ? {} : { property_id }), unit_type_id: d.unit_type_id || null, min_stay: d.min_stay ? +d.min_stay : null }))
     if (p) {
-      f.put(`/configuracion/precios/restricciones/${p.id}`, o)
+      f.put(`/settings/prices/restrictions/${p.id}`, o)
     } else {
-      f.post('/configuracion/precios/restricciones', o)
+      f.post('/settings/prices/restrictions', o)
     }
   }
-  const clear = () => router.post('/configuracion/precios/restricciones/quitar',
+  const clear = () => router.post('/settings/prices/restrictions/clear',
     { property_id: propertyId, unit_type_id: f.data.unit_type_id || null, from: f.data.starts_on, to: f.data.ends_on }, { ...formOpts, onSuccess: onDone })
 
   return (

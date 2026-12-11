@@ -45,14 +45,14 @@ class TwoFactorActivityTest extends TestCase
     private function enable(): array
     {
         $this->actingAs($this->a['user']);
-        $this->post($this->url('/perfil/doble-factor'), ['current_password' => 'mala'])->assertSessionHasErrors('current_password');
-        $this->post($this->url('/perfil/doble-factor'), ['current_password' => 'secret-pass'])->assertSessionHas('success');
+        $this->post($this->url('/profile/two-factor'), ['current_password' => 'mala'])->assertSessionHasErrors('current_password');
+        $this->post($this->url('/profile/two-factor'), ['current_password' => 'secret-pass'])->assertSessionHas('success');
         $secret = $this->in(fn () => app(TwoFactor::class)->secret($this->user()));
-        $this->get($this->url('/perfil'))->assertInertia(fn (AssertableInertia $p) => $p->where('two_factor.enabled', false)
+        $this->get($this->url('/profile'))->assertInertia(fn (AssertableInertia $p) => $p->where('two_factor.enabled', false)
             ->where('two_factor.setup.secret', trim(chunk_split($secret, 4, ' ')))->etc());
 
-        $this->post($this->url('/perfil/doble-factor/confirmar'), ['code' => '000000'])->assertSessionHasErrors('code');
-        $this->post($this->url('/perfil/doble-factor/confirmar'), ['code' => Totp::code($secret)])->assertSessionHas('recovery_codes');
+        $this->post($this->url('/profile/two-factor/confirm'), ['code' => '000000'])->assertSessionHasErrors('code');
+        $this->post($this->url('/profile/two-factor/confirm'), ['code' => Totp::code($secret)])->assertSessionHas('recovery_codes');
         $codes = session('recovery_codes');
         $this->assertCount(8, $codes);
         foreach ($codes as $c) {
@@ -86,35 +86,35 @@ class TwoFactorActivityTest extends TestCase
         $this->logout();
 
         // La contraseña sola ya no basta.
-        $this->post($this->url('/login'), ['email' => 'recepcion@a.test', 'password' => 'secret-pass'])->assertRedirect($this->url('/login/codigo'));
+        $this->post($this->url('/login'), ['email' => 'recepcion@a.test', 'password' => 'secret-pass'])->assertRedirect($this->url('/login/code'));
         $this->assertGuest();
-        $this->get($this->url('/login/codigo'))->assertInertia(fn (AssertableInertia $p) => $p->component('Auth/TwoFactor'));
-        $this->post($this->url('/login/codigo'), ['code' => '123456'])->assertSessionHasErrors('code');
+        $this->get($this->url('/login/code'))->assertInertia(fn (AssertableInertia $p) => $p->component('Auth/TwoFactor'));
+        $this->post($this->url('/login/code'), ['code' => '123456'])->assertSessionHasErrors('code');
         $this->assertNotNull($this->log('auth.two_factor_failed'));
 
         $code = Totp::code($secret);
-        $this->post($this->url('/login/codigo'), ['code' => $code])->assertRedirect();
+        $this->post($this->url('/login/code'), ['code' => $code])->assertRedirect();
         $this->assertAuthenticated();
         $this->assertSame('two_factor', $this->log('auth.login')->context['method']);
         $this->logout();
 
         // El mismo código no vale dos veces.
         $this->post($this->url('/login'), ['email' => 'recepcion@a.test', 'password' => 'secret-pass']);
-        $this->post($this->url('/login/codigo'), ['code' => $code])->assertSessionHasErrors('code');
+        $this->post($this->url('/login/code'), ['code' => $code])->assertSessionHasErrors('code');
         // Uno de recuperación, sí; y solo una vez.
-        $this->post($this->url('/login/codigo'), ['code' => strtolower($codes[0])])->assertRedirect();
+        $this->post($this->url('/login/code'), ['code' => strtolower($codes[0])])->assertRedirect();
         $this->assertAuthenticated();
         $this->assertSame(7, $this->log('auth.recovery_code_used')->context['left']);
         $this->logout();
         $this->post($this->url('/login'), ['email' => 'recepcion@a.test', 'password' => 'secret-pass']);
-        $this->post($this->url('/login/codigo'), ['code' => $codes[0]])->assertSessionHasErrors('code');
+        $this->post($this->url('/login/code'), ['code' => $codes[0]])->assertSessionHasErrors('code');
 
         // Cinco fallos: vuelta a la contraseña (pasado el minuto del límite de peticiones).
         $this->travel(61)->seconds();
         for ($i = 0; $i < 4; $i++) {
-            $this->post($this->url('/login/codigo'), ['code' => '111111']);
+            $this->post($this->url('/login/code'), ['code' => '111111']);
         }
-        $this->post($this->url('/login/codigo'), ['code' => Totp::code($secret, Totp::step() + 1)])->assertRedirect($this->url('/login'));
+        $this->post($this->url('/login/code'), ['code' => Totp::code($secret, Totp::step() + 1)])->assertRedirect($this->url('/login'));
         $this->assertGuest();
     }
 
@@ -123,13 +123,13 @@ class TwoFactorActivityTest extends TestCase
         [$secret] = $this->enable();
         $this->logout();
         $this->post($this->url('/login'), ['email' => 'recepcion@a.test', 'password' => 'secret-pass']);
-        $res = $this->post($this->url('/login/codigo'), ['code' => Totp::code($secret), 'trust' => true]);
+        $res = $this->post($this->url('/login/code'), ['code' => Totp::code($secret), 'trust' => true]);
         $cookie = $res->getCookie('tfa_trust_'.$this->a['user']->id, false);
         $this->assertNotNull($cookie);
         $this->logout();
 
         $this->withUnencryptedCookie('tfa_trust_'.$this->a['user']->id, $cookie->getValue());
-        $this->post($this->url('/login'), ['email' => 'recepcion@a.test', 'password' => 'secret-pass'])->assertRedirect($this->url('/hoy'));
+        $this->post($this->url('/login'), ['email' => 'recepcion@a.test', 'password' => 'secret-pass'])->assertRedirect($this->url('/today'));
         $this->assertAuthenticated();
         $this->assertSame('trusted_device', $this->log('auth.login')->context['method']);
     }
@@ -137,8 +137,8 @@ class TwoFactorActivityTest extends TestCase
     public function test_desactivar_pide_contrasena(): void
     {
         $this->enable();
-        $this->delete($this->url('/perfil/doble-factor'), ['current_password' => 'mala'])->assertSessionHasErrors('current_password');
-        $this->delete($this->url('/perfil/doble-factor'), ['current_password' => 'secret-pass'])->assertSessionHas('success');
+        $this->delete($this->url('/profile/two-factor'), ['current_password' => 'mala'])->assertSessionHasErrors('current_password');
+        $this->delete($this->url('/profile/two-factor'), ['current_password' => 'secret-pass'])->assertSessionHas('success');
         $this->assertFalse(app(TwoFactor::class)->enabled($this->user()));
         $this->assertNotNull($this->log('auth.two_factor_disabled'));
     }
@@ -148,25 +148,25 @@ class TwoFactorActivityTest extends TestCase
         // Recepcionista a la que el propietario obliga a tenerlo.
         $other = $this->in(fn () => User::create(['name' => 'Luis', 'email' => 'luis@a.test', 'password' => 'secret-pass', 'role' => 'recepcion', 'all_properties' => true]));
         $this->actingAs($this->a['user']);
-        $this->put($this->url("/configuracion/equipo/{$other->id}"), ['name' => 'Luis', 'email' => 'luis@a.test', 'role' => 'recepcion', 'all_properties' => true, 'two_factor_required' => true])
+        $this->put($this->url("/settings/team/{$other->id}"), ['name' => 'Luis', 'email' => 'luis@a.test', 'role' => 'recepcion', 'all_properties' => true, 'two_factor_required' => true])
             ->assertSessionHas('success');
         $this->logout();
 
-        $this->post($this->url('/login'), ['email' => 'luis@a.test', 'password' => 'secret-pass'])->assertRedirect($this->url('/perfil'));
-        $this->get($this->url('/hoy'))->assertRedirect($this->url('/perfil'));
-        $this->get($this->url('/perfil'))->assertOk();
+        $this->post($this->url('/login'), ['email' => 'luis@a.test', 'password' => 'secret-pass'])->assertRedirect($this->url('/profile'));
+        $this->get($this->url('/today'))->assertRedirect($this->url('/profile'));
+        $this->get($this->url('/profile'))->assertOk();
         // La activa: ya puede trabajar, pero no desactivarla.
-        $this->post($this->url('/perfil/doble-factor'), ['current_password' => 'secret-pass']);
+        $this->post($this->url('/profile/two-factor'), ['current_password' => 'secret-pass']);
         $secret = $this->in(fn () => app(TwoFactor::class)->secret(User::find($other->id)));
-        $this->post($this->url('/perfil/doble-factor/confirmar'), ['code' => Totp::code($secret)]);
-        $this->get($this->url('/hoy'))->assertOk();
-        $this->delete($this->url('/perfil/doble-factor'), ['current_password' => 'secret-pass'])->assertSessionHas('error');
+        $this->post($this->url('/profile/two-factor/confirm'), ['code' => Totp::code($secret)]);
+        $this->get($this->url('/today'))->assertOk();
+        $this->delete($this->url('/profile/two-factor'), ['current_password' => 'secret-pass'])->assertSessionHas('error');
         $this->logout();
 
         // Pierde el móvil: el propietario se lo quita.
         $this->actingAs($this->a['user']);
-        $this->delete($this->url("/configuracion/equipo/{$this->a['user']->id}/doble-factor"))->assertSessionHas('error'); // el suyo, no
-        $this->delete($this->url("/configuracion/equipo/{$other->id}/doble-factor"))->assertSessionHas('success');
+        $this->delete($this->url("/settings/team/{$this->a['user']->id}/two-factor"))->assertSessionHas('error'); // el suyo, no
+        $this->delete($this->url("/settings/team/{$other->id}/two-factor"))->assertSessionHas('success');
         $this->assertFalse($this->in(fn () => app(TwoFactor::class)->enabled(User::find($other->id))));
         $reset = $this->log('auth.two_factor_reset');
         $this->assertSame('Luis', $reset->subject_label);
@@ -203,22 +203,22 @@ class TwoFactorActivityTest extends TestCase
         $this->assertNull($this->log('unit.updated'));
 
         // La contraseña consta como cambiada, sin el valor.
-        $this->put($this->url('/perfil/contrasena'), ['current_password' => 'secret-pass', 'password' => 'otra-clave-larga', 'password_confirmation' => 'otra-clave-larga'])
+        $this->put($this->url('/profile/password'), ['current_password' => 'secret-pass', 'password' => 'otra-clave-larga', 'password_confirmation' => 'otra-clave-larga'])
             ->assertSessionHas('success');
         $this->assertSame(['***', '***'], $this->log('user.updated')->changes['password']);
 
         // Pantalla del registro, con filtro por grupo.
-        $this->get($this->url('/configuracion/actividad?category=reservation'))
+        $this->get($this->url('/settings/activity?category=reservation'))
             ->assertInertia(fn (AssertableInertia $p) => $p->component('Activity')
                 ->where('rows', fn ($rows) => collect($rows)->every(fn ($row) => $row['type'] === 'reservation')
                     && collect($rows)->contains(fn ($row) => $row['what'] === 'Reserva · cambio' && $row['subject'] === $r->code)));
-        $this->get($this->url('/configuracion/actividad?category=auth'))
+        $this->get($this->url('/settings/activity?category=auth'))
             ->assertInertia(fn (AssertableInertia $p) => $p->where('rows', fn ($rows) => collect($rows)->contains(fn ($row) => $row['what'] === 'Entró con contraseña')));
 
         // Solo administradores.
         $recep = $this->in(fn () => User::create(['name' => 'Luis', 'email' => 'luis@a.test', 'password' => 'secret-pass', 'role' => 'recepcion', 'all_properties' => true]));
         $this->actingAs($recep);
-        $this->get($this->url('/configuracion/actividad'))->assertForbidden();
+        $this->get($this->url('/settings/activity'))->assertForbidden();
 
         // Se conserva un año.
         $this->travel(366)->days();

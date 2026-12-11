@@ -46,7 +46,7 @@ class GuestCheckinTest extends TestCase
     private function token(bool $send = false): string
     {
         $res = $this->actingAs($this->a['user'])
-            ->post($this->url('a', "/reservas/{$this->r->id}/enlace-checkin"), $send ? ['send' => 1] : [])
+            ->post($this->url('a', "/reservations/{$this->r->id}/checkin-link"), $send ? ['send' => 1] : [])
             ->assertSessionHas('checkin_link');
 
         return basename(session('checkin_link'));
@@ -172,7 +172,7 @@ class GuestCheckinTest extends TestCase
         $token = $this->token();
         $this->post($this->url('a', "/checkin/{$token}"), $this->payload());
 
-        $this->actingAs($this->a['user'])->getJson($this->url('a', "/reservas/{$this->r->id}/huespedes"))
+        $this->actingAs($this->a['user'])->getJson($this->url('a', "/reservations/{$this->r->id}/guests"))
             ->assertOk()
             ->assertJsonCount(2)
             ->assertJsonPath('0.document_number', 'C4K7M2P91')
@@ -180,12 +180,12 @@ class GuestCheckinTest extends TestCase
 
         // Otro cliente no puede pedirlos ni con el id.
         $b = $this->makeTenantWithData('b');
-        $this->actingAs($b['user'])->getJson($this->url('b', "/reservas/{$this->r->id}/huespedes"))->assertNotFound();
+        $this->actingAs($b['user'])->getJson($this->url('b', "/reservations/{$this->r->id}/guests"))->assertNotFound();
     }
 
     public function test_sin_sesion_no_se_pueden_pedir_los_datos_de_los_huespedes(): void
     {
-        $this->getJson($this->url('a', "/reservas/{$this->r->id}/huespedes"))->assertUnauthorized();
+        $this->getJson($this->url('a', "/reservations/{$this->r->id}/guests"))->assertUnauthorized();
     }
 
     private function product(string $name, string $pricing = 'unit', bool $online = true): \App\Modules\Products\Models\Product
@@ -228,22 +228,22 @@ class GuestCheckinTest extends TestCase
         $this->post($this->url('a', "/checkin/{$token}"), $this->payload())->assertSessionHasNoErrors();
 
         // Sin cuenta de cobro: no se puede pagar online.
-        $this->post($this->url('a', "/checkin/{$token}/pagar"))->assertSessionHasErrors('pay');
+        $this->post($this->url('a', "/checkin/{$token}/pay"))->assertSessionHasErrors('pay');
 
-        $this->actingAs($this->a['user'])->put($this->url('a', "/configuracion/cobros/{$this->a['property']->legal_entity_id}/redsys"), ['use_test' => true])
+        $this->actingAs($this->a['user'])->put($this->url('a', "/settings/payments/{$this->a['property']->legal_entity_id}/redsys"), ['use_test' => true])
             ->assertSessionHasNoErrors();
         auth()->logout();
         $this->get($this->url('a', "/checkin/{$token}"))->assertInertia(fn (Assert $p) => $p->where('can_pay', true));
 
-        $res = $this->post($this->url('a', "/checkin/{$token}/pagar"), [], ['X-Inertia' => 'true']);
+        $res = $this->post($this->url('a', "/checkin/{$token}/pay"), [], ['X-Inertia' => 'true']);
         $res->assertStatus(409);
-        $this->assertMatchesRegularExpression('#/pago/[A-Za-z0-9]{48}$#', $res->headers->get('X-Inertia-Location'));
+        $this->assertMatchesRegularExpression('#/pay/[A-Za-z0-9]{48}$#', $res->headers->get('X-Inertia-Location'));
         $this->ctx()->run($this->a['tenant'], function () {
             $p = \App\Modules\Payments\Models\GuestPayment::where('reservation_id', $this->r->id)->sole();
             $this->assertSame(['charge', '220.00', 'pending'], [$p->kind, number_format((float) $p->amount, 2, '.', ''), $p->status]);
         });
 
         // Un token falso no paga nada.
-        $this->post($this->url('a', '/checkin/'.str_repeat('x', 48).'/pagar'))->assertNotFound();
+        $this->post($this->url('a', '/checkin/'.str_repeat('x', 48).'/pay'))->assertNotFound();
     }
 }

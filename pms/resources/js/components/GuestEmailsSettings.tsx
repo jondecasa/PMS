@@ -57,7 +57,7 @@ export default function GuestEmailsSettings({ data }: { data: GuestEmailsData })
 function Common({ p }: { p: PropertyEmails }) {
   const f = useForm({ review_url: p.review_url ?? '', reply_to: p.reply_to ?? '' })
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/emails/${p.id}`, opts) }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/settings/emails/${p.id}`, opts) }}>
       <header><h3>{t('Datos comunes')}</h3></header>
       <div className="row gap wrap">
         <label style={{ flex: 2, minWidth: 260 }}>{t('Enlace para dejar reseña')}
@@ -104,7 +104,7 @@ function KindCard({ p, k, placeholders }: { p: PropertyEmails; k: KindData; plac
 
   const showPreview = () => {
     setPreviewError('')
-    postJson<{ subject: string; body: string; holder: string; code: string }>(`/configuracion/emails/${p.id}/${k.kind}/vista-previa`, { locale: lang, ...tpl })
+    postJson<{ subject: string; body: string; holder: string; code: string }>(`/settings/emails/${p.id}/${k.kind}/preview`, { locale: lang, ...tpl })
       .then(setPreview)
       .catch((e: Error & { errors?: Record<string, string[]> }) => setPreviewError(Object.values(e.errors ?? {})[0]?.[0] ?? e.message))
   }
@@ -114,7 +114,7 @@ function KindCard({ p, k, placeholders }: { p: PropertyEmails; k: KindData; plac
       : t(':n día(s) antes de la llegada, a partir de las :h:00', { n: f.data.offset_days, h: f.data.send_hour })
 
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/emails/${p.id}/${k.kind}`, { ...opts, onSuccess: () => f.setDefaults() }) }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/settings/emails/${p.id}/${k.kind}`, { ...opts, onSuccess: () => f.setDefaults() }) }}>
       <header>
         <div>
           <h3>{GUEST_EMAIL_KINDS[k.kind]} {k.enabled ? <span className="tag good">{t('Activado')}</span> : <span className="tag">{t('Desactivado')}</span>}</h3>

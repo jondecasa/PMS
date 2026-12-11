@@ -23,7 +23,7 @@ interface ClubInfo {
 }
 interface Props {
   levels: ClubLevel[]
-  filters: { q: string; filter: 'vip' | 'blocked' | 'repeat' | null; nivel: string | null }
+  filters: { q: string; filter: 'vip' | 'blocked' | 'repeat' | null; level: string | null }
   customers: Row[]
   pagination: { current: number; last: number; total: number }
   open: string | null
@@ -38,8 +38,8 @@ export default function Customers({ filters, customers, pagination, open, levels
   const [q, setQ] = useState(filters.q)
   const [openId, setOpenId] = useState<string | null>(open)
   const go = (over: Partial<Props['filters']> & { page?: number }) => {
-    const next = { q, filter: filters.filter, nivel: filters.nivel, ...over }
-    router.get('/clientes', Object.fromEntries(Object.entries(next).filter(([, v]) => v)), { preserveState: true, replace: true })
+    const next = { q, filter: filters.filter, level: filters.level, ...over }
+    router.get('/customers', Object.fromEntries(Object.entries(next).filter(([, v]) => v)), { preserveState: true, replace: true })
   }
 
   return (
@@ -55,7 +55,7 @@ export default function Customers({ filters, customers, pagination, open, levels
             ))}
           </div>
           {levels.length > 0 && (
-            <select value={filters.nivel ?? ''} onChange={e => go({ nivel: e.target.value || null, page: undefined })} aria-label={t('Nivel del club')} style={{ width: 'auto' }}>
+            <select value={filters.level ?? ''} onChange={e => go({ level: e.target.value || null, page: undefined })} aria-label={t('Nivel del club')} style={{ width: 'auto' }}>
               <option value="">{t('Club: todos los niveles')}</option>
               {levels.map(l => <option key={l.id} value={l.id}>★ {l.name}</option>)}
             </select>
@@ -103,7 +103,7 @@ function CustomerDialog({ id, onClose, onOpen }: { id: string; onClose: () => vo
   const [failed, setFailed] = useState(false)
   const [editing, setEditing] = useState(false)
   const [reservation, setReservation] = useState<string | null>(null)
-  const load = useCallback(() => { getJson<Detail>(`/clientes/${id}`).then(setC).catch(() => setFailed(true)) }, [id])
+  const load = useCallback(() => { getJson<Detail>(`/customers/${id}`).then(setC).catch(() => setFailed(true)) }, [id])
   useEffect(() => { setC(null); setEditing(false); load() }, [load])
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && !reservation && onClose()
@@ -179,7 +179,7 @@ function ClubBox({ c, club, canEdit, onSaved }: { c: Detail; club: ClubInfo; can
   const mode = !club.locked ? 'auto' : club.level ? 'level' : 'out'
   const set = (v: string) => {
     const data = v === 'auto' ? { mode: 'auto' } : v === 'out' ? { mode: 'out' } : { mode: 'level', level_id: v }
-    router.put(`/clientes/${c.id}/club`, data, { preserveScroll: true, preserveState: true, onSuccess: () => { onSaved(); router.reload({ only: ['customers'] }) } })
+    router.put(`/customers/${c.id}/club`, data, { preserveScroll: true, preserveState: true, onSuccess: () => { onSaved(); router.reload({ only: ['customers'] }) } })
   }
   const m = club.next?.missing
   const missing = m ? [
@@ -218,7 +218,7 @@ function CustomerForm({ c, onDone }: { c: Detail; onDone: () => void }) {
     preferences: c.preferences ?? '', notes: c.notes ?? '', vip: c.vip, blocked: c.blocked, blocked_reason: c.blocked_reason ?? '',
   })
   return (
-    <form className="panel-form customer-form" onSubmit={e => { e.preventDefault(); f.put(`/clientes/${c.id}`, { preserveScroll: true, preserveState: true, onSuccess: onDone }) }}>
+    <form className="panel-form customer-form" onSubmit={e => { e.preventDefault(); f.put(`/customers/${c.id}`, { preserveScroll: true, preserveState: true, onSuccess: onDone }) }}>
       <label className="span2"><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} maxLength={160} />{f.errors.name && <span className="err">{f.errors.name}</span>}</label>
       <label>{t('Email')}<input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value)} />{f.errors.email && <span className="err">{f.errors.email}</span>}</label>
       <label>{t('Teléfono')}<input type="tel" value={f.data.phone} onChange={e => f.setData('phone', e.target.value)} /></label>
@@ -252,7 +252,7 @@ function MergeBox({ c, onMerged, onOpen }: { c: Detail; onMerged: () => void; on
   const [found, setFound] = useState<(CustomerSummary & { stays: number })[]>([])
   useEffect(() => {
     if (q.trim().length < 2) { setFound([]); return }
-    const timer = setTimeout(() => getJson<(CustomerSummary & { stays: number })[]>(`/clientes/buscar?${new URLSearchParams({ q })}`).then(r => setFound(r.filter(x => x.id !== c.id))).catch(() => setFound([])), 200)
+    const timer = setTimeout(() => getJson<(CustomerSummary & { stays: number })[]>(`/customers/search?${new URLSearchParams({ q })}`).then(r => setFound(r.filter(x => x.id !== c.id))).catch(() => setFound([])), 200)
     return () => clearTimeout(timer)
   }, [q, c.id])
   if (!open) return <button className="link-btn small" onClick={() => setOpen(true)}>{t('¿Ficha duplicada? Unir otra ficha a esta')}</button>
@@ -263,7 +263,7 @@ function MergeBox({ c, onMerged, onOpen }: { c: Detail; onMerged: () => void; on
         <div key={x.id} className="row between merge-row">
           <span><button type="button" className="link-btn inline" onClick={() => onOpen(x.id)}>{x.name}</button> <small className="muted">{[customerDocument(x), x.email, x.phone].filter(Boolean).join(' · ')} · {tn(x.stays, ':n estancia', ':n estancias')}</small></span>
           <button className="btn sm danger" onClick={() => confirmThen(t('¿Unir :other en :name? Sus reservas pasan a esta ficha y la otra desaparece.', { other: x.name, name: c.name }), { title: t('Unir fichas de cliente'), confirm: t('Unir'), danger: true },
-            () => router.post(`/clientes/${c.id}/fusionar`, { other_id: x.id }, { preserveScroll: true, preserveState: true, onSuccess: () => { setOpen(false); setQ(''); onMerged() } }))}>{t('Unir aquí')}</button>
+            () => router.post(`/customers/${c.id}/merge`, { other_id: x.id }, { preserveScroll: true, preserveState: true, onSuccess: () => { setOpen(false); setQ(''); onMerged() } }))}>{t('Unir aquí')}</button>
         </div>
       ))}
     </div>

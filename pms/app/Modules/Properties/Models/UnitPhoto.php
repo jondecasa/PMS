@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * Foto de una unidad. Los ficheros (grande y miniatura, en WebP) están en el
- * almacenamiento del cliente; se sirven por /fotos/{id} (público: los usa el
+ * almacenamiento del cliente; se sirven por /photos/{id} (público: los usa el
  * motor de reservas) y se borran con la foto (UnitPhotos::delete).
  *
  * @property string $unit_id
@@ -38,7 +38,7 @@ class UnitPhoto extends Model
 
     public function url(string $size = 'large'): string
     {
-        return '/fotos/'.$this->id.($size === 'thumb' ? '/mini' : '');
+        return '/photos/'.$this->id.($size === 'thumb' ? '/mini' : '');
     }
 
     /** @return array{id: string, url: string, thumb: string, width: int, height: int} */

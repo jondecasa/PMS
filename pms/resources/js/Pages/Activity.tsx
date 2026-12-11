@@ -23,7 +23,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(intlLocale(), { day: 
 export default function Activity({ filters, rows, next, prev, users, categories, fields, names }: Props) {
   const ui = useUi()
   const [f, setF] = useState<Filters>(filters)
-  const go = (over: Filters = {}) => router.get('/configuracion/actividad', { ...f, ...over } as Record<string, string>, { preserveScroll: true, replace: true })
+  const go = (over: Filters = {}) => router.get('/settings/activity', { ...f, ...over } as Record<string, string>, { preserveScroll: true, replace: true })
 
   const fmt = (field: string, v: unknown): string => {
     if (v === null || v === undefined || v === '') return '—'
@@ -44,7 +44,7 @@ export default function Activity({ filters, rows, next, prev, users, categories,
   }
 
   return (
-    <Layout title={t('Registro de actividad')} actions={<Link className="btn ghost" href="/configuracion?tab=equipo">{t('Equipo')}</Link>}>
+    <Layout title={t('Registro de actividad')} actions={<Link className="btn ghost" href="/settings?tab=team">{t('Equipo')}</Link>}>
       <section className="settings wide">
         <p className="muted">{t('Quién hizo qué y cuándo: entradas y salidas, reservas, cobros, facturas, caja, clientes, equipo y configuración. Se guarda un año.')}</p>
         <form className="row gap wrap report-range" onSubmit={e => { e.preventDefault(); go() }}>
@@ -64,7 +64,7 @@ export default function Activity({ filters, rows, next, prev, users, categories,
           <label>{t('Hasta')}<input type="date" value={f.to ?? ''} onChange={e => setF({ ...f, to: e.target.value || undefined })} /></label>
           <label>{t('Buscar')}<input value={f.q ?? ''} placeholder={t('Reserva, factura, persona…')} onChange={e => setF({ ...f, q: e.target.value || undefined })} /></label>
           <button className="btn primary sm">{t('Ver')}</button>
-          {Object.keys(filters).length > 0 && <button type="button" className="btn ghost sm" onClick={() => { setF({}); router.get('/configuracion/actividad') }}>{t('Quitar filtros')}</button>}
+          {Object.keys(filters).length > 0 && <button type="button" className="btn ghost sm" onClick={() => { setF({}); router.get('/settings/activity') }}>{t('Quitar filtros')}</button>}
         </form>
 
         {rows.length === 0 ? <p className="muted">{t('No hay actividad con estos filtros.')}</p> : (
@@ -80,7 +80,7 @@ export default function Activity({ filters, rows, next, prev, users, categories,
                       {r.what}
                       {r.subject && <><br />{r.subject_type === 'reservation' && r.subject_id
                         ? <a href="#" onClick={e => { e.preventDefault(); ui.openReservation(r.subject_id!) }}><b>{r.subject}</b></a>
-                        : r.subject_type === 'invoice' && r.subject_id ? <a href={`/facturas/${r.subject_id}`}><b>{r.subject}</b></a>
+                        : r.subject_type === 'invoice' && r.subject_id ? <a href={`/invoices/${r.subject_id}`}><b>{r.subject}</b></a>
                           : <b>{r.subject}</b>}</>}
                     </td>
                     <td>

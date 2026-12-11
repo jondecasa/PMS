@@ -46,8 +46,8 @@ export default function ProductsSettings({ data }: { data: ProductsData }) {
                 ) : (
                   <tr key={x.id} className={x.active ? '' : 'voided'}>
                     <td className="ord">
-                      <button className="icon-btn" disabled={i === 0} aria-label={t('Subir :name', { name: x.name })} onClick={() => router.patch(`/configuracion/productos/${x.id}/orden`, { direction: 'up' }, opts)}>▲</button>
-                      <button className="icon-btn" disabled={i === p.products.length - 1} aria-label={t('Bajar :name', { name: x.name })} onClick={() => router.patch(`/configuracion/productos/${x.id}/orden`, { direction: 'down' }, opts)}>▼</button>
+                      <button className="icon-btn" disabled={i === 0} aria-label={t('Subir :name', { name: x.name })} onClick={() => router.patch(`/settings/products/${x.id}/order`, { direction: 'up' }, opts)}>▲</button>
+                      <button className="icon-btn" disabled={i === p.products.length - 1} aria-label={t('Bajar :name', { name: x.name })} onClick={() => router.patch(`/settings/products/${x.id}/order`, { direction: 'down' }, opts)}>▼</button>
                     </td>
                     <td><div className="prod-cell">{x.image && <img src={x.image} alt="" className="prod-thumb" />}<span><b>{x.name}</b>{x.description && <><br /><small className="muted">{x.description}</small></>}</span></div></td>
                     <td>{CHARGE_CATEGORIES[x.category].label} <span className="muted small">· {t('IVA :rate %', { rate: x.vat_rate })}</span></td>
@@ -59,7 +59,7 @@ export default function ProductsSettings({ data }: { data: ProductsData }) {
                     </td>
                     <td className="num nowrap">
                       <button className="btn sm ghost" onClick={() => setEditing(x.id)}>{t('Editar')}</button>
-                      <button className="btn sm ghost" onClick={() => confirmThen(t('¿Borrar :name? Los cargos ya hechos no cambian.', { name: x.name }), { title: t('Borrar producto'), confirm: t('Borrar'), danger: true }, () => router.delete(`/configuracion/productos/${x.id}`, opts))}>{t('Borrar')}</button>
+                      <button className="btn sm ghost" onClick={() => confirmThen(t('¿Borrar :name? Los cargos ya hechos no cambian.', { name: x.name }), { title: t('Borrar producto'), confirm: t('Borrar'), danger: true }, () => router.delete(`/settings/products/${x.id}`, opts))}>{t('Borrar')}</button>
                     </td>
                   </tr>
                 ))}
@@ -83,13 +83,13 @@ function ProductForm({ product: x, propertyId, pricing, meals, onDone }: { produ
     if (!file || !x) return
     photo.setData('image', file)
     photo.transform(() => ({ image: file }))
-    photo.post(`/configuracion/productos/${x.id}/foto`, { ...opts, forceFormData: true })
+    photo.post(`/settings/products/${x.id}/photo`, { ...opts, forceFormData: true })
   }
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     f.transform(d => ({ ...d, price: String(d.price).replace(',', '.'), meal: d.meal || null }))
-    if (x) f.put(`/configuracion/productos/${x.id}`, { ...opts, onSuccess: onDone })
-    else f.post(`/configuracion/productos/${propertyId}`, { ...opts, onSuccess: onDone })
+    if (x) f.put(`/settings/products/${x.id}`, { ...opts, onSuccess: onDone })
+    else f.post(`/settings/products/${propertyId}`, { ...opts, onSuccess: onDone })
   }
   return (
     <form className="panel-form product-form" onSubmit={submit}>
@@ -133,7 +133,7 @@ function ProductForm({ product: x, propertyId, pricing, meals, onDone }: { produ
           {x ? (
             <span className="row gap wrap">
               <label className="btn ghost sm">{photo.processing ? t('Subiendo…') : x.image ? t('Cambiar foto') : t('Subir foto')}<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => upload(e.target.files?.[0])} /></label>
-              {x.image && <button type="button" className="btn ghost sm" onClick={() => router.delete(`/configuracion/productos/${x.id}/foto`, opts)}>{t('Quitar foto')}</button>}
+              {x.image && <button type="button" className="btn ghost sm" onClick={() => router.delete(`/settings/products/${x.id}/photo`, opts)}>{t('Quitar foto')}</button>}
               {photo.errors.image && <span className="err">{photo.errors.image}</span>}
             </span>
           ) : <small className="muted">{t('Guarda el producto para poder subir su foto.')}</small>}

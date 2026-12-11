@@ -33,7 +33,7 @@ class FolioChargesTest extends TestCase
 
     private function add(array $data): \Illuminate\Testing\TestResponse
     {
-        return $this->actingAs($this->a['user'])->post($this->url("/reservas/{$this->r->id}/cargos"), $data + [
+        return $this->actingAs($this->a['user'])->post($this->url("/reservations/{$this->r->id}/charges"), $data + [
             'category' => 'restauracion', 'concept' => 'Desayuno', 'quantity' => 1, 'unit_price' => 9,
         ]);
     }
@@ -53,7 +53,7 @@ class FolioChargesTest extends TestCase
         $this->assertSame($this->a['user']->id, $charge->created_by);
         $this->assertSame('18.00', $this->fresh()->extras);
 
-        $this->getJson($this->url("/reservas/{$this->r->id}"))
+        $this->getJson($this->url("/reservations/{$this->r->id}"))
             ->assertJsonPath('balance', number_format((float) $this->r->total + 18, 2, '.', ''))
             ->assertJsonPath('charges.0.author', 'Recepción');
     }
@@ -71,9 +71,9 @@ class FolioChargesTest extends TestCase
         $this->add(['concept' => 'Cena', 'unit_price' => 22]);
         $parking = $this->ctx()->run($this->a['tenant'], fn () => Charge::where('concept', 'Parking')->first());
 
-        $this->post($this->url("/cargos/{$parking->id}/anular"), ['reason' => ''])->assertSessionHasErrors('reason');
-        $this->post($this->url("/cargos/{$parking->id}/anular"), ['reason' => 'No usó el parking'])->assertSessionHas('success');
-        $this->post($this->url("/cargos/{$parking->id}/anular"), ['reason' => 'Otra vez'])->assertSessionHas('error');
+        $this->post($this->url("/charges/{$parking->id}/void"), ['reason' => ''])->assertSessionHasErrors('reason');
+        $this->post($this->url("/charges/{$parking->id}/void"), ['reason' => 'No usó el parking'])->assertSessionHas('success');
+        $this->post($this->url("/charges/{$parking->id}/void"), ['reason' => 'Otra vez'])->assertSessionHas('error');
 
         $this->ctx()->run($this->a['tenant'], function () use ($parking) {
             $this->assertSame(2, Charge::count()); // sigue existiendo
@@ -87,7 +87,7 @@ class FolioChargesTest extends TestCase
 
     public function test_el_check_out_exige_pagar_tambien_los_extras(): void
     {
-        $this->actingAs($this->a['user'])->post($this->url("/reservas/{$this->r->id}/checkin"), [
+        $this->actingAs($this->a['user'])->post($this->url("/reservations/{$this->r->id}/checkin"), [
             'guests' => [[
                 'first_name' => 'Pierre', 'last_name' => 'Lefèvre', 'document_type' => 'PASAPORTE', 'document_number' => '19AB12345',
                 'nationality' => 'FR', 'birth_date' => '1980-05-02', 'sex' => 'M',
@@ -97,9 +97,9 @@ class FolioChargesTest extends TestCase
         ])->assertSessionHas('checked_in');
         $this->add(['concept' => 'Cena', 'unit_price' => 22]);
 
-        $this->post($this->url("/reservas/{$this->r->id}/checkout"))->assertSessionHas('error');
-        $this->post($this->url("/reservas/{$this->r->id}/cobro"), ['amount' => 22]);
-        $this->post($this->url("/reservas/{$this->r->id}/checkout"))->assertSessionHas('success');
+        $this->post($this->url("/reservations/{$this->r->id}/checkout"))->assertSessionHas('error');
+        $this->post($this->url("/reservations/{$this->r->id}/payment"), ['amount' => 22]);
+        $this->post($this->url("/reservations/{$this->r->id}/checkout"))->assertSessionHas('success');
     }
 
     public function test_con_el_folio_cerrado_no_se_cargan_ni_anulan_extras(): void
@@ -109,7 +109,7 @@ class FolioChargesTest extends TestCase
         $charge = $this->ctx()->run($this->a['tenant'], fn () => Charge::first());
 
         $this->add(['concept' => 'Desayuno'])->assertSessionHas('error');
-        $this->post($this->url("/cargos/{$charge->id}/anular"), ['reason' => 'Error'])->assertSessionHas('error');
+        $this->post($this->url("/charges/{$charge->id}/void"), ['reason' => 'Error'])->assertSessionHas('error');
         $this->assertSame('22.00', $this->fresh()->extras);
     }
 
@@ -125,10 +125,10 @@ class FolioChargesTest extends TestCase
         $charge = $this->ctx()->run($this->a['tenant'], fn () => Charge::first());
         $b = $this->makeTenantWithData('b');
 
-        $this->actingAs($b['user'])->post($this->url("/reservas/{$this->r->id}/cargos", 'b'), [
+        $this->actingAs($b['user'])->post($this->url("/reservations/{$this->r->id}/charges", 'b'), [
             'category' => 'otros', 'concept' => 'Intruso', 'quantity' => 1, 'unit_price' => 1,
         ])->assertNotFound();
-        $this->actingAs($b['user'])->post($this->url("/cargos/{$charge->id}/anular", 'b'), ['reason' => 'Intruso'])->assertNotFound();
+        $this->actingAs($b['user'])->post($this->url("/charges/{$charge->id}/void", 'b'), ['reason' => 'Intruso'])->assertNotFound();
 
         $this->assertSame('22.00', $this->fresh()->extras);
     }

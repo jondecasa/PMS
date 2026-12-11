@@ -107,12 +107,12 @@ class HousekeepingStayoversTest extends TestCase
         $p = $this->a['property'];
         $data = ['name' => $p->name, 'type' => 'hotel', 'legal_entity_id' => $p->legal_entity_id];
 
-        $this->actingAs($this->a['user'])->put("http://a.pms.test/configuracion/alojamientos/{$p->id}", $data + ['auto_inspect_stayovers' => false])
+        $this->actingAs($this->a['user'])->put("http://a.pms.test/settings/properties/{$p->id}", $data + ['auto_inspect_stayovers' => false])
             ->assertSessionHasNoErrors();
         $this->assertFalse($this->in(fn () => $p->fresh()->auto_inspect_stayovers));
 
-        $this->put("http://a.pms.test/configuracion/alojamientos/{$p->id}", $data + ['auto_inspect_stayovers' => true]);
+        $this->put("http://a.pms.test/settings/properties/{$p->id}", $data + ['auto_inspect_stayovers' => true]);
         $this->assertTrue($this->in(fn () => $p->fresh()->auto_inspect_stayovers));
-        $this->get('http://a.pms.test/configuracion')->assertInertia(fn ($pg) => $pg->where('properties.0.auto_inspect_stayovers', true));
+        $this->get('http://a.pms.test/settings')->assertInertia(fn ($pg) => $pg->where('properties.0.auto_inspect_stayovers', true));
     }
 }

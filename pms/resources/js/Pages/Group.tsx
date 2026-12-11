@@ -39,7 +39,7 @@ export default function Group({ group: g, rooms, summary, invoices, payment_meth
   return (
     <Layout title={g.name}>
       <section className="settings wide group-page">
-        <p><Link href="/grupos" className="small">← {t('Grupos')}</Link></p>
+        <p><Link href="/groups" className="small">← {t('Grupos')}</Link></p>
         <header className="group-head">
           <div>
             <span className="group-tag">{t('Grupo')} {g.code}</span>
@@ -48,7 +48,7 @@ export default function Group({ group: g, rooms, summary, invoices, payment_meth
               {g.property.name}{g.arrival && g.departure ? ` · ${fmtDay(fromIso(g.arrival))} → ${fmtDay(fromIso(g.departure))} · ${tn(g.nights ?? 0, ':n noche', ':n noches')}` : ''}
             </p>
             <p className="small">{t('Paga')}: <b>{g.contact_name}</b>{[g.contact_email, g.contact_phone].filter(Boolean).length ? ` · ${[g.contact_email, g.contact_phone].filter(Boolean).join(' · ')}` : ''}
-              {g.customer_id && <> · <Link href={`/clientes?c=${g.customer_id}`}>{t('Ficha de cliente')}</Link></>}</p>
+              {g.customer_id && <> · <Link href={`/customers?c=${g.customer_id}`}>{t('Ficha de cliente')}</Link></>}</p>
             {g.notes && <p className="small note">{g.notes}</p>}
           </div>
           <div className="kpis-mini group-kpis">
@@ -62,7 +62,7 @@ export default function Group({ group: g, rooms, summary, invoices, payment_meth
         <div className="row between wrap gap">
           <h3>{t('Rooming list')}</h3>
           <span className="row gap">
-            <a className="btn ghost sm" href={`/grupos/${g.id}/rooming.csv`}>{t('Descargar CSV')}</a>
+            <a className="btn ghost sm" href={`/groups/${g.id}/rooming.csv`}>{t('Descargar CSV')}</a>
             <button className="btn ghost sm" onClick={() => window.print()}>{t('Imprimir')}</button>
           </span>
         </div>
@@ -89,7 +89,7 @@ export default function Group({ group: g, rooms, summary, invoices, payment_meth
         </table>
         {can('reservations.manage') && (
           <div className="row gap wrap">
-            <button className="btn primary sm" disabled={!dirty} onClick={() => router.put(`/grupos/${g.id}/rooming`, { names }, opts)}>{t('Guardar rooming list')}</button>
+            <button className="btn primary sm" disabled={!dirty} onClick={() => router.put(`/groups/${g.id}/rooming`, { names }, opts)}>{t('Guardar rooming list')}</button>
             <AddRoom group={g} />
           </div>
         )}
@@ -100,13 +100,13 @@ export default function Group({ group: g, rooms, summary, invoices, payment_meth
           {invoices.length > 0 && (
             <div className="card">
               <h3>{t('Facturas')}</h3>
-              {invoices.map(i => <p key={i.id}><Link href={`/facturas/${i.id}`}><b>{i.number}</b></Link> · {eur(i.total)}{i.status !== 'issued' ? ` · ${t('rectificada o anulada')}` : ''}</p>)}
+              {invoices.map(i => <p key={i.id}><Link href={`/invoices/${i.id}`}><b>{i.number}</b></Link> · {eur(i.total)}{i.status !== 'issued' ? ` · ${t('rectificada o anulada')}` : ''}</p>)}
             </div>
           )}
         </div>
 
         {can('reservations.manage') && canCancel && (
-          <p><button className="btn ghost sm danger-text" onClick={() => confirmThen(t('¿Cancelar todas las habitaciones confirmadas del grupo :name?', { name: g.name }), { title: t('Cancelar el grupo'), confirm: t('Cancelar el grupo'), cancel: t('No, volver'), danger: true }, () => router.post(`/grupos/${g.id}/cancelar`, {}, opts))}>{t('Cancelar el grupo')}</button></p>
+          <p><button className="btn ghost sm danger-text" onClick={() => confirmThen(t('¿Cancelar todas las habitaciones confirmadas del grupo :name?', { name: g.name }), { title: t('Cancelar el grupo'), confirm: t('Cancelar el grupo'), cancel: t('No, volver'), danger: true }, () => router.post(`/groups/${g.id}/cancel`, {}, opts))}>{t('Cancelar el grupo')}</button></p>
         )}
       </section>
       {open && <ReservationDialog id={open} onClose={() => { setOpen(null); router.reload({ only: ['rooms', 'summary', 'invoices'] }) }} />}
@@ -117,7 +117,7 @@ export default function Group({ group: g, rooms, summary, invoices, payment_meth
 function PayForm({ groupId, pending, methods }: { groupId: string; pending: number; methods: Record<string, string> }) {
   const f = useForm({ amount: pending.toFixed(2), method: Object.keys(methods)[0] ?? 'cash' })
   return (
-    <form className="card pay-group" onSubmit={e => { e.preventDefault(); f.transform(d => ({ ...d, amount: d.amount.replace(',', '.') })); f.post(`/grupos/${groupId}/cobro`, opts) }}>
+    <form className="card pay-group" onSubmit={e => { e.preventDefault(); f.transform(d => ({ ...d, amount: d.amount.replace(',', '.') })); f.post(`/groups/${groupId}/payment`, opts) }}>
       <h3>{t('Cobrar al grupo')}</h3>
       <p className="small muted">{t('Se reparte entre las habitaciones con saldo pendiente. En la caja queda un cobro por habitación.')}</p>
       <div className="row gap wrap">
@@ -136,7 +136,7 @@ function PayForm({ groupId, pending, methods }: { groupId: string; pending: numb
 function InvoiceForm({ g, total }: { g: Props['group']; total: number }) {
   const f = useForm({ type: total > 3000 ? 'F1' : 'F2', customer_name: g.contact_name, customer_tax_id: '', customer_address: '', customer_country: 'ES' })
   return (
-    <form className="card invoice-group" onSubmit={e => { e.preventDefault(); f.post(`/grupos/${g.id}/facturar`, opts) }}>
+    <form className="card invoice-group" onSubmit={e => { e.preventDefault(); f.post(`/groups/${g.id}/invoice`, opts) }}>
       <h3>{t('Factura del grupo')}</h3>
       <p className="small muted">{t('Una sola factura con todas las habitaciones y sus extras, a nombre de quien paga.')}</p>
       <div className="seg">
@@ -164,12 +164,12 @@ function AddRoom({ group: g }: { group: Props['group'] }) {
   const show = () => {
     setOpen(true)
     if (!g.arrival || !g.departure) return
-    getJson<NonNullable<typeof free>>(`/grupos/disponibles?${new URLSearchParams({ property_id: g.property.id, arrival: g.arrival, departure: g.departure })}`)
+    getJson<NonNullable<typeof free>>(`/groups/available?${new URLSearchParams({ property_id: g.property.id, arrival: g.arrival, departure: g.departure })}`)
       .then(r => { setFree(r); f.setData('unit_id', r[0]?.id ?? '') }).catch(() => setFree([]))
   }
   if (!open) return <button className="btn ghost sm" onClick={show}>{t('Añadir habitación')}</button>
   return (
-    <form className="row gap wrap add-room" onSubmit={e => { e.preventDefault(); f.post(`/grupos/${g.id}/habitaciones`, { ...opts, onSuccess: () => setOpen(false) }) }}>
+    <form className="row gap wrap add-room" onSubmit={e => { e.preventDefault(); f.post(`/groups/${g.id}/rooms`, { ...opts, onSuccess: () => setOpen(false) }) }}>
       {free === null ? <span className="muted small">{t('Cargando…')}</span> : free.length === 0 ? <span className="muted small">{t('No hay unidades libres en esas fechas.')}</span> : (
         <>
           <select value={f.data.unit_id} onChange={e => f.setData('unit_id', e.target.value)} aria-label={t('Unidad')}>

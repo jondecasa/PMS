@@ -52,8 +52,8 @@ export default function Tariffs(props: Props) {
   }
   const factor = 1 + (+f.data.percent || 0) / 100
   const editable = isBase || f.data.own_prices
-  const submit = (e: React.FormEvent) => { e.preventDefault(); f.put('/configuracion/precios/tarifas', formOpts) }
-  const href = (code: string) => `/configuracion/precios/tarifas?property=${property.id}&tariff=${code}`
+  const submit = (e: React.FormEvent) => { e.preventDefault(); f.put('/settings/prices/rates', formOpts) }
+  const href = (code: string) => `/settings/prices/rates?property=${property.id}&tariff=${code}`
 
   return (
     <Layout title={t('Tarifas')}>
@@ -93,7 +93,7 @@ export default function Tariffs(props: Props) {
         )}
 
         {seasons.length === 0 ? (
-          <p className="muted">{t('Todavía no hay temporadas: se cobra el precio base de cada tipología todo el año.')} <Link href={`/configuracion/precios?property=${property.id}`}>{t('Crear temporadas')}</Link></p>
+          <p className="muted">{t('Todavía no hay temporadas: se cobra el precio base de cada tipología todo el año.')} <Link href={`/settings/prices?property=${property.id}`}>{t('Crear temporadas')}</Link></p>
         ) : types.length === 0 ? (
           <p className="muted">{t('Este alojamiento no tiene unidades.')}</p>
         ) : (

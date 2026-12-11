@@ -37,10 +37,10 @@ export default function Housekeeping({ today, day, units, log }: { today: string
   const priority = (u: U) => (u.arrival_today && u.housekeeping_status !== 'clean' ? 0 : 1) * 10 + ORDER[u.housekeeping_status]
   const groups = [...units].sort((a, b) => priority(a) - priority(b))
     .reduce<Record<string, U[]>>((acc, u) => ((acc[u.property] ??= []).push(u), acc), {})
-  const goDay = (fecha: string) => router.get('/limpieza', fecha && fecha !== today ? { fecha } : {}, { preserveScroll: true, preserveState: true, only: ['log', 'day'] })
+  const goDay = (fecha: string) => router.get('/housekeeping', fecha && fecha !== today ? { date: fecha } : {}, { preserveScroll: true, preserveState: true, only: ['log', 'day'] })
 
   return (
-    <Layout title={t('Limpieza')} actions={<div className="row gap"><p className="muted">{fmtDay(fromIso(today))} · {pending.length} {t('por preparar')}</p><Link href="/limpieza/parte" className="btn primary">{t('Parte del día')}</Link></div>}>
+    <Layout title={t('Limpieza')} actions={<div className="row gap"><p className="muted">{fmtDay(fromIso(today))} · {pending.length} {t('por preparar')}</p><Link href="/housekeeping/report" className="btn primary">{t('Parte del día')}</Link></div>}>
       <section className="hk board">
         {Object.entries(groups).map(([property, list]) => (
           <div key={property} className="hk-group">
@@ -50,7 +50,7 @@ export default function Housekeeping({ today, day, units, log }: { today: string
                 <button
                   key={u.id}
                   className={`hk-tile ${u.housekeeping_status}`}
-                  onClick={() => router.patch(`/unidades/${u.id}/limpieza`, { status: NEXT[u.housekeeping_status] }, { preserveScroll: true, preserveState: true })}
+                  onClick={() => router.patch(`/units/${u.id}/housekeeping`, { status: NEXT[u.housekeeping_status] }, { preserveScroll: true, preserveState: true })}
                   aria-label={t(':name: :status. Pulsa para pasar a :next', { name: u.name, status: HK_LABEL[u.housekeeping_status], next: HK_LABEL[NEXT[u.housekeeping_status]] })}
                 >
                   <b>{u.name}</b>

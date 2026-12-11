@@ -27,7 +27,7 @@ class GuestPaymentController extends Controller
         ]);
 
         [$payment, $token] = $this->payments->createLink($reservation, (string) $data['amount'], $data['kind'], $request->user()->id);
-        $link = url("/pago/{$token}");
+        $link = url("/pay/{$token}");
 
         if ($request->boolean('send')) {
             if (! $reservation->holder_email) {

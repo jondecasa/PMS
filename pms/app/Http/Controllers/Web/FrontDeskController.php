@@ -431,7 +431,7 @@ class FrontDeskController extends Controller
             ->get(['unit_id', 'to_status', 'source', 'user_name', 'created_at'])->unique('unit_id')->keyBy('unit_id');
 
         // Registro del día elegido.
-        $day = $request->date('fecha')?->toDateString() ?? $today;
+        $day = $request->date('date')?->toDateString() ?? $today;
         $log = HousekeepingLog::with('unit:id,name')->whereIn('property_id', $ids)
             ->whereBetween('created_at', [$day.' 00:00:00', $day.' 23:59:59'])
             ->orderByDesc('created_at')->limit(500)->get()

@@ -71,7 +71,7 @@ class TicketBaiTest extends TestCase
 
     private function invoice(Reservation $r, array $data = ['type' => 'F2'])
     {
-        return $this->actingAs($this->a['user'])->post($this->url("/reservas/{$r->id}/facturar"), $data);
+        return $this->actingAs($this->a['user'])->post($this->url("/reservations/{$r->id}/invoice"), $data);
     }
 
     private static function xp(string $xml): DOMXPath
@@ -198,7 +198,7 @@ class TicketBaiTest extends TestCase
         $this->invoice($this->a['reservation']);
         $original = $this->as(fn () => Invoice::firstOrFail());
 
-        $this->actingAs($this->a['user'])->post($this->url("/facturas/{$original->id}/rectificar"), ['reason' => 'Precio mal aplicado'])->assertRedirect();
+        $this->actingAs($this->a['user'])->post($this->url("/invoices/{$original->id}/rectify"), ['reason' => 'Precio mal aplicado'])->assertRedirect();
         $this->as(function () use ($original) {
             $rect = Invoice::where('type', 'R5')->firstOrFail();
             $xp = self::xp($rect->tbaiAlta->xml);
@@ -212,7 +212,7 @@ class TicketBaiTest extends TestCase
         // Anulación de una factura emitida por error.
         $this->invoice($this->reservation());
         $wrong = $this->as(fn () => Invoice::where('type', 'F2')->where('status', 'issued')->latest('created_at')->firstOrFail());
-        $this->actingAs($this->a['user'])->post($this->url("/facturas/{$wrong->id}/anular"), ['reason' => 'Emitida por error'])->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->post($this->url("/invoices/{$wrong->id}/void"), ['reason' => 'Emitida por error'])->assertSessionHas('success');
 
         $this->as(function () use ($wrong) {
             $an = TicketBaiRecord::where('kind', 'anulacion')->sole();
@@ -295,14 +295,14 @@ class TicketBaiTest extends TestCase
         $entity = $this->as(fn () => LegalEntity::firstOrFail());
         $this->actingAs($this->a['user']);
 
-        $this->put($this->url("/configuracion/sociedades/{$entity->id}/fiscal"), ['tax_system' => 'ticketbai'])->assertSessionHasErrors('tbai_territory');
-        $this->put($this->url("/configuracion/sociedades/{$entity->id}/fiscal"), ['tax_system' => 'ticketbai', 'tbai_territory' => 'araba'])->assertSessionHas('success');
+        $this->put($this->url("/settings/companies/{$entity->id}/tax"), ['tax_system' => 'ticketbai'])->assertSessionHasErrors('tbai_territory');
+        $this->put($this->url("/settings/companies/{$entity->id}/tax"), ['tax_system' => 'ticketbai', 'tbai_territory' => 'araba'])->assertSessionHas('success');
 
         // Certificado: contraseña mal, luego bien.
         ['p12' => $p12, 'password' => $pw] = Certificate::selfSigned('Sociedad A SL', 'B20000001');
         $file = fn () => UploadedFile::fake()->createWithContent('firma.p12', $p12);
-        $this->post($this->url("/configuracion/sociedades/{$entity->id}/certificado"), ['certificate' => $file(), 'password' => 'mal'])->assertSessionHasErrors('certificate');
-        $this->post($this->url("/configuracion/sociedades/{$entity->id}/certificado"), ['certificate' => $file(), 'password' => $pw])->assertSessionHas('success');
+        $this->post($this->url("/settings/companies/{$entity->id}/certificate"), ['certificate' => $file(), 'password' => 'mal'])->assertSessionHasErrors('certificate');
+        $this->post($this->url("/settings/companies/{$entity->id}/certificate"), ['certificate' => $file(), 'password' => $pw])->assertSessionHas('success');
 
         $this->as(function () use ($entity, $pw) {
             $e = $entity->fresh();
@@ -313,7 +313,7 @@ class TicketBaiTest extends TestCase
         });
 
         // El certificado no sale hacia el navegador.
-        $this->get($this->url('/configuracion'))->assertInertia(fn (Assert $p) => $p
+        $this->get($this->url('/settings'))->assertInertia(fn (Assert $p) => $p
             ->where('entities.0.tax_system', 'ticketbai')
             ->where('entities.0.tbai_territory', 'araba')
             ->missing('entities.0.tbai_certificate')
@@ -322,12 +322,12 @@ class TicketBaiTest extends TestCase
 
         // Con facturas emitidas ya no se cambia de sistema.
         $this->invoice($this->a['reservation'])->assertSessionHas('invoice');
-        $this->put($this->url("/configuracion/sociedades/{$entity->id}/fiscal"), ['tax_system' => 'verifactu'])->assertSessionHasErrors('tax_system');
+        $this->put($this->url("/settings/companies/{$entity->id}/tax"), ['tax_system' => 'verifactu'])->assertSessionHasErrors('tax_system');
 
         // Certificado de pruebas: solo en modo simulado.
-        $this->post($this->url("/configuracion/sociedades/{$entity->id}/certificado-pruebas"))->assertSessionHas('success');
+        $this->post($this->url("/settings/companies/{$entity->id}/test-certificate"))->assertSessionHas('success');
         config(['ticketbai.mode' => 'pruebas']);
-        $this->post($this->url("/configuracion/sociedades/{$entity->id}/certificado-pruebas"))->assertForbidden();
+        $this->post($this->url("/settings/companies/{$entity->id}/test-certificate"))->assertForbidden();
     }
 
     public function test_la_vista_de_factura_muestra_el_qr_ticketbai(): void
@@ -336,7 +336,7 @@ class TicketBaiTest extends TestCase
         $this->invoice($this->a['reservation']);
         $inv = $this->as(fn () => Invoice::firstOrFail());
 
-        $this->get($this->url("/facturas/{$inv->id}"))->assertInertia(fn (Assert $p) => $p
+        $this->get($this->url("/invoices/{$inv->id}"))->assertInertia(fn (Assert $p) => $p
             ->component('InvoiceView')
             ->where('qr_url', '')
             ->where('tbai.territory', 'gipuzkoa')
@@ -344,7 +344,7 @@ class TicketBaiTest extends TestCase
             ->where('tbai.qr_svg', fn ($svg) => str_contains($svg, '<svg'))
             ->has('tbai.records', 1));
 
-        $this->get($this->url('/facturas'))->assertInertia(fn (Assert $p) => $p
+        $this->get($this->url('/invoices'))->assertInertia(fn (Assert $p) => $p
             ->where('invoices.0.issue_date', now()->toDateString()) // fecha tal cual, sin pasar por UTC
             ->where('chains.0.system', 'ticketbai')
             ->where('chains.0.records', 1)

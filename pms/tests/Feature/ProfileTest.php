@@ -28,7 +28,7 @@ class ProfileTest extends TestCase
 
     public function test_muestra_el_perfil_con_el_idioma_actual(): void
     {
-        $this->actingAs($this->a['user'])->get($this->url('/perfil'))->assertOk()
+        $this->actingAs($this->a['user'])->get($this->url('/profile'))->assertOk()
             ->assertInertia(fn ($p) => $p->component('Profile')
                 ->where('profile.email', $this->a['user']->email)
                 ->where('profile.locale', 'es')
@@ -38,34 +38,34 @@ class ProfileTest extends TestCase
     public function test_guarda_nombre_e_idioma_y_se_aplica_en_adelante(): void
     {
         $this->actingAs($this->a['user'])
-            ->put($this->url('/perfil'), ['name' => 'Ane Recepción', 'locale' => 'en'])
+            ->put($this->url('/profile'), ['name' => 'Ane Recepción', 'locale' => 'en'])
             ->assertRedirect()->assertSessionHas('success', 'Profile saved.');
 
         $u = $this->fresh();
         $this->assertSame('Ane Recepción', $u->name);
         $this->assertSame('en', $u->locale);
-        $this->get($this->url('/hoy'))->assertInertia(fn ($p) => $p->where('locale', 'en'));
+        $this->get($this->url('/today'))->assertInertia(fn ($p) => $p->where('locale', 'en'));
 
-        $this->put($this->url('/perfil'), ['name' => '', 'locale' => 'de'])->assertSessionHasErrors(['name', 'locale']);
+        $this->put($this->url('/profile'), ['name' => '', 'locale' => 'de'])->assertSessionHasErrors(['name', 'locale']);
     }
 
     public function test_cambia_la_contrasena_solo_con_la_actual(): void
     {
         $this->actingAs($this->a['user']);
 
-        $this->put($this->url('/perfil/contrasena'), [
+        $this->put($this->url('/profile/password'), [
             'current_password' => 'mal', 'password' => 'nueva-clave-123', 'password_confirmation' => 'nueva-clave-123',
         ])->assertSessionHasErrors(['current_password' => 'La contraseña actual no es correcta.']);
 
-        $this->put($this->url('/perfil/contrasena'), [
+        $this->put($this->url('/profile/password'), [
             'current_password' => 'secret-pass', 'password' => 'secret-pass', 'password_confirmation' => 'secret-pass',
         ])->assertSessionHasErrors(['password' => 'La nueva contraseña tiene que ser distinta de la actual.']);
 
-        $this->put($this->url('/perfil/contrasena'), [
+        $this->put($this->url('/profile/password'), [
             'current_password' => 'secret-pass', 'password' => 'nueva-clave-123', 'password_confirmation' => 'otra',
         ])->assertSessionHasErrors('password');
 
-        $this->put($this->url('/perfil/contrasena'), [
+        $this->put($this->url('/profile/password'), [
             'current_password' => 'secret-pass', 'password' => 'nueva-clave-123', 'password_confirmation' => 'nueva-clave-123',
         ])->assertSessionHasNoErrors()->assertSessionHas('success', 'Contraseña cambiada.');
 
@@ -74,8 +74,8 @@ class ProfileTest extends TestCase
 
     public function test_sin_sesion_no_hay_perfil(): void
     {
-        $this->get($this->url('/perfil'))->assertRedirect();
-        $this->put($this->url('/perfil'), ['name' => 'X', 'locale' => 'en'])->assertRedirect();
+        $this->get($this->url('/profile'))->assertRedirect();
+        $this->put($this->url('/profile'), ['name' => 'X', 'locale' => 'en'])->assertRedirect();
     }
 
     public function test_el_administrador_fija_o_quita_el_idioma_de_un_miembro_del_equipo(): void
@@ -83,14 +83,14 @@ class ProfileTest extends TestCase
         $this->actingAs($this->a['user']);
         $base = ['name' => 'Mikel', 'email' => 'mikel@a.test', 'password' => 'una-clave-larga', 'role' => 'recepcion', 'all_properties' => true];
 
-        $this->post($this->url('/configuracion/equipo'), $base + ['locale' => 'en'])->assertSessionHasNoErrors();
+        $this->post($this->url('/settings/team'), $base + ['locale' => 'en'])->assertSessionHasNoErrors();
         $mikel = $this->ctx()->run($this->a['tenant'], fn () => \App\Models\User::where('email', 'mikel@a.test')->firstOrFail());
         $this->assertSame('en', $mikel->locale);
 
         // «El de su navegador»: vuelve a null.
-        $this->put($this->url("/configuracion/equipo/{$mikel->id}"), ['password' => '', 'locale' => ''] + $base)->assertSessionHasNoErrors();
+        $this->put($this->url("/settings/team/{$mikel->id}"), ['password' => '', 'locale' => ''] + $base)->assertSessionHasNoErrors();
         $this->assertNull($this->ctx()->run($this->a['tenant'], fn () => $mikel->fresh()->locale));
 
-        $this->post($this->url('/configuracion/equipo'), ['email' => 'otro@a.test', 'locale' => 'xx'] + $base)->assertSessionHasErrors('locale');
+        $this->post($this->url('/settings/team'), ['email' => 'otro@a.test', 'locale' => 'xx'] + $base)->assertSessionHasErrors('locale');
     }
 }

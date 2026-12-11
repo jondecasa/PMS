@@ -45,11 +45,11 @@ class HousekeepingLogTest extends TestCase
         $this->actingAs($this->maid);
 
         Carbon::setTestNow('2027-03-04 09:15:00');
-        $this->patch($this->url("/unidades/{$unit->id}/limpieza"), ['status' => 'dirty'])->assertRedirect();
+        $this->patch($this->url("/units/{$unit->id}/housekeeping"), ['status' => 'dirty'])->assertRedirect();
         Carbon::setTestNow('2027-03-04 10:40:00');
-        $this->patch($this->url("/unidades/{$unit->id}/limpieza"), ['status' => 'inspect']);
+        $this->patch($this->url("/units/{$unit->id}/housekeeping"), ['status' => 'inspect']);
         Carbon::setTestNow('2027-03-04 11:05:00');
-        $this->patch($this->url("/unidades/{$unit->id}/limpieza"), ['status' => 'clean']);
+        $this->patch($this->url("/units/{$unit->id}/housekeeping"), ['status' => 'clean']);
 
         $logs = $this->logs();
         $this->assertSame([['clean', 'dirty'], ['dirty', 'inspect'], ['inspect', 'clean']], $logs->map(fn ($l) => [$l->from_status, $l->to_status])->all());
@@ -57,7 +57,7 @@ class HousekeepingLogTest extends TestCase
         $this->assertSame('2027-03-04 11:05', $logs->last()->created_at->format('Y-m-d H:i'));
 
         // El tablero muestra el último cambio de la unidad y el registro del día.
-        $this->get($this->url('/limpieza'))->assertOk()->assertInertia(fn ($p) => $p
+        $this->get($this->url('/housekeeping'))->assertOk()->assertInertia(fn ($p) => $p
             ->where('day', '2027-03-04')
             ->has('log', 3)
             ->where('log.0.unit', 'A1')
@@ -66,7 +66,7 @@ class HousekeepingLogTest extends TestCase
             ->where('units.0.last_change.user', 'Rosa Limpieza'));
 
         // Otro día: el registro de ese día (vacío).
-        $this->get($this->url('/limpieza?fecha=2027-03-03'))->assertInertia(fn ($p) => $p->where('day', '2027-03-03')->has('log', 0));
+        $this->get($this->url('/housekeeping?date=2027-03-03'))->assertInertia(fn ($p) => $p->where('day', '2027-03-03')->has('log', 0));
     }
 
     public function test_la_salida_del_huesped_deja_la_unidad_por_limpiar_en_el_registro(): void
@@ -74,7 +74,7 @@ class HousekeepingLogTest extends TestCase
         $r = $this->a['reservation'];
         $this->ctx()->run($this->a['tenant'], fn () => $r->forceFill(['status' => Reservation::CHECKED_IN, 'paid' => $r->total])->save());
 
-        $this->actingAs($this->a['user'])->post($this->url("/reservas/{$r->id}/checkout"))->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->post($this->url("/reservations/{$r->id}/checkout"))->assertSessionHas('success');
 
         $log = $this->logs()->sole();
         $this->assertSame('checkout', $log->source);
@@ -85,9 +85,9 @@ class HousekeepingLogTest extends TestCase
     public function test_el_registro_no_se_ve_desde_otro_cliente(): void
     {
         $b = $this->makeTenantWithData('b');
-        $this->actingAs($this->maid)->patch($this->url("/unidades/{$this->a['units'][0]->id}/limpieza"), ['status' => 'dirty']);
+        $this->actingAs($this->maid)->patch($this->url("/units/{$this->a['units'][0]->id}/housekeeping"), ['status' => 'dirty']);
 
-        $this->actingAs($b['user'])->get($this->url('/limpieza', 'b'))->assertInertia(fn ($p) => $p->has('log', 0));
+        $this->actingAs($b['user'])->get($this->url('/housekeeping', 'b'))->assertInertia(fn ($p) => $p->has('log', 0));
         $this->assertSame(0, $this->ctx()->run($b['tenant'], fn () => HousekeepingLog::count()));
     }
 }

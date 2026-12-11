@@ -21,8 +21,8 @@ export default function Groups({ groups, past }: { groups: Row[]; past: boolean 
       <section className="settings wide">
         <div className="row between wrap gap">
           <div className="seg" role="group">
-            <Link href="/grupos" className={`btn ghost sm ${!past ? 'on' : ''}`}>{t('Próximos y en casa')}</Link>
-            <Link href="/grupos?pasados=1" className={`btn ghost sm ${past ? 'on' : ''}`}>{t('Pasados')}</Link>
+            <Link href="/groups" className={`btn ghost sm ${!past ? 'on' : ''}`}>{t('Próximos y en casa')}</Link>
+            <Link href="/groups?pasados=1" className={`btn ghost sm ${past ? 'on' : ''}`}>{t('Pasados')}</Link>
           </div>
           {can('reservations.manage') && <button className="btn primary" onClick={() => setAdding(true)}>{t('Nuevo grupo')}</button>}
         </div>
@@ -35,7 +35,7 @@ export default function Groups({ groups, past }: { groups: Row[]; past: boolean 
             <tbody>
               {groups.map(g => (
                 <tr key={g.id}>
-                  <td><Link href={`/grupos/${g.id}`}><b>{g.name}</b></Link><br /><small className="muted">{g.code} · {g.contact}{g.property ? ` · ${g.property}` : ''}</small></td>
+                  <td><Link href={`/groups/${g.id}`}><b>{g.name}</b></Link><br /><small className="muted">{g.code} · {g.contact}{g.property ? ` · ${g.property}` : ''}</small></td>
                   <td>{fmtDay(fromIso(g.arrival))} → {fmtDay(fromIso(g.departure))}</td>
                   <td className="num">{g.rooms}</td>
                   <td className="num">{eur(g.total)}</td>

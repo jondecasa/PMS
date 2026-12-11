@@ -37,7 +37,7 @@ class TouristTaxTest extends TestCase
 
     private function configure(array $tax): void
     {
-        $this->put($this->url('/configuracion/tasa-turistica/'.$this->a['property']->id), $tax + [
+        $this->put($this->url('/settings/tourist-tax/'.$this->a['property']->id), $tax + [
             'enabled' => true, 'region' => 'cataluna', 'rate' => '1.50', 'max_nights' => 7, 'exempt_under' => 17,
             'long_from' => null, 'long_percent' => 0, 'low_months' => [], 'low_percent' => 0, 'concept' => 'Impuesto sobre estancias turísticas',
         ])->assertSessionHas('success');
@@ -69,9 +69,9 @@ class TouristTaxTest extends TestCase
     public function test_sin_configurar_no_hay_tasa(): void
     {
         $r = $this->stay(3);
-        $this->post($this->url("/reservas/{$r->id}/tasa-turistica"))->assertSessionHas('success');
+        $this->post($this->url("/reservations/{$r->id}/tourist-tax"))->assertSessionHas('success');
         $this->assertNull($this->taxCharge($r));
-        $this->getJson($this->url("/reservas/{$r->id}"))->assertJsonPath('tourist_tax', null);
+        $this->getJson($this->url("/reservations/{$r->id}"))->assertJsonPath('tourist_tax', null);
     }
 
     public function test_cataluna_tope_de_noches_y_menores_exentos_por_su_edad(): void
@@ -79,9 +79,9 @@ class TouristTaxTest extends TestCase
         $this->configure([]);
         // 9 noches, pero solo pagan 7. Dos adultos y una niña de 10 años (exenta: menor de 17).
         $r = $this->stay(9, 2, 1);
-        $this->getJson($this->url("/reservas/{$r->id}"))->assertJsonPath('tourist_tax.amount', '21.00')->assertJsonPath('tourist_tax.charged', false);
+        $this->getJson($this->url("/reservations/{$r->id}"))->assertJsonPath('tourist_tax.amount', '21.00')->assertJsonPath('tourist_tax.charged', false);
 
-        $this->post($this->url("/reservas/{$r->id}/checkin"), [
+        $this->post($this->url("/reservations/{$r->id}/checkin"), [
             'guests' => [$this->guest('Ana', '1980-05-02'), $this->guest('Luis', '1979-01-10'), $this->guest('Eva', '2016-07-01') + ['kinship' => 'HJ']],
             'signed' => true, 'payment' => 'card',
         ])->assertSessionHas('checked_in');
@@ -92,11 +92,11 @@ class TouristTaxTest extends TestCase
         $this->assertStringContainsString('2 personas × 7 noches', $c->concept);
 
         // Recalcular sin cambios no duplica.
-        $this->post($this->url("/reservas/{$r->id}/tasa-turistica"));
+        $this->post($this->url("/reservations/{$r->id}/tourist-tax"));
         $this->assertSame(1, $this->in(fn () => Charge::where('category', TouristTax::CATEGORY)->count()));
 
         // La salida exige cobrarla: el alojamiento ya está pagado, falta la tasa.
-        $this->post($this->url("/reservas/{$r->id}/checkout"))->assertSessionHas('error');
+        $this->post($this->url("/reservations/{$r->id}/checkout"))->assertSessionHas('error');
     }
 
     public function test_baleares_reduccion_por_estancia_larga_y_temporada_baja(): void
@@ -105,7 +105,7 @@ class TouristTaxTest extends TestCase
         // 10 noches desde el 25 de abril: 25–30 abril (6 noches de temporada baja) y 1–4 mayo (4 noches).
         // Noches 1–6: 4 × 25 % = 1; 7–8: 4; 9–10: 4 × 50 % = 2. Por persona: 6 + 8 + 4 = 18. Dos adultos: 36.
         $r = $this->stay(10, 2, 0, '2027-04-25');
-        $this->post($this->url("/reservas/{$r->id}/tasa-turistica"));
+        $this->post($this->url("/reservations/{$r->id}/tourist-tax"));
         $this->assertSame('36.00', (string) $this->taxCharge($r)->amount);
         $this->assertSame('booking', $this->taxCharge($r)->tax_detail['source']);
     }
@@ -114,7 +114,7 @@ class TouristTaxTest extends TestCase
     {
         $this->configure([]);
         $r = $this->stay(3); // 3 noches, 2 adultos: 9 €
-        $this->post($this->url("/reservas/{$r->id}/facturar"), ['type' => 'F2'])->assertSessionHas('success');
+        $this->post($this->url("/reservations/{$r->id}/invoice"), ['type' => 'F2'])->assertSessionHas('success');
 
         $inv = $this->in(fn () => Invoice::with('lines')->firstOrFail());
         $line = $inv->lines->firstWhere('not_subject', true);
@@ -134,7 +134,7 @@ class TouristTaxTest extends TestCase
 
         // Facturada, queda fija aunque cambien las reglas.
         $this->configure(['rate' => '5.00']);
-        $this->post($this->url("/reservas/{$r->id}/tasa-turistica"));
+        $this->post($this->url("/reservations/{$r->id}/tourist-tax"));
         $this->assertSame('9.00', (string) $this->taxCharge($r)->amount);
     }
 
@@ -143,15 +143,15 @@ class TouristTaxTest extends TestCase
         $this->configure([]);
         $keep = $this->stay(2);           // 2 × 2 × 1,50 = 6
         $cancel = $this->stay(4, 1, 0, '2027-03-10');
-        $this->post($this->url("/reservas/{$keep->id}/tasa-turistica"));
-        $this->post($this->url("/reservas/{$cancel->id}/tasa-turistica"));
+        $this->post($this->url("/reservations/{$keep->id}/tourist-tax"));
+        $this->post($this->url("/reservations/{$cancel->id}/tourist-tax"));
         $this->assertNotNull($this->taxCharge($cancel));
-        $this->post($this->url("/reservas/{$cancel->id}/cancelar"))->assertSessionHas('success');
+        $this->post($this->url("/reservations/{$cancel->id}/cancel"))->assertSessionHas('success');
         $this->assertNull($this->taxCharge($cancel));
 
-        $this->get($this->url('/informes?report=tasa&from=2027-03-01&to=2027-03-31'))->assertInertia(fn ($p) => $p
+        $this->get($this->url('/reports?report=tourist-tax&from=2027-03-01&to=2027-03-31'))->assertInertia(fn ($p) => $p
             ->where('data.totals.amount', '6.00')->where('data.totals.stays', 4)->has('data.rows', 1));
-        $csv = $this->get($this->url('/informes/tasa.csv?from=2027-03-01&to=2027-03-31'))->assertOk()->streamedContent();
+        $csv = $this->get($this->url('/reports/tourist-tax.csv?from=2027-03-01&to=2027-03-31'))->assertOk()->streamedContent();
         $this->assertStringContainsString('Estancias', $csv);
         $this->assertStringContainsString('6,00', $csv);
     }
@@ -159,7 +159,7 @@ class TouristTaxTest extends TestCase
     public function test_otro_inquilino_no_toca_la_configuracion(): void
     {
         $b = $this->makeTenantWithData('b');
-        $this->actingAs($b['user'])->put('http://b.pms.test/configuracion/tasa-turistica/'.$this->a['property']->id, ['enabled' => true, 'region' => 'otra', 'rate' => 1, 'exempt_under' => 0, 'long_percent' => 0, 'low_percent' => 0, 'concept' => 'X'])->assertNotFound();
+        $this->actingAs($b['user'])->put('http://b.pms.test/settings/tourist-tax/'.$this->a['property']->id, ['enabled' => true, 'region' => 'otra', 'rate' => 1, 'exempt_under' => 0, 'long_percent' => 0, 'low_percent' => 0, 'concept' => 'X'])->assertNotFound();
         $this->assertNull($this->in(fn () => Property::find($this->a['property']->id)->tourist_tax));
     }
 }

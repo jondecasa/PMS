@@ -43,10 +43,10 @@ class DemoResetTest extends TestCase
     public function test_el_propietario_regenera_la_demo_con_fechas_de_hoy(): void
     {
         $old = $this->a['reservation'];
-        $this->actingAs($this->a['user'])->post($this->url("/reservas/{$old->id}/facturar"), ['type' => 'F2'])->assertSessionHasNoErrors();
+        $this->actingAs($this->a['user'])->post($this->url("/reservations/{$old->id}/invoice"), ['type' => 'F2'])->assertSessionHasNoErrors();
         $oldInvoice = $this->ctx()->run($this->a['tenant'], fn () => Invoice::sole());
 
-        $this->post($this->url('/configuracion/demo/regenerar'))->assertRedirect('/hoy')->assertSessionHas('success');
+        $this->post($this->url('/settings/demo/regenerate'))->assertRedirect('/today')->assertSessionHas('success');
 
         $this->ctx()->run($this->a['tenant'], function () use ($old, $oldInvoice) {
             $this->assertNull(Reservation::find($old->id));
@@ -88,7 +88,7 @@ class DemoResetTest extends TestCase
 
     public function test_no_se_regenera_una_cuenta_que_no_es_demo(): void
     {
-        $this->actingAs($this->b['user'])->post($this->url('/configuracion/demo/regenerar', 'b'))->assertNotFound();
+        $this->actingAs($this->b['user'])->post($this->url('/settings/demo/regenerate', 'b'))->assertNotFound();
         $this->assertNotNull($this->ctx()->run($this->b['tenant'], fn () => Reservation::find($this->b['reservation']->id)));
 
         $this->expectException(RuntimeException::class);
@@ -98,7 +98,7 @@ class DemoResetTest extends TestCase
     public function test_desactivado_no_hay_boton_ni_comando(): void
     {
         config(['demo.enabled' => false]);
-        $this->actingAs($this->a['user'])->post($this->url('/configuracion/demo/regenerar'))->assertNotFound();
+        $this->actingAs($this->a['user'])->post($this->url('/settings/demo/regenerate'))->assertNotFound();
         $this->artisan('demo:reset', ['slug' => 'a'])->assertFailed();
     }
 
@@ -114,9 +114,9 @@ class DemoResetTest extends TestCase
         $staff = $this->ctx()->run($this->a['tenant'], fn () => User::create([
             'name' => 'Recepción', 'email' => 'r@a.test', 'password' => 'secret-pass', 'role' => 'recepcion', 'all_properties' => true,
         ]));
-        $this->actingAs($staff)->post($this->url('/configuracion/demo/regenerar'))->assertForbidden();
-        $this->actingAs($staff)->get($this->url('/hoy'))->assertInertia(fn ($p) => $p->where('demo', false));
-        $this->actingAs($this->a['user'])->get($this->url('/hoy'))->assertInertia(fn ($p) => $p->where('demo', true));
+        $this->actingAs($staff)->post($this->url('/settings/demo/regenerate'))->assertForbidden();
+        $this->actingAs($staff)->get($this->url('/today'))->assertInertia(fn ($p) => $p->where('demo', false));
+        $this->actingAs($this->a['user'])->get($this->url('/today'))->assertInertia(fn ($p) => $p->where('demo', true));
     }
 
     public function test_en_la_demo_se_cambia_de_usuario_con_el_desplegable(): void
@@ -124,17 +124,17 @@ class DemoResetTest extends TestCase
         $cleaner = $this->ctx()->run($this->a['tenant'], fn () => User::create([
             'name' => 'Limpieza', 'email' => 'l@a.test', 'password' => 'secret-pass', 'role' => 'limpieza', 'all_properties' => true,
         ]));
-        $this->actingAs($this->a['user'])->get($this->url('/hoy'))
+        $this->actingAs($this->a['user'])->get($this->url('/today'))
             ->assertInertia(fn ($p) => $p->has('demo_users', 2)->where('demo_users.1.role', 'Limpieza'));
 
         // El propietario pasa a ser la limpiadora, y ella puede volver.
-        $this->post($this->url('/demo/usuario'), ['user_id' => $cleaner->id])->assertRedirect('/limpieza');
+        $this->post($this->url('/demo/user'), ['user_id' => $cleaner->id])->assertRedirect('/housekeeping');
         $this->assertAuthenticatedAs($cleaner);
-        $this->post($this->url('/demo/usuario'), ['user_id' => $this->a['user']->id])->assertRedirect('/hoy');
+        $this->post($this->url('/demo/user'), ['user_id' => $this->a['user']->id])->assertRedirect('/today');
         $this->assertAuthenticatedAs($this->a['user']);
 
         // Un usuario de otra cuenta no se encuentra.
-        $this->post($this->url('/demo/usuario'), ['user_id' => $this->b['user']->id])->assertNotFound();
+        $this->post($this->url('/demo/user'), ['user_id' => $this->b['user']->id])->assertNotFound();
         $this->assertAuthenticatedAs($this->a['user']);
     }
 
@@ -143,8 +143,8 @@ class DemoResetTest extends TestCase
         $other = $this->ctx()->run($this->b['tenant'], fn () => User::create([
             'name' => 'Recepción', 'email' => 'r@b.test', 'password' => 'secret-pass', 'role' => 'recepcion', 'all_properties' => true,
         ]));
-        $this->actingAs($this->b['user'])->get($this->url('/hoy', 'b'))->assertInertia(fn ($p) => $p->where('demo_users', []));
-        $this->post($this->url('/demo/usuario', 'b'), ['user_id' => $other->id])->assertNotFound();
+        $this->actingAs($this->b['user'])->get($this->url('/today', 'b'))->assertInertia(fn ($p) => $p->where('demo_users', []));
+        $this->post($this->url('/demo/user', 'b'), ['user_id' => $other->id])->assertNotFound();
         $this->assertAuthenticatedAs($this->b['user']);
     }
 

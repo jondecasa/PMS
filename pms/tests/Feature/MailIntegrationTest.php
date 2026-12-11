@@ -44,7 +44,7 @@ class MailIntegrationTest extends TestCase
 
     private function account(array $data = []): \Illuminate\Testing\TestResponse
     {
-        return $this->actingAs($this->a['user'])->put($this->url("/configuracion/correo/{$this->a['property']->id}"), $data + [
+        return $this->actingAs($this->a['user'])->put($this->url("/settings/mail/{$this->a['property']->id}"), $data + [
             'email' => 'Reservas@Pajar.test', 'from_name' => 'El Pajar', 'smtp_host' => 'smtp.pajar.test', 'smtp_port' => 587, 'smtp_encryption' => 'tls',
             'smtp_username' => '', 'smtp_password' => 'secreto-smtp', 'imap_enabled' => true, 'imap_host' => 'imap.pajar.test', 'imap_port' => 993,
             'imap_encryption' => 'ssl', 'imap_username' => '', 'imap_password' => '', 'imap_same_password' => true, 'imap_folder' => '',
@@ -103,12 +103,12 @@ class MailIntegrationTest extends TestCase
         $this->account(['smtp_password' => '', 'from_name' => 'Pajar'])->assertSessionHasNoErrors();
         $this->in(fn () => $this->assertSame('secreto-smtp', MailAccount::sole()->smtp_password));
 
-        $this->get($this->url('/configuracion'))->assertInertia(fn (Assert $p) => $p
+        $this->get($this->url('/settings'))->assertInertia(fn (Assert $p) => $p
             ->where('mail.properties.0.account.email', 'reservas@pajar.test')->where('mail.properties.0.account.has_smtp_password', true)
             ->missing('mail.properties.0.account.smtp_password')->missing('mail.properties.0.account.imap_password'));
-        $this->assertStringNotContainsString('secreto-smtp', $this->get($this->url('/configuracion'))->getContent());
+        $this->assertStringNotContainsString('secreto-smtp', $this->get($this->url('/settings'))->getContent());
 
-        $this->delete($this->url("/configuracion/correo/{$this->a['property']->id}"))->assertSessionHas('success');
+        $this->delete($this->url("/settings/mail/{$this->a['property']->id}"))->assertSessionHas('success');
         $this->in(fn () => $this->assertSame(0, MailAccount::count()));
     }
 
@@ -127,7 +127,7 @@ class MailIntegrationTest extends TestCase
         $this->assertSame(['smtp', 'smtp.pajar.test', 587, 'reservas@pajar.test', 'secreto-smtp', true], [$cfg['scheme'], $cfg['host'], $cfg['port'], $cfg['username'], $cfg['password'], $cfg['auto_tls']]);
 
         // Prueba de envío: al usuario que la pide.
-        $this->post($this->url("/configuracion/correo/{$this->a['property']->id}/probar-envio"))->assertSessionHas('success');
+        $this->post($this->url("/settings/mail/{$this->a['property']->id}/test-send"))->assertSessionHas('success');
         Mail::assertSent(GuestMessageMail::class, fn (GuestMessageMail $m) => $m->hasTo($this->a['user']->email) && str_contains($m->subjectLine, 'Prueba'));
         $this->in(fn () => $this->assertNotNull(MailAccount::sole()->smtp_checked_at));
     }
@@ -136,16 +136,16 @@ class MailIntegrationTest extends TestCase
     {
         $r = $this->book();
         $this->account()->assertSessionHasNoErrors();
-        $this->put($this->url("/configuracion/correo/{$this->a['property']->id}/alertas/guest_reply"), ['enabled' => true, 'recipients' => ''])->assertSessionHasErrors('recipients');
-        $this->put($this->url("/configuracion/correo/{$this->a['property']->id}/alertas/guest_reply"), ['enabled' => true, 'recipients' => 'recepcion@pajar.test, malo'])->assertSessionHasErrors('recipients');
-        $this->put($this->url("/configuracion/correo/{$this->a['property']->id}/alertas/guest_reply"), ['enabled' => true, 'recipients' => 'recepcion@pajar.test, gerente@pajar.test'])->assertSessionHas('success');
+        $this->put($this->url("/settings/mail/{$this->a['property']->id}/alerts/guest_reply"), ['enabled' => true, 'recipients' => ''])->assertSessionHasErrors('recipients');
+        $this->put($this->url("/settings/mail/{$this->a['property']->id}/alerts/guest_reply"), ['enabled' => true, 'recipients' => 'recepcion@pajar.test, malo'])->assertSessionHasErrors('recipients');
+        $this->put($this->url("/settings/mail/{$this->a['property']->id}/alerts/guest_reply"), ['enabled' => true, 'recipients' => 'recepcion@pajar.test, gerente@pajar.test'])->assertSessionHas('success');
 
         $reader = $this->inbox([
             $this->msg(10, 'LUCIA@example.test', 'Llegamos tarde', "Llegaremos a las 23:00.\nGracias"),
             $this->msg(11, 'desconocido@example.test', 'Oferta'),
             $this->msg(12, 'reservas@pajar.test', 'Copia propia'),
         ]);
-        $this->post($this->url("/configuracion/correo/{$this->a['property']->id}/probar-buzon"))->assertSessionHas('success');
+        $this->post($this->url("/settings/mail/{$this->a['property']->id}/test-inbox"))->assertSessionHas('success');
 
         $this->in(function () use ($r) {
             $this->assertSame(2, MailMessage::count()); // la copia propia no cuenta
@@ -156,7 +156,7 @@ class MailIntegrationTest extends TestCase
             $this->assertSame(12, MailAccount::sole()->imap_last_uid);
         });
         Mail::assertSent(GuestMessageMail::class, fn (GuestMessageMail $m) => $m->hasTo('recepcion@pajar.test') && $m->hasTo('gerente@pajar.test')
-            && str_contains($m->subjectLine, 'Llegamos tarde') && str_contains($m->body, 'Llegaremos a las 23:00') && str_contains($m->body, '/planning?reserva='.$r->id));
+            && str_contains($m->subjectLine, 'Llegamos tarde') && str_contains($m->body, 'Llegaremos a las 23:00') && str_contains($m->body, '/planning?reservation='.$r->id));
 
         // Siguiente pasada: solo lo nuevo, sin duplicar.
         $this->travel(5)->minutes();
@@ -165,10 +165,10 @@ class MailIntegrationTest extends TestCase
         $this->assertSame([null, 12], $reader->calls);
 
         // En la ficha de la reserva y en Configuración → Correo → Recibidos.
-        $this->getJson($this->url("/reservas/{$r->id}"))->assertJsonCount(2, 'received')->assertJsonPath('received.0.subject', 'Una cosa más');
-        $this->get($this->url('/configuracion'))->assertInertia(fn (Assert $p) => $p->where('mail.properties.0.unread', 3)->has('mail.properties.0.messages', 3));
+        $this->getJson($this->url("/reservations/{$r->id}"))->assertJsonCount(2, 'received')->assertJsonPath('received.0.subject', 'Una cosa más');
+        $this->get($this->url('/settings'))->assertInertia(fn (Assert $p) => $p->where('mail.properties.0.unread', 3)->has('mail.properties.0.messages', 3));
         $id = $this->in(fn () => MailMessage::where('subject', 'Oferta')->value('id'));
-        $this->put($this->url("/configuracion/correo/mensajes/{$id}/leido"), ['read' => true]);
+        $this->put($this->url("/settings/mail/messages/{$id}/read"), ['read' => true]);
         $this->in(fn () => $this->assertNotNull(MailMessage::find($id)->read_at));
     }
 
@@ -187,7 +187,7 @@ class MailIntegrationTest extends TestCase
                 throw new \RuntimeException('Autenticación rechazada');
             }
         });
-        $this->post($this->url("/configuracion/correo/{$this->a['property']->id}/probar-buzon"))->assertSessionHas('error');
+        $this->post($this->url("/settings/mail/{$this->a['property']->id}/test-inbox"))->assertSessionHas('error');
         $this->in(fn () => $this->assertSame('Autenticación rechazada', MailAccount::sole()->imap_error));
         $this->artisan('mail:fetch')->assertSuccessful();
     }

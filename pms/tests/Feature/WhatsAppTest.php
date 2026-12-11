@@ -64,13 +64,13 @@ class WhatsAppTest extends TestCase
     private function connect(): void
     {
         $this->actingAs($this->a['user']);
-        $this->put($this->url("/configuracion/whatsapp/{$this->a['property']->id}"), ['phone_number_id' => '1234567890', 'access_token' => 'EAAG-token'])
+        $this->put($this->url("/settings/whatsapp/{$this->a['property']->id}"), ['phone_number_id' => '1234567890', 'access_token' => 'EAAG-token'])
             ->assertSessionHas('success');
     }
 
     private function template(string $kind, array $params, bool $enabled = true): void
     {
-        $this->put($this->url("/configuracion/whatsapp/{$this->a['property']->id}/{$kind}"), ['enabled' => $enabled, 'name' => "kaku_{$kind}", 'params' => $params])
+        $this->put($this->url("/settings/whatsapp/{$this->a['property']->id}/{$kind}"), ['enabled' => $enabled, 'name' => "kaku_{$kind}", 'params' => $params])
             ->assertSessionHas('success');
     }
 
@@ -111,9 +111,9 @@ class WhatsAppTest extends TestCase
     public function test_conectar_el_numero_comprueba_con_meta_y_lo_apunta_en_el_directorio(): void
     {
         $this->actingAs($this->a['user']);
-        $this->put($this->url("/configuracion/whatsapp/{$this->a['property']->id}"), ['phone_number_id' => '999', 'access_token' => 'malo'])
+        $this->put($this->url("/settings/whatsapp/{$this->a['property']->id}"), ['phone_number_id' => '999', 'access_token' => 'malo'])
             ->assertSessionHasErrors('phone_number_id'); // pocas cifras
-        $this->put($this->url("/configuracion/whatsapp/{$this->a['property']->id}"), ['phone_number_id' => '5555555', 'access_token' => 'malo'])
+        $this->put($this->url("/settings/whatsapp/{$this->a['property']->id}"), ['phone_number_id' => '5555555', 'access_token' => 'malo'])
             ->assertSessionHasErrors('access_token');
 
         $this->connect();
@@ -124,9 +124,9 @@ class WhatsAppTest extends TestCase
         $this->assertSame($this->a['tenant']->id, DB::connection('directory')->table('whatsapp_numbers')->where('phone_number_id', '1234567890')->value('tenant_id'));
 
         // Se puede guardar sin volver a escribir el token.
-        $this->put($this->url("/configuracion/whatsapp/{$this->a['property']->id}"), ['phone_number_id' => '1234567890', 'active' => true])->assertSessionHas('success');
+        $this->put($this->url("/settings/whatsapp/{$this->a['property']->id}"), ['phone_number_id' => '1234567890', 'active' => true])->assertSessionHas('success');
 
-        $this->get($this->url('/configuracion'))->assertInertia(fn (AssertableInertia $p) => $p
+        $this->get($this->url('/settings'))->assertInertia(fn (AssertableInertia $p) => $p
             ->where('whatsapp.properties.0.account.phone_number_id', '1234567890')
             ->missing('whatsapp.properties.0.account.access_token'));
 
@@ -134,21 +134,21 @@ class WhatsAppTest extends TestCase
         $b = $this->makeTenantWithData('b');
         $this->directory($b['tenant']->id, 'b');
         $this->actingAs($b['user']);
-        $this->put("http://b.pms.test/configuracion/whatsapp/{$b['property']->id}", ['phone_number_id' => '1234567890', 'access_token' => 'otro'])
+        $this->put("http://b.pms.test/settings/whatsapp/{$b['property']->id}", ['phone_number_id' => '1234567890', 'access_token' => 'otro'])
             ->assertSessionHasErrors('phone_number_id');
     }
 
     public function test_plantilla_con_marcadores_y_envio_manual(): void
     {
         $this->connect();
-        $this->put($this->url("/configuracion/whatsapp/{$this->a['property']->id}/reminder"), ['name' => 'Recordatorio Kaku', 'params' => []])
+        $this->put($this->url("/settings/whatsapp/{$this->a['property']->id}/reminder"), ['name' => 'Recordatorio Kaku', 'params' => []])
             ->assertSessionHasErrors('name');
-        $this->put($this->url("/configuracion/whatsapp/{$this->a['property']->id}/reminder"), ['name' => 'kaku_reminder', 'params' => ['nombre', 'inventado']])
+        $this->put($this->url("/settings/whatsapp/{$this->a['property']->id}/reminder"), ['name' => 'kaku_reminder', 'params' => ['nombre', 'inventado']])
             ->assertSessionHasErrors('params.1');
         $this->template('reminder', ['nombre', 'llegada', 'enlace_checkin'], enabled: false);
 
         $r = $this->book();
-        $this->post($this->url("/reservas/{$r->id}/whatsapp"), ['kind' => 'reminder'])->assertSessionHas('success');
+        $this->post($this->url("/reservations/{$r->id}/whatsapp"), ['kind' => 'reminder'])->assertSessionHas('success');
 
         Http::assertSent(fn (HttpRequest $req) => $req->url() === 'https://graph.test/v21.0/1234567890/messages'
             && $req->hasHeader('Authorization', 'Bearer EAAG-token')
@@ -163,10 +163,10 @@ class WhatsAppTest extends TestCase
         $this->assertNotNull($this->in(fn () => $r->fresh()->checkin_link_sent_at));
 
         // Sin plantilla para ese tipo, no sale nada.
-        $this->post($this->url("/reservas/{$r->id}/whatsapp"), ['kind' => 'review'])->assertSessionHas('error');
+        $this->post($this->url("/reservations/{$r->id}/whatsapp"), ['kind' => 'review'])->assertSessionHas('error');
 
         // En la ficha de la reserva.
-        $this->getJson($this->url("/reservas/{$r->id}"))->assertJsonPath('whatsapp.phone', '34612345678')
+        $this->getJson($this->url("/reservations/{$r->id}"))->assertJsonPath('whatsapp.phone', '34612345678')
             ->assertJsonPath('whatsapp.configured', true)->assertJsonPath('whatsapp.window_open', false)
             ->assertJsonPath('whatsapp.messages.0.kind', 'reminder');
     }
@@ -215,7 +215,7 @@ class WhatsAppTest extends TestCase
         $this->assertSame('read', $this->in(fn () => WhatsAppMessage::where('wa_id', 'wamid.1')->value('status')));
 
         // Sin respuesta del huésped no se puede escribir texto libre.
-        $this->post($this->url("/reservas/{$r->id}/whatsapp/respuesta"), ['text' => 'Hola'])->assertSessionHas('error');
+        $this->post($this->url("/reservations/{$r->id}/whatsapp/reply"), ['text' => 'Hola'])->assertSessionHas('error');
 
         // Contesta: queda en su reserva y se abre la ventana de 24 horas.
         $this->hook(['contacts' => [['wa_id' => '34612345678']], 'messages' => [['from' => '34612345678', 'id' => 'wamid.in1', 'type' => 'text', 'text' => ['body' => '¿Puedo llegar a las 22:00?']]]])->assertOk();
@@ -223,12 +223,12 @@ class WhatsAppTest extends TestCase
         $in = $this->in(fn () => WhatsAppMessage::where('direction', 'in')->sole());
         $this->assertSame([$r->id, 'received', '¿Puedo llegar a las 22:00?'], [$in->reservation_id, $in->status, $in->body]);
 
-        $this->post($this->url("/reservas/{$r->id}/whatsapp/respuesta"), ['text' => 'Sí, te esperamos.'])->assertSessionHas('success');
+        $this->post($this->url("/reservations/{$r->id}/whatsapp/reply"), ['text' => 'Sí, te esperamos.'])->assertSessionHas('success');
         Http::assertSent(fn (HttpRequest $req) => ($req['type'] ?? null) === 'text' && $req['text']['body'] === 'Sí, te esperamos.');
 
         // Pasadas 24 horas, otra vez solo plantillas.
         $this->travel(25)->hours();
-        $this->post($this->url("/reservas/{$r->id}/whatsapp/respuesta"), ['text' => '¿Todo bien?'])->assertSessionHas('error');
+        $this->post($this->url("/reservations/{$r->id}/whatsapp/reply"), ['text' => '¿Todo bien?'])->assertSessionHas('error');
 
         // Un fallo de entrega se apunta con el motivo.
         $this->hook(['statuses' => [['id' => 'wamid.2', 'status' => 'failed', 'errors' => [['code' => 131047, 'title' => 'Re-engagement message', 'error_data' => ['details' => 'More than 24 hours have passed']]]]]]);
@@ -245,14 +245,14 @@ class WhatsAppTest extends TestCase
     {
         $this->actingAs($this->a['user']);
         $r = $this->book();
-        $res = $this->getJson($this->url("/reservas/{$r->id}/whatsapp/enlace?kind=confirmation"))->assertOk();
+        $res = $this->getJson($this->url("/reservations/{$r->id}/whatsapp/link?kind=confirmation"))->assertOk();
         $this->assertStringStartsWith('https://wa.me/34612345678?text=', $res->json('url'));
         $this->assertStringContainsString(rawurlencode('Hola, Lucía:'), $res->json('url'));
 
         // Sin API, enviar plantilla no sale y se explica.
-        $this->post($this->url("/reservas/{$r->id}/whatsapp"), ['kind' => 'confirmation'])->assertSessionHas('error');
+        $this->post($this->url("/reservations/{$r->id}/whatsapp"), ['kind' => 'confirmation'])->assertSessionHas('error');
 
         $this->in(fn () => $r->fresh()->update(['holder_phone' => null]));
-        $this->getJson($this->url("/reservas/{$r->id}/whatsapp/enlace?kind=confirmation"))->assertStatus(422);
+        $this->getJson($this->url("/reservations/{$r->id}/whatsapp/link?kind=confirmation"))->assertStatus(422);
     }
 }

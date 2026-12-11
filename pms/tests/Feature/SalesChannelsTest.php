@@ -32,17 +32,17 @@ class SalesChannelsTest extends TestCase
 
     private function url(string $path): string
     {
-        return "http://a.pms.test/configuracion/canales/{$this->a['property']->id}{$path}";
+        return "http://a.pms.test/settings/channels/{$this->a['property']->id}{$path}";
     }
 
     public function test_conectar_un_canal_en_modo_simulado_da_de_alta_el_alojamiento_en_channex(): void
     {
         $this->actingAs($this->a['user']);
-        $this->post($this->url('/ventas/booking'))->assertSessionHasErrors('external_id');
-        $this->post($this->url('/ventas/booking'), ['external_id' => '12 34'])->assertSessionHasErrors('external_id');
-        $this->post($this->url('/ventas/tripadvisor'), ['external_id' => '1'])->assertNotFound();
+        $this->post($this->url('/sales/booking'))->assertSessionHasErrors('external_id');
+        $this->post($this->url('/sales/booking'), ['external_id' => '12 34'])->assertSessionHasErrors('external_id');
+        $this->post($this->url('/sales/tripadvisor'), ['external_id' => '1'])->assertNotFound();
 
-        $this->post($this->url('/ventas/booking'), ['external_id' => '1234567'])->assertSessionHas('success');
+        $this->post($this->url('/sales/booking'), ['external_id' => '1234567'])->assertSessionHas('success');
         $this->in(function () {
             // Sin pasar por la conexión avanzada: el alojamiento ya está en Channex.
             $this->assertTrue(ChannelConnection::where('property_id', $this->a['property']->id)->exists());
@@ -50,16 +50,16 @@ class SalesChannelsTest extends TestCase
             $this->assertSame(['booking', '1234567', true], [$row->code, $row->external_id, $row->active]);
         });
         // Un segundo canal reutiliza la conexión.
-        $this->post($this->url('/ventas/airbnb'), ['external_id' => '998877'])->assertSessionHas('success');
+        $this->post($this->url('/sales/airbnb'), ['external_id' => '998877'])->assertSessionHas('success');
         $this->in(fn () => $this->assertSame(1, ChannelConnection::count()));
 
-        $this->get('http://a.pms.test/configuracion')->assertInertia(fn ($p) => $p
+        $this->get('http://a.pms.test/settings')->assertInertia(fn ($p) => $p
             ->where('channels.properties.0.sales.0.code', 'booking')->where('channels.properties.0.sales.0.status', 'active')
             ->where('channels.properties.0.sales.0.external_id', '1234567')->where('channels.properties.0.sales.0.stats.reservations', 0)
             ->where('channels.properties.0.sales.1.status', 'none')->where('channels.properties.0.sales.2.status', 'active')
             ->where('channels.properties.0.sales.3.stats', null));
 
-        $this->delete($this->url('/ventas/booking'))->assertSessionHas('success');
+        $this->delete($this->url('/sales/booking'))->assertSessionHas('success');
         $this->in(fn () => $this->assertSame(['airbnb'], SalesChannel::pluck('code')->all()));
     }
 
@@ -67,7 +67,7 @@ class SalesChannelsTest extends TestCase
     {
         $clerk = $this->in(fn () => \App\Models\User::create(['name' => 'R', 'email' => 'r@a.test', 'password' => 'x', 'role' => 'recepcion', 'all_properties' => true]));
         $this->actingAs($clerk)
-            ->post($this->url('/ventas/booking'), ['external_id' => '1234567'])->assertForbidden();
+            ->post($this->url('/sales/booking'), ['external_id' => '1234567'])->assertForbidden();
     }
 
     public function test_con_channex_de_verdad_abre_su_pagina_de_conexion_y_lee_el_estado(): void
@@ -88,7 +88,7 @@ class SalesChannelsTest extends TestCase
             'staging.channex.io/*' => Http::response(['data' => []]),
         ]);
 
-        $this->actingAs($this->a['user'])->post($this->url('/ventas/booking'))->assertSessionHas('channel_iframe');
+        $this->actingAs($this->a['user'])->post($this->url('/sales/booking'))->assertSessionHas('channel_iframe');
         $iframe = session('channel_iframe');
         $this->assertSame('Booking.com', $iframe['label']);
         $this->assertStringStartsWith('https://staging.channex.io/auth/exchange?', $iframe['url']);
@@ -97,10 +97,10 @@ class SalesChannelsTest extends TestCase
         Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), 'auth/one_time_token') && $r['one_time_token']['property_id'] === 'prop-1' && $r->header('user-api-key') === ['clave']);
 
         // Al cerrar la página se trae el estado; lo que no es un canal ofrecido se ignora.
-        $this->post($this->url('/ventas/actualizar'))->assertSessionHas('success');
+        $this->post($this->url('/sales/update'))->assertSessionHas('success');
         $this->in(fn () => $this->assertSame(['booking' => true, 'expedia' => false], SalesChannel::orderBy('code')->pluck('active', 'code')->all()));
 
-        $this->delete($this->url('/ventas/booking'))->assertSessionHas('success');
+        $this->delete($this->url('/sales/booking'))->assertSessionHas('success');
         Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), 'channels/ch-1/deactivate'));
         $this->in(fn () => $this->assertFalse(SalesChannel::where('code', 'booking')->sole()->active));
     }

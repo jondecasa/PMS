@@ -36,11 +36,11 @@ class UnitsSettingsTest extends TestCase
         $other = $this->as(fn () => Property::create(['name' => 'Otro', 'legal_entity_id' => $this->a['property']->legal_entity_id]));
         $type = $this->as(fn () => UnitType::first());
 
-        $this->post($this->url("/configuracion/alojamientos/{$other->id}/unidades"), ['unit_type_id' => $type->id, 'names' => 'B1, B2'])
+        $this->post($this->url("/settings/properties/{$other->id}/units"), ['unit_type_id' => $type->id, 'names' => 'B1, B2'])
             ->assertSessionHasNoErrors();
-        $this->post($this->url('/configuracion/tipologias'), ['name' => ' doble ', 'capacity' => 2, 'base_rate' => 90])
+        $this->post($this->url('/settings/room-types'), ['name' => ' doble ', 'capacity' => 2, 'base_rate' => 90])
             ->assertSessionHasErrors('name'); // nombre repetido (sin distinguir mayúsculas)
-        $this->post($this->url("/configuracion/alojamientos/{$other->id}/unidades"), ['unit_type_id' => $type->id, 'names' => 'B1'])
+        $this->post($this->url("/settings/properties/{$other->id}/units"), ['unit_type_id' => $type->id, 'names' => 'B1'])
             ->assertSessionHasErrors('names'); // ya existe en ese alojamiento
 
         $this->as(function () use ($type, $other) {
@@ -53,7 +53,7 @@ class UnitsSettingsTest extends TestCase
     {
         $this->actingAs($this->a['user']);
         $u = $this->a['units'][1];
-        $this->put($this->url("/configuracion/unidades/{$u->id}"), ['name' => 'A2 vistas', 'unit_type_id' => $u->unit_type_id, 'base_rate' => 150])
+        $this->put($this->url("/settings/units/{$u->id}"), ['name' => 'A2 vistas', 'unit_type_id' => $u->unit_type_id, 'base_rate' => 150])
             ->assertSessionHasNoErrors();
 
         // Jueves a domingo: 150 + 180 + 180.
@@ -67,7 +67,7 @@ class UnitsSettingsTest extends TestCase
         $this->actingAs($this->a['user']);
         [$a1, $a2] = $this->a['units'];
 
-        $this->patch($this->url("/configuracion/unidades/{$a2->id}/mantenimiento"), ['maintenance' => true, 'reason' => 'Fuga de agua'])
+        $this->patch($this->url("/settings/units/{$a2->id}/maintenance"), ['maintenance' => true, 'reason' => 'Fuga de agua'])
             ->assertSessionHas('success');
 
         $this->postJson('/api/reservations', ['unit_id' => $a2->id, 'arrival' => '2027-05-01', 'departure' => '2027-05-03', 'holder_name' => 'X'], $this->h)
@@ -79,12 +79,12 @@ class UnitsSettingsTest extends TestCase
             ->assertStatus(409);
 
         // ...pero una reserva que ya está en una unidad en mantenimiento puede cambiar de fechas.
-        $this->patch($this->url("/configuracion/unidades/{$a1->id}/mantenimiento"), ['maintenance' => true])
+        $this->patch($this->url("/settings/units/{$a1->id}/maintenance"), ['maintenance' => true])
             ->assertSessionHas('success', fn ($m) => str_contains($m, '1 reserva pendiente'));
         $this->patchJson("/api/reservations/{$r->id}/move", ['unit_id' => $a1->id, 'arrival' => '2027-03-01', 'departure' => '2027-03-05'], $this->h)
             ->assertOk();
 
-        $this->patch($this->url("/configuracion/unidades/{$a2->id}/mantenimiento"), ['maintenance' => false]);
+        $this->patch($this->url("/settings/units/{$a2->id}/maintenance"), ['maintenance' => false]);
         $this->postJson('/api/reservations', ['unit_id' => $a2->id, 'arrival' => '2027-05-01', 'departure' => '2027-05-03', 'holder_name' => 'X'], $this->h)
             ->assertCreated();
     }
@@ -95,12 +95,12 @@ class UnitsSettingsTest extends TestCase
         [$a1, $a2] = $this->a['units'];
         $type = $this->as(fn () => UnitType::first());
 
-        $this->delete($this->url("/configuracion/tipologias/{$type->id}"))->assertSessionHas('error');
-        $this->delete($this->url("/configuracion/unidades/{$a1->id}"))->assertSessionHas('error'); // tiene reservas
-        $this->patch($this->url("/configuracion/unidades/{$a2->id}/orden"), ['direction' => 'up']);
+        $this->delete($this->url("/settings/room-types/{$type->id}"))->assertSessionHas('error');
+        $this->delete($this->url("/settings/units/{$a1->id}"))->assertSessionHas('error'); // tiene reservas
+        $this->patch($this->url("/settings/units/{$a2->id}/order"), ['direction' => 'up']);
         $this->assertSame(['A2', 'A1'], $this->as(fn () => $this->a['property']->units()->pluck('name')->all()));
 
-        $this->delete($this->url("/configuracion/unidades/{$a2->id}"))->assertSessionHas('success');
+        $this->delete($this->url("/settings/units/{$a2->id}"))->assertSessionHas('success');
         $this->assertSame(1, $this->as(fn () => Unit::count()));
     }
 
@@ -110,9 +110,9 @@ class UnitsSettingsTest extends TestCase
         $this->actingAs($this->a['user']);
         $foreignType = $this->ctx()->run($b['tenant'], fn () => UnitType::first());
 
-        $this->patch($this->url("/configuracion/unidades/{$b['units'][0]->id}/mantenimiento"), ['maintenance' => true])->assertNotFound();
-        $this->put($this->url("/configuracion/tipologias/{$foreignType->id}"), ['name' => 'X', 'capacity' => 1, 'base_rate' => 1])->assertNotFound();
-        $this->post($this->url("/configuracion/alojamientos/{$this->a['property']->id}/unidades"), ['unit_type_id' => $foreignType->id, 'names' => 'Z'])
+        $this->patch($this->url("/settings/units/{$b['units'][0]->id}/maintenance"), ['maintenance' => true])->assertNotFound();
+        $this->put($this->url("/settings/room-types/{$foreignType->id}"), ['name' => 'X', 'capacity' => 1, 'base_rate' => 1])->assertNotFound();
+        $this->post($this->url("/settings/properties/{$this->a['property']->id}/units"), ['unit_type_id' => $foreignType->id, 'names' => 'Z'])
             ->assertSessionHasErrors('unit_type_id');
     }
 }

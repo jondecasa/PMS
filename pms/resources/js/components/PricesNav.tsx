@@ -21,8 +21,8 @@ export interface PricesCommon {
 const SUBTABS = lazy({ temporadas: 'Temporadas', tarifas: 'Tarifas', restricciones: 'Restricciones', costes: 'Costes', comparador: 'Comparador', calendario: 'Calendario' })
 type SubTab = keyof typeof SUBTABS
 const HREF: Record<SubTab, string> = {
-  temporadas: '/configuracion/precios', tarifas: '/configuracion/precios/tarifas',
-  restricciones: '/configuracion/precios/restricciones', costes: '/configuracion/precios/costes', comparador: '/configuracion/precios/comparador', calendario: '/configuracion/precios/calendario',
+  temporadas: '/settings/prices', tarifas: '/settings/prices/rates',
+  restricciones: '/settings/prices/restrictions', costes: '/settings/prices/costs', comparador: '/settings/prices/compare', calendario: '/settings/prices/calendar',
 }
 
 export const formOpts = { preserveScroll: true, preserveState: true }

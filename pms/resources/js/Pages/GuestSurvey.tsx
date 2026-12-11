@@ -27,7 +27,7 @@ export default function GuestSurvey({ token, property, first_name, arrival, depa
 
   const send = () => {
     setSending(true)
-    router.post(`/encuesta/${token}`, { scores, comment }, { preserveScroll: true, onFinish: () => setSending(false) })
+    router.post(`/survey/${token}`, { scores, comment }, { preserveScroll: true, onFinish: () => setSending(false) })
   }
 
   return (

@@ -22,7 +22,7 @@ class HousekeepingReportController extends Controller
     public function show(Request $request, DailyReport $report): Response
     {
         $today = now()->toDateString();
-        $date = $request->date('fecha')?->toDateString() ?? $today;
+        $date = $request->date('date')?->toDateString() ?? $today;
 
         return Inertia::render('HousekeepingReport', [
             'today' => $today,

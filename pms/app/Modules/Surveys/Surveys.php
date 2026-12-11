@@ -64,7 +64,7 @@ class Surveys
         $token = Str::random(48);
         $survey->forceFill(['token_hash' => self::hash($token), 'sent_at' => now()])->save();
 
-        return url("/encuesta/{$token}");
+        return url("/survey/{$token}");
     }
 
     /** Encuesta de un enlace válido (sin contestar y sin caducar), o null. */

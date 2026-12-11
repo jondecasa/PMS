@@ -37,7 +37,7 @@ class PriceComparisonTest extends TestCase
         });
 
         // Lunes 15 y martes 16 de febrero: sin fin de semana.
-        $this->get($this->url('/configuracion/precios/comparador?arrival=2027-02-15&nights=2&adults=2'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get($this->url('/settings/prices/compare?arrival=2027-02-15&nights=2&adults=2'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('Prices/Compare')
             ->where('channels', fn ($c) => collect($c)->pluck('code')->all() === ['direct', 'web', 'booking'])
             ->has('rows', 2)
@@ -52,12 +52,12 @@ class PriceComparisonTest extends TestCase
             ->has('days.web', 14));
 
         // Más personas de las que caben: sin filas.
-        $this->get($this->url('/configuracion/precios/comparador?arrival=2027-02-15&nights=2&adults=3'))->assertInertia(fn (Assert $page) => $page->has('rows', 0));
+        $this->get($this->url('/settings/prices/compare?arrival=2027-02-15&nights=2&adults=3'))->assertInertia(fn (Assert $page) => $page->has('rows', 0));
     }
 
     public function test_solo_quien_gestiona_precios(): void
     {
         $rec = $this->ctx()->run($this->a['tenant'], fn () => User::create(['name' => 'Rec', 'email' => 'rec@a.test', 'password' => 'x', 'role' => 'recepcion', 'all_properties' => true]));
-        $this->actingAs($rec)->get($this->url('/configuracion/precios/comparador'))->assertForbidden();
+        $this->actingAs($rec)->get($this->url('/settings/prices/compare'))->assertForbidden();
     }
 }

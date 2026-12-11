@@ -160,7 +160,7 @@ class GuestEmails
 
         $survey = match (true) {
             ! $withSurvey => '',
-            $preview => url('/encuesta/').'/…',
+            $preview => url('/survey/').'/…',
             default => $this->surveys->issueLink($r) ?? '',
         };
 

@@ -106,7 +106,7 @@ class SubscriptionBillingTest extends TestCase
 
     public function test_el_propietario_ve_su_suscripcion(): void
     {
-        $this->actingAs($this->a['user'])->get('http://a.pms.test/configuracion')
+        $this->actingAs($this->a['user'])->get('http://a.pms.test/settings')
             ->assertInertia(fn (Assert $p) => $p
                 ->where('subscription.units', 2)
                 ->where('subscription.monthly', '31.00')
@@ -120,7 +120,7 @@ class SubscriptionBillingTest extends TestCase
 
     public function test_la_pagina_publica_de_precios_usa_la_tarifa_vigente(): void
     {
-        $this->get('http://pms.test/precios')->assertRedirect('/#precios'); // la antigua página lleva a la sección de la portada
+        $this->get('http://pms.test/pricing')->assertRedirect('/#precios'); // la antigua página lleva a la sección de la portada
         $this->get('http://pms.test/')
             ->assertOk()
             ->assertInertia(fn (Assert $p) => $p->component('Central/Landing')

@@ -51,7 +51,7 @@ export default function InvoiceBox({ r, busy, act, errors }: { r: ReservationDet
     e.preventDefault()
     const customer = type === 'F2' ? {} : { customer_name: name, customer_tax_id: taxId.toUpperCase(), customer_address: address, customer_country: country.toUpperCase() }
     const parts = split ? { split: true, stay: stay && stayPending, charges: picked } : {}
-    act(`/reservas/${r.id}/facturar`, { type, ...customer, ...parts }, false, () => setOpen(false))
+    act(`/reservations/${r.id}/invoice`, { type, ...customer, ...parts }, false, () => setOpen(false))
   }
 
   return (
@@ -61,7 +61,7 @@ export default function InvoiceBox({ r, busy, act, errors }: { r: ReservationDet
         <ul className="inv-list">
           {r.invoices.map(i => (
             <li key={i.id}>
-              <Link href={`/facturas/${i.id}`}><b>{i.number}</b></Link> · {eur(i.total)}{STATUS[i.status]}
+              <Link href={`/invoices/${i.id}`}><b>{i.number}</b></Link> · {eur(i.total)}{STATUS[i.status]}
             </li>
           ))}
         </ul>

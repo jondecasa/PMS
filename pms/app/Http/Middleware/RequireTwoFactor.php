@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class RequireTwoFactor
 {
-    private const ALLOWED = ['perfil', 'perfil/*', 'logout', 'idioma'];
+    private const ALLOWED = ['profile', 'profile/*', 'logout', 'language'];
 
     public function handle(Request $request, Closure $next): Response
     {

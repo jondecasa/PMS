@@ -23,7 +23,7 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
   const [copied, setCopied] = useState(false)
 
   const load = useCallback(() => {
-    getJson<ReservationDetail>(`/reservas/${id}`).then(setR).catch(() => setFailed(true))
+    getJson<ReservationDetail>(`/reservations/${id}`).then(setR).catch(() => setFailed(true))
   }, [id])
   useEffect(load, [load])
 
@@ -85,7 +85,7 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
                 </div>
 
                 {r.group && (
-                  <p className="group-line"><span className="group-tag">{t('Grupo')}</span> <b>{r.group.name}</b> · {tn(r.group.rooms, ':n habitación', ':n habitaciones')} · <Link href={`/grupos/${r.group.id}`}>{t('Ver grupo')}</Link></p>
+                  <p className="group-line"><span className="group-tag">{t('Grupo')}</span> <b>{r.group.name}</b> · {tn(r.group.rooms, ':n habitación', ':n habitaciones')} · <Link href={`/groups/${r.group.id}`}>{t('Ver grupo')}</Link></p>
                 )}
                 {r.customer && <CustomerBox c={r.customer} />}
 
@@ -107,8 +107,8 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
                 {can('reservations.manage') && r.status === 'confirmed' && !r.online_checkin_at && r.departure >= todayIso() && (
                   <div className="online-box">
                     <div className="row gap wrap">
-                      <button className="btn sm ghost" disabled={busy || !r.holder_email} title={r.holder_email ? '' : t('La reserva no tiene email')} onClick={() => act(`/reservas/${r.id}/enlace-checkin`, { send: '1' })}>{t('Enviar enlace por email')}</button>
-                      <button className="btn sm ghost" disabled={busy} onClick={() => act(`/reservas/${r.id}/enlace-checkin`)}>{t('Generar enlace para copiar')}</button>
+                      <button className="btn sm ghost" disabled={busy || !r.holder_email} title={r.holder_email ? '' : t('La reserva no tiene email')} onClick={() => act(`/reservations/${r.id}/checkin-link`, { send: '1' })}>{t('Enviar enlace por email')}</button>
+                      <button className="btn sm ghost" disabled={busy} onClick={() => act(`/reservations/${r.id}/checkin-link`)}>{t('Generar enlace para copiar')}</button>
                     </div>
                     {link && (
                       <div className="link-row">
@@ -139,13 +139,13 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
                 </button>
               )}
               {can('reservations.manage') && r.status === 'checked_in' && (
-                <button className="btn primary" disabled={busy} onClick={() => act(`/reservas/${r.id}/checkout`, {}, true)}>{t('Hacer check-out')}</button>
+                <button className="btn primary" disabled={busy} onClick={() => act(`/reservations/${r.id}/checkout`, {}, true)}>{t('Hacer check-out')}</button>
               )}
               {can('folio.manage') && ['confirmed', 'checked_in'].includes(r.status) && balance > 0 && (
                 paying ? (
                   <span className="row gap" role="group" aria-label={t('Forma de pago')}>
                     {([['cash', t('Efectivo')], ['card', t('Datáfono')], ['transfer', t('Transferencia')]] as const).map(([m, l]) => (
-                      <button key={m} className="btn primary" disabled={busy} onClick={() => act(`/reservas/${r.id}/cobro`, { amount: r.balance, method: m }, false, () => setPaying(false))}>{l}</button>
+                      <button key={m} className="btn primary" disabled={busy} onClick={() => act(`/reservations/${r.id}/payment`, { amount: r.balance, method: m }, false, () => setPaying(false))}>{l}</button>
                     ))}
                     <button className="btn ghost" onClick={() => setPaying(false)}>{t('No')}</button>
                   </span>
@@ -153,7 +153,7 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
               )}
               {can('reservations.manage') && r.status === 'confirmed' && (confirmCancel ? (
                 <span className="row gap">
-                  <button className="btn danger" disabled={busy} onClick={() => act(`/reservas/${r.id}/cancelar`, {}, true)}>{t('Confirmar cancelación')}</button>
+                  <button className="btn danger" disabled={busy} onClick={() => act(`/reservations/${r.id}/cancel`, {}, true)}>{t('Confirmar cancelación')}</button>
                   <button className="btn ghost" onClick={() => setConfirmCancel(false)}>{t('No')}</button>
                 </span>
               ) : (
@@ -177,7 +177,7 @@ function CustomerBox({ c }: { c: NonNullable<ReservationDetail['customer']> }) {
       {repeat && <p className="small muted">{tn(c.stays, ':n estancia', 'Cliente habitual · :n estancias')}</p>}
       {c.preferences && <p className="small"><b>{t('Preferencias')}:</b> {c.preferences}</p>}
       {c.notes && <p className="small"><b>{t('Notas internas')}:</b> {c.notes}</p>}
-      <Link href={`/clientes?c=${c.id}`} className="small">{t('Ver ficha de cliente')}</Link>
+      <Link href={`/customers?c=${c.id}`} className="small">{t('Ver ficha de cliente')}</Link>
     </section>
   )
 }

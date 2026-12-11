@@ -168,7 +168,7 @@ class BookingEngineController extends Controller
             return back()->withErrors(['booking' => $e->getMessage()]);
         }
 
-        return redirect("/pago/{$token}");
+        return redirect("/pay/{$token}");
     }
 
     /**

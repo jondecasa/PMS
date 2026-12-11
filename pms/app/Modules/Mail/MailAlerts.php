@@ -90,7 +90,7 @@ class MailAlerts
             __('Unidad: :unit', ['unit' => $r->unit?->name ?? '—']),
             __('Canal: :channel', ['channel' => $r->channel]),
             '',
-            url('/planning?reserva='.$r->id),
+            url('/planning?reservation='.$r->id),
         ], fn ($l) => $l !== null));
 
         try {

@@ -55,7 +55,7 @@ export default function Costs(props: Props) {
                   <td>{per[c.per] ?? c.per}</td>
                   <td className="num">
                     <button className="btn ghost sm" onClick={() => setEditing(c)}>{t('Editar')}</button>
-                    <DeleteButton url={`/configuracion/precios/costes/${c.id}`} label={t('Borrar :name', { name: c.name })} />
+                    <DeleteButton url={`/settings/prices/costs/${c.id}`} label={t('Borrar :name', { name: c.name })} />
                   </td>
                 </tr>
               ))}
@@ -79,9 +79,9 @@ function CostForm({ propertyId, cost, types, per, onDone }: { propertyId: string
     const o = { ...formOpts, onSuccess: onDone }
     if (cost) {
       f.transform(({ property_id: _, ...d }) => d)
-      f.put(`/configuracion/precios/costes/${cost.id}`, o)
+      f.put(`/settings/prices/costs/${cost.id}`, o)
     } else {
-      f.post('/configuracion/precios/costes', o)
+      f.post('/settings/prices/costs', o)
     }
   }
   const gross = (+f.data.amount || 0) * (1 + (+f.data.vat_percent || 0) / 100)
@@ -169,7 +169,7 @@ function Margin({ types, seasons, costs, channels, prices, propertyId }: Pick<Pr
           })}
         </tbody>
       </table>
-      {myCosts.length === 0 && <p className="muted small">{t('Añade costes arriba para ver el margen real.')} <Link href={`/configuracion/precios/tarifas?property=${propertyId}`}>{t('Comisiones de los canales')}</Link></p>}
+      {myCosts.length === 0 && <p className="muted small">{t('Añade costes arriba para ver el margen real.')} <Link href={`/settings/prices/rates?property=${propertyId}`}>{t('Comisiones de los canales')}</Link></p>}
     </section>
   )
 }

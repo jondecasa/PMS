@@ -41,7 +41,7 @@ Cliente (cuenta, aislamiento fuerte)
   - editar el nombre (único dentro del alojamiento), la tipología y un **precio propio** opcional, que si existe manda sobre el de la tipología;
   - cambiar su orden en el planning;
   - borrarla, solo si nunca ha tenido reservas (se borran también sus fotos).
-- **Fotos:** cada unidad puede tener hasta 20 fotos, en orden; la primera es la portada. Se suben varias a la vez (JPG, PNG o WebP, hasta 15 MB y 40 megapíxeles) y se guardan en el almacenamiento del cliente (`tenants/{id}/fotos/`) vueltas a codificar en WebP: grande de hasta 1600 px y miniatura de 480 px, giradas según su EXIF y sin metadatos (cámara, GPS). Se sirven en `/fotos/{id}` y `/fotos/{id}/mini`, públicas y con caché de un año (el motor de reservas las enseña), pero solo en el dominio de su cliente. En el motor de reservas, cada tipología muestra las fotos de sus unidades (como mucho 12) con portada y galería.
+- **Fotos:** cada unidad puede tener hasta 20 fotos, en orden; la primera es la portada. Se suben varias a la vez (JPG, PNG o WebP, hasta 15 MB y 40 megapíxeles) y se guardan en el almacenamiento del cliente (`tenants/{id}/fotos/`) vueltas a codificar en WebP: grande de hasta 1600 px y miniatura de 480 px, giradas según su EXIF y sin metadatos (cámara, GPS). Se sirven en `/photos/{id}` y `/photos/{id}/mini`, públicas y con caché de un año (el motor de reservas las enseña), pero solo en el dominio de su cliente. En el motor de reservas, cada tipología muestra las fotos de sus unidades (como mucho 12) con portada y galería.
 - **Mantenimiento:** una unidad en mantenimiento, con motivo opcional, **no admite reservas nuevas** por ninguna vía (recepción, API o mover una reserva a ella).
   - Las reservas que ya tenía se mantienen, y Configuración avisa de cuántas quedan pendientes para moverlas desde el planning.
   - Una reserva que ya está en esa unidad sí puede cambiar de fechas.
@@ -52,12 +52,12 @@ Cliente (cuenta, aislamiento fuerte)
 
 Todo sigue el modelo **ARI** (Availability, Rates, Inventory) de los PMS y channel managers: el precio de cada noche es de una **tipología**, en una **tarifa** (la base o la de un canal) y en una **fecha**, y es el mismo que se cobra en recepción, en el motor de reservas y el que se envía a Channex. Está en **Configuración → Precios** (permiso `rates.manage`: propietario y gerente, en sus alojamientos; el gerente entra directamente desde el menú), con cinco pestañas por alojamiento:
 
-- **Temporadas** (`/configuracion/precios`): se crean con nombre y color (Baja, Media, Alta, Semana Santa…) y se **pintan** en el calendario del año arrastrando sobre los días. Cada día tiene como mucho una temporada (`price_season_days`): pintar encima sustituye; «Sin temporada» borra. Con el pincel **Precio manual** se eligen días sueltos o periodos y se les fija un precio por tipología (`daily_rates`), que se ve rayado en el calendario y manda sobre la temporada.
-- **Tarifas** (`/configuracion/precios/tarifas`): la **tarifa base** pone el precio por noche de cada tipología en cada temporada, con el suplemento por **adulto o niño adicional** (vacío = el de la tipología). Cada canal (motor de reservas, Booking.com, Airbnb, Expedia, otros) tiene su tarifa (`channel_tariffs`): **enlazada a la base** con un % de recargo, para no repetirlo todo, o con **precios propios** por temporada (donde no haya, base + %). También lleva la **comisión** del canal. Sin configurar, un canal cobra la base.
-- **Restricciones** (`/configuracion/precios/restricciones`): calendario del año en el que se elige un periodo arrastrando sobre los días y se le pone la **estancia mínima** (por ejemplo, 4 noches en unos 15 días concretos) y, si hace falta, cerrado a llegadas o a salidas, para todas las tipologías o una. Cada día se ve coloreado según su mínimo, con el número de noches y un borde rojo si está cerrado. «Quitar restricciones de estos días» borra o recorta los periodos que caen en ellos. Debajo, la lista de periodos para editarlos o borrarlos.
-- **Costes** (`/configuracion/precios/costes`): lo que le cuesta al alojamiento cada estancia (`unit_costs`), por ejemplo «limpieza 10 € + 10 % de IVA», por estancia, por noche o por persona y noche, para todas las tipologías o una. Con ellos y la comisión, una tabla calcula el **margen** de una estancia de ejemplo en cada tarifa.
-- **Comparador** (`/configuracion/precios/comparador`): la misma estancia (llegada, noches, adultos y niños) en cada tipología, plan de tarifa y canal —recepción y directas, motor de reservas y cada OTA con tarifa—, calculada con `RateEngine::quote` igual que en el motor y en Channex (`app/Modules/Rates/PriceComparison.php`). Cada celda da el total, el precio por noche y lo que queda tras la comisión del canal; en verde lo más barato para el cliente y lo que más deja. **Paridad:** marca en rojo los canales con comisión que salen más baratos que el motor de reservas propio. Debajo, una tipología y un plan noche a noche durante 14 días en cada canal.
-- **Calendario** (`/configuracion/precios/calendario`; la antigua `/tarifas` redirige aquí): la vista día a día de la tarifa base por tipología (14, 28 o 42 días), con el origen de cada precio y las restricciones. Fija precios manuales por rangos, tipologías y días de la semana («agosto, solo viernes y sábado, 140 €»).
+- **Temporadas** (`/settings/prices`): se crean con nombre y color (Baja, Media, Alta, Semana Santa…) y se **pintan** en el calendario del año arrastrando sobre los días. Cada día tiene como mucho una temporada (`price_season_days`): pintar encima sustituye; «Sin temporada» borra. Con el pincel **Precio manual** se eligen días sueltos o periodos y se les fija un precio por tipología (`daily_rates`), que se ve rayado en el calendario y manda sobre la temporada.
+- **Tarifas** (`/settings/prices/rates`): la **tarifa base** pone el precio por noche de cada tipología en cada temporada, con el suplemento por **adulto o niño adicional** (vacío = el de la tipología). Cada canal (motor de reservas, Booking.com, Airbnb, Expedia, otros) tiene su tarifa (`channel_tariffs`): **enlazada a la base** con un % de recargo, para no repetirlo todo, o con **precios propios** por temporada (donde no haya, base + %). También lleva la **comisión** del canal. Sin configurar, un canal cobra la base.
+- **Restricciones** (`/settings/prices/restrictions`): calendario del año en el que se elige un periodo arrastrando sobre los días y se le pone la **estancia mínima** (por ejemplo, 4 noches en unos 15 días concretos) y, si hace falta, cerrado a llegadas o a salidas, para todas las tipologías o una. Cada día se ve coloreado según su mínimo, con el número de noches y un borde rojo si está cerrado. «Quitar restricciones de estos días» borra o recorta los periodos que caen en ellos. Debajo, la lista de periodos para editarlos o borrarlos.
+- **Costes** (`/settings/prices/costs`): lo que le cuesta al alojamiento cada estancia (`unit_costs`), por ejemplo «limpieza 10 € + 10 % de IVA», por estancia, por noche o por persona y noche, para todas las tipologías o una. Con ellos y la comisión, una tabla calcula el **margen** de una estancia de ejemplo en cada tarifa.
+- **Comparador** (`/settings/prices/compare`): la misma estancia (llegada, noches, adultos y niños) en cada tipología, plan de tarifa y canal —recepción y directas, motor de reservas y cada OTA con tarifa—, calculada con `RateEngine::quote` igual que en el motor y en Channex (`app/Modules/Rates/PriceComparison.php`). Cada celda da el total, el precio por noche y lo que queda tras la comisión del canal; en verde lo más barato para el cliente y lo que más deja. **Paridad:** marca en rojo los canales con comisión que salen más baratos que el motor de reservas propio. Debajo, una tipología y un plan noche a noche durante 14 días en cada canal.
+- **Calendario** (`/settings/prices/calendar`; la antigua `/rates` redirige aquí): la vista día a día de la tarifa base por tipología (14, 28 o 42 días), con el origen de cada precio y las restricciones. Fija precios manuales por rangos, tipologías y días de la semana («agosto, solo viernes y sábado, 140 €»).
 
 El precio de cada noche se calcula en `app/Modules/Rates/RateEngine.php`:
 
@@ -211,7 +211,7 @@ En **Configuración → Productos**, por alojamiento: desayuno, parking, cuna, s
 
 Cada producto que se ofrece en la web puede marcarse como **destacado**: al elegir habitación y tarifa en el motor de reservas sale la ventana **«Completa tu estancia»** con los destacados (cuna, botella de cava, parking, mascota…), cada uno con su **foto**, descripción y precio, para añadirlos de un clic. Los que se cobran por unidad admiten elegir **cuántas** (hasta el máximo que ponga el alojamiento; el servidor lo recorta); los de por noche o por persona se calculan solos. Lo añadido pasa al resumen, donde se puede cambiar, y se suma al pago y a la ficha como cargos.
 
-- Foto del producto: Configuración → Productos → Editar → «Subir foto». Se guarda como WebP (lado mayor 900 px) en el almacén del cliente y se sirve en público en `/producto-foto/{producto}/{fichero}` (el nombre cambia con cada foto: caché larga). Al cambiarla o borrar el producto, la anterior se borra.
+- Foto del producto: Configuración → Productos → Editar → «Subir foto». Se guarda como WebP (lado mayor 900 px) en el almacén del cliente y se sirve en público en `/product-photo/{producto}/{fichero}` (el nombre cambia con cada foto: caché larga). Al cambiarla o borrar el producto, la anterior se borra.
 - Columnas `products.upsell`, `products.image` y `products.max_quantity`; el motor recibe `quantities[producto] = unidades`.
 
 ## Correo del alojamiento
@@ -240,13 +240,13 @@ Pestaña **Configuración → Encuestas** (tablas `survey_questions`, `surveys` 
 
 - **Preguntas** por alojamiento, en español y (opcional) en inglés, que se puntúan de 0 a 5. Se pueden añadir, editar, ordenar, desactivar y borrar. Cada alojamiento empieza con seis: limpieza, atención del personal, comodidad, ubicación, relación calidad-precio y si nos recomendaría. Al final, el huésped puede dejar un comentario.
 - **Envío:** es un email automático más (Emails → Encuesta de satisfacción, desactivado por defecto), N días después de la salida, o a mano desde la ficha de la reserva. El marcador `{enlace_encuesta}` genera el enlace. Por WhatsApp no se ofrece.
-- **Enlace** `/encuesta/{token}` en el subdominio del alojamiento: token aleatorio de 48 caracteres, solo se guarda su SHA-256, un envío nuevo anula el anterior y caduca a los 60 días. Se contesta una sola vez y la página solo muestra el nombre de pila, el alojamiento y las fechas.
+- **Enlace** `/survey/{token}` en el subdominio del alojamiento: token aleatorio de 48 caracteres, solo se guarda su SHA-256, un envío nuevo anula el anterior y caduca a los 60 días. Se contesta una sola vez y la página solo muestra el nombre de pila, el alojamiento y las fechas.
 - **Respuestas:** cada puntuación guarda el texto de la pregunta tal cual se hizo, así que editar o borrar preguntas no cambia las respuestas ya recibidas. Con una nota media de 4 o más, la página de agradecimiento invita a dejar también una reseña (si el alojamiento tiene enlace de reseñas).
 - **Resultados** de los últimos 30, 90 o 365 días: nota media, respuestas, tasa de respuesta, media de cada pregunta y las últimas respuestas con su comentario y la reserva.
 
 ## Fichas de cliente
 
-Pantalla **Clientes** (`/clientes`, permiso `frontdesk.view`). Una ficha por persona para toda la cuenta, con su historial en todos los alojamientos (tabla `customers`, `app/Modules/Customers`).
+Pantalla **Clientes** (`/customers`, permiso `frontdesk.view`). Una ficha por persona para toda la cuenta, con su historial en todos los alojamientos (tabla `customers`, `app/Modules/Customers`).
 
 - **Enlace automático:** cada reserva nueva (recepción, web o canal) se enlaza a su cliente al crearse (`CreateReservation` → `Customers::link`).
   - Busca la ficha con el mismo email y, si no lo hay, la del mismo teléfono (por sus últimos 9 dígitos). Si no encuentra ninguna, crea una.
@@ -272,12 +272,12 @@ En **Configuración → Club de clientes** el propietario monta el club a su gus
 - **Los niveles** (`loyalty_levels`), tantos como quiera y ordenados de menor a mayor: nombre y color, **reglas para entrar** —estancias, noches y gasto; las que estén a 0 no cuentan; con varias, basta una o hacen falta todas— y **ventajas**: un % de descuento en el motor de reservas y un texto libre (salida tardía, botella de bienvenida…). Sin reglas, entra cualquiera desde su primera estancia.
 - **Quién está en cada nivel**: cuentan las estancias terminadas (salida hecha) de la ficha de cliente en todos los alojamientos (un grupo, una estancia; gasto con extras). Cada cliente queda en el nivel más alto cuyas reglas cumple. Se recalcula al hacer la salida, al cambiar el club o un nivel, con el botón «Recalcular niveles» y cada noche (`loyalty:recalc`, 04:20).
 - **A mano**, desde la ficha del cliente: fijarlo en un nivel o sacarlo del club (el recálculo ya no lo toca) o volver al automático. La ficha muestra su nivel, sus cifras en el periodo, sus ventajas y lo que le falta para el siguiente.
-- **Clientes**: etiqueta ★ con el nivel en la lista, la ficha y la reserva; filtro por nivel (`/clientes?nivel=…`), enlazado desde cada nivel con su número de socios.
+- **Clientes**: etiqueta ★ con el nivel en la lista, la ficha y la reserva; filtro por nivel (`/customers?nivel=…`), enlazado desde cada nivel con su número de socios.
 - **Motor de reservas**: si el email (o teléfono) de quien reserva es de un socio con descuento, se aplica el % de su nivel (o el del código promocional si es mejor) y la reserva guarda el nivel (`reservations.loyalty_level`); la página de pago lo dice. Si el club se anuncia, el formulario avisa a los socios de que reserven con su email.
 
 ## Reservas de grupo
 
-Pantalla **Grupos** (`/grupos`). Varias habitaciones con las mismas fechas y un contacto que paga (tablas `reservation_groups` y `reservations.group_id`, `app/Modules/Groups`).
+Pantalla **Grupos** (`/groups`). Varias habitaciones con las mismas fechas y un contacto que paga (tablas `reservation_groups` y `reservations.group_id`, `app/Modules/Groups`).
 
 - **Alta todo o nada:** al menos dos habitaciones, hasta 60. Si una no está libre (o choca con una restricción), no se crea ninguna.
   - Cada habitación es una reserva normal: sale en el planning, en llegadas y en los canales.
@@ -303,7 +303,7 @@ En **Informes** (permiso `reports.view`: propietario y gerente) aparecen, para e
   - Cada noche cuenta en el periodo en que cae.
   - Las cancelaciones no cuentan.
   - Los importes van con IVA y sin extras. En las OTAs son los que manda el canal, antes de su comisión.
-- **Exportación:** cada informe se descarga en CSV para Excel (`/informes/{informe}.csv`), con `;` y coma decimal.
+- **Exportación:** cada informe se descarga en CSV para Excel (`/reports/{informe}.csv`), con `;` y coma decimal.
 - **Registro de cobros:** cada cobro o devolución queda en la tabla `payments` con su forma de pago, el usuario y la hora. Formas de pago: efectivo, datáfono, transferencia, online, cobrado por el canal y otro.
   - Al cobrar en recepción se elige la forma de pago.
   - Los pagos con enlace de Stripe entran como «online».
@@ -404,7 +404,7 @@ Usuarios de demo en `olivar`, todos con contraseña `password`:
 
 El secreto y los códigos de recuperación se guardan cifrados con `APP_KEY`; los códigos, además, como hash.
 
-**Registro de actividad** (`/configuracion/actividad`, solo administradores). Apunta quién hizo qué y cuándo, con la IP y el navegador:
+**Registro de actividad** (`/settings/activity`, solo administradores). Apunta quién hizo qué y cuándo, con la IP y el navegador:
 - entradas, salidas, intentos fallidos y cambios del doble factor;
 - altas, cambios (antes → después) y borrados de reservas, cobros, cargos, facturas, turnos de caja, clientes, unidades, alojamientos, sociedades y usuarios.
 
@@ -474,7 +474,7 @@ php artisan serve --port=8000
      - Cada unidad muestra su último cambio, y abajo está el registro del día, con selector de fecha.
      - El nombre se guarda en el registro, así que se conserva aunque se borre el usuario.
      - **Revisión nocturna** (opcional, por alojamiento, en Configuración → editar alojamiento): cada día a las 4:00 de su zona horaria, las unidades limpias con huésped alojado que no sale ese día pasan a «Por revisar». Las que están por limpiar no se tocan. Lo hace `housekeeping:stayovers`, que el planificador lanza cada hora (necesita `* * * * * php artisan schedule:run` en producción); queda en el registro como «Revisión nocturna (4:00)».
-     - **Parte de gobernanta** (`/limpieza/parte`, botón «Parte del día» del tablero): una fila por unidad con:
+     - **Parte de gobernanta** (`/housekeeping/report`, botón «Parte del día» del tablero): una fila por unidad con:
        - situación (ocupada, reservada, bloqueada por mantenimiento o libre) y su limpieza;
        - personas, entrada (con la franja de llegada del huésped) y salida;
        - hora prevista y observaciones;
@@ -489,7 +489,7 @@ php artisan serve --port=8000
      - El lector de la MRZ está en `resources/js/mrz.ts` y tiene tests (`npm run test:js`).
      - En las cuentas de demostración queda además el botón «Usar un documento de ejemplo».
    - **Check-in online del huésped**: desde la ficha de una reserva confirmada se envía por email (o se copia) un enlace `/checkin/{token}` en el subdominio del alojamiento. El huésped registra documentos, firma y hora de llegada desde el móvil, y recepción recibe los datos ya cargados en el check-in.
-     - **Todo antes de llegar:** después de la firma, si el alojamiento tiene extras «en la web» que la reserva aún no lleva, el huésped puede añadirlos (con su importe para esa estancia); se cargan en la ficha al enviar. Al terminar ve lo pendiente (estancia, tasa turística y extras) y, si la sociedad tiene cuenta de cobro activa, lo paga con tarjeta (`POST /checkin/{token}/pagar` crea un enlace de pago por el saldo y lleva a él). Si no, se le indica que pagará en recepción.
+     - **Todo antes de llegar:** después de la firma, si el alojamiento tiene extras «en la web» que la reserva aún no lleva, el huésped puede añadirlos (con su importe para esa estancia); se cargan en la ficha al enviar. Al terminar ve lo pendiente (estancia, tasa turística y extras) y, si la sociedad tiene cuenta de cobro activa, lo paga con tarjeta (`POST /checkin/{token}/pay` crea un enlace de pago por el saldo y lleva a él). Si no, se le indica que pagará en recepción.
 
 Seguridad del enlace de check-in online:
 - Token aleatorio de 48 caracteres; en la base de datos solo se guarda su SHA-256.
@@ -575,7 +575,7 @@ Los textos se escriben en español en el código, y esa frase es la clave de tra
 - Los mapas de etiquetas que se definen al cargar un módulo (estados, canales, menú) van envueltos en `lazy({...})`, que traduce cada etiqueta al leerla.
 
 Qué idioma se usa:
-- Con sesión iniciada, el que el usuario elige en «Mi perfil» (`/perfil`, enlace con su nombre al pie de la barra lateral). Se guarda en su cuenta (`users.locale`) y se aplica al entrar, en cualquier dispositivo. El administrador también puede fijarlo al dar de alta o editar a alguien en «Equipo»; si lo deja en «El de su navegador», se usa el del navegador. En el perfil cada uno cambia además su nombre y su contraseña (pidiendo la actual).
+- Con sesión iniciada, el que el usuario elige en «Mi perfil» (`/profile`, enlace con su nombre al pie de la barra lateral). Se guarda en su cuenta (`users.locale`) y se aplica al entrar, en cualquier dispositivo. El administrador también puede fijarlo al dar de alta o editar a alguien en «Equipo»; si lo deja en «El de su navegador», se usa el del navegador. En el perfil cada uno cambia además su nombre y su contraseña (pidiendo la actual).
 - En las páginas públicas (acceso, check-in online, pago), el del navegador. El huésped puede cambiarlo con el selector, que añade `?lang=` a la URL y lo recuerda en la sesión.
 - Si no hay nada de lo anterior, español.
 
@@ -619,7 +619,7 @@ Montaje del servidor, `.env` (plantilla en `.env.pre.example`), cola, cron y dom
 
 ## Portada de ventas (dominio central)
 
-En `/` del dominio central está la portada que explica Kaku a quien todavía no es cliente. La entrada de los clientes («Entra en tu recepción») pasa a `/entrar`, y ahí se redirige quien abre un subdominio sin cliente.
+En `/` del dominio central está la portada que explica Kaku a quien todavía no es cliente. La entrada de los clientes («Entra en tu recepción») pasa a `/sign-in`, y ahí se redirige quien abre un subdominio sin cliente.
 
 - **Contenido:** solo funciones que existen en el producto, sin cifras de clientes inventadas. El planning de ejemplo es HTML (no capturas que caduquen). Español e inglés, modo claro y oscuro, adaptada al móvil.
 - **Secciones:** portada, garantías, para quién, qué es, funciones (pestañas), cómo funciona, calculadora de comisiones de las OTAs, normativa (Verifactu, TicketBAI, SES.Hospedajes), precios, preguntas frecuentes y petición de demo.
@@ -628,7 +628,7 @@ En `/` del dominio central está la portada que explica Kaku a quien todavía no
 
 ### Aviso legal y privacidad
 
-`/aviso-legal` (LSSI-CE, art. 10) y `/privacidad` (RGPD, art. 13, con la tabla de cookies técnicas) se enlazan desde el pie de la web pública.
+`/legal-notice` (LSSI-CE, art. 10) y `/privacy` (RGPD, art. 13, con la tabla de cookies técnicas) se enlazan desde el pie de la web pública.
 
 - **Datos del titular:** `LEGAL_NAME`, `LEGAL_TAX_ID`, `LEGAL_ADDRESS`, `LEGAL_EMAIL` y, opcional, `LEGAL_REGISTRY` (`config/legal.php`). Lo que quede vacío se toma de la sociedad emisora de la cuenta de la plataforma. Los valores de relleno de la demo («PENDIENTE…», `B00000000`) cuentan como vacíos.
 - **Si falta algún dato** obligatorio, las dos páginas lo avisan arriba en amarillo. Hay que completarlo antes de publicar la web.
@@ -694,7 +694,7 @@ Los administradores de la cuenta `plataforma` tienen en la barra lateral **Plata
 - **Una factura por alojamiento:** `billing:charge` emite una factura legal por alojamiento y mes, con su nombre en el concepto, y la cobra con Stripe aparte.
   - Clave de idempotencia por alojamiento; el índice único es `tenant_id + period + property_id`.
   - Las fotos y cobros de antes de este cambio (de todo el cliente) se quedan sin alojamiento y aparecen como «Todos».
-- **Pantallas:** el propietario ve en Configuración → Suscripción la cuota de cada alojamiento con su desglose, el total y un simulador. La web pública de precios es la sección «Precios» de la portada del dominio central (`/#precios`, con calculadora, tabla y ejemplos); la antigua `/precios` redirige allí.
+- **Pantallas:** el propietario ve en Configuración → Suscripción la cuota de cada alojamiento con su desglose, el total y un simulador. La web pública de precios es la sección «Precios» de la portada del dominio central (`/#precios`, con calculadora, tabla y ejemplos); la antigua `/prices` redirige allí.
 - **Cobro y factura:** con Stripe (más abajo) y factura legal con Verifactu.
 
 ### Cobro con Stripe

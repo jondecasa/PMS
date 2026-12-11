@@ -117,7 +117,7 @@ class SubscriptionInvoiceTest extends TestCase
     public function test_el_propietario_cambia_sus_datos_de_facturacion(): void
     {
         $this->actingAs($this->a['user'])
-            ->put('http://a.pms.test/configuracion/suscripcion/datos', ['billing_name' => 'Hoteles A SL', 'billing_tax_id' => 'b12345678', 'billing_address' => 'Calle Mayor 1, Madrid'])
+            ->put('http://a.pms.test/settings/subscription/details', ['billing_name' => 'Hoteles A SL', 'billing_tax_id' => 'b12345678', 'billing_address' => 'Calle Mayor 1, Madrid'])
             ->assertSessionHasNoErrors();
 
         $c = app(SubscriptionBilling::class)->charge($this->entry->fresh(), '2026-12')->sole();
@@ -131,7 +131,7 @@ class SubscriptionInvoiceTest extends TestCase
     public function test_el_cliente_ve_su_factura_solo_lectura_y_nadie_mas(): void
     {
         $c = app(SubscriptionBilling::class)->charge($this->entry, '2026-12')->sole();
-        $url = "/configuracion/suscripcion/facturas/{$c->id}";
+        $url = "/settings/subscription/invoices/{$c->id}";
 
         $this->actingAs($this->a['user'])->get("http://a.pms.test{$url}")
             ->assertOk()
@@ -142,7 +142,7 @@ class SubscriptionInvoiceTest extends TestCase
                 ->where('invoice.entity.name', 'Kaku Software SL'));
 
         // No aparece entre las facturas que el cliente emite a sus huéspedes.
-        $this->get('http://a.pms.test/facturas')->assertInertia(fn (Assert $p) => $p->has('invoices', 0));
+        $this->get('http://a.pms.test/invoices')->assertInertia(fn (Assert $p) => $p->has('invoices', 0));
 
         // Otro cliente no puede verla ni adivinando el número de cobro.
         $b = $this->makeTenantWithData('b');

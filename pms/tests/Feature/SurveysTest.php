@@ -57,7 +57,7 @@ class SurveysTest extends TestCase
 
         $token = null;
         Mail::assertSent(GuestMessageMail::class, function (GuestMessageMail $m) use (&$token) {
-            preg_match('#/encuesta/([A-Za-z0-9]{48})#', $m->body, $match);
+            preg_match('#/survey/([A-Za-z0-9]{48})#', $m->body, $match);
             $token = $match[1] ?? null;
 
             return str_contains($m->subjectLine, '¿Cómo valoras tu estancia');
@@ -78,18 +78,18 @@ class SurveysTest extends TestCase
         });
 
         // Página pública: sin datos personales más allá del nombre de pila; las 6 preguntas por defecto.
-        $this->get($this->url("/encuesta/{$token}"))->assertOk()->assertInertia(fn (Assert $p) => $p->component('GuestSurvey')
+        $this->get($this->url("/survey/{$token}"))->assertOk()->assertInertia(fn (Assert $p) => $p->component('GuestSurvey')
             ->where('first_name', 'Lucía')->where('answered', false)->has('questions', 6)->where('questions.0.text', 'Limpieza')
             ->missing('holder_email'));
         // En inglés, el texto en inglés.
-        $this->get($this->url("/encuesta/{$token}?lang=en"))->assertInertia(fn (Assert $p) => $p->where('questions.0.text', 'Cleanliness'));
+        $this->get($this->url("/survey/{$token}?lang=en"))->assertInertia(fn (Assert $p) => $p->where('questions.0.text', 'Cleanliness'));
 
         // Un token falso, de otro cliente o caducado no sirve.
-        $this->get($this->url('/encuesta/'.str_repeat('x', 48)))->assertNotFound();
+        $this->get($this->url('/survey/'.str_repeat('x', 48)))->assertNotFound();
         $this->makeTenantWithData('b');
-        $this->get($this->url("/encuesta/{$token}", 'b'))->assertNotFound();
+        $this->get($this->url("/survey/{$token}", 'b'))->assertNotFound();
         $this->travel(61)->days();
-        $this->get($this->url("/encuesta/{$token}"))->assertNotFound();
+        $this->get($this->url("/survey/{$token}"))->assertNotFound();
     }
 
     public function test_el_huesped_contesta_una_sola_vez_y_puntua_todas(): void
@@ -98,9 +98,9 @@ class SurveysTest extends TestCase
         $q = $this->in(fn () => SurveyQuestion::orderBy('sort')->get());
         $all = $q->mapWithKeys(fn ($x, $i) => [$x->id => [5, 4, 5, 3, 4, 5][$i]])->all();
 
-        $this->post($this->url("/encuesta/{$token}"), ['scores' => array_slice($all, 0, 5, true)])->assertSessionHasErrors('scores');
-        $this->post($this->url("/encuesta/{$token}"), ['scores' => [$q[0]->id => 6] + $all])->assertSessionHasErrors();
-        $this->post($this->url("/encuesta/{$token}"), ['scores' => $all, 'comment' => '  Todo genial, volveremos.  '])->assertSessionHasNoErrors();
+        $this->post($this->url("/survey/{$token}"), ['scores' => array_slice($all, 0, 5, true)])->assertSessionHasErrors('scores');
+        $this->post($this->url("/survey/{$token}"), ['scores' => [$q[0]->id => 6] + $all])->assertSessionHasErrors();
+        $this->post($this->url("/survey/{$token}"), ['scores' => $all, 'comment' => '  Todo genial, volveremos.  '])->assertSessionHasNoErrors();
 
         $this->in(function () use ($r) {
             $s = Survey::where('reservation_id', $r->id)->sole();
@@ -108,9 +108,9 @@ class SurveysTest extends TestCase
             $this->assertSame(6, SurveyAnswer::where('survey_id', $s->id)->count());
         });
         // Ya contestada: no se puede repetir y la página da las gracias (con nota alta, invita a la reseña).
-        $this->post($this->url("/encuesta/{$token}"), ['scores' => $all])->assertSessionHasErrors('scores');
+        $this->post($this->url("/survey/{$token}"), ['scores' => $all])->assertSessionHasErrors('scores');
         $this->in(fn () => $this->a['property']->forceFill(['review_url' => 'https://g.page/r/abc/review'])->save());
-        $this->get($this->url("/encuesta/{$token}"))->assertInertia(fn (Assert $p) => $p->where('answered', true)->has('questions', 0)->where('review_url', 'https://g.page/r/abc/review'));
+        $this->get($this->url("/survey/{$token}"))->assertInertia(fn (Assert $p) => $p->where('answered', true)->has('questions', 0)->where('review_url', 'https://g.page/r/abc/review'));
 
         // Reenviarla a mano no sale: ya contestó.
         $this->in(fn () => $this->assertSame('skipped', app(GuestEmails::class)->send($r->fresh(), 'survey', true)->status));
@@ -122,32 +122,32 @@ class SurveysTest extends TestCase
         $pid = $this->a['property']->id;
         $this->actingAs($this->a['user']);
 
-        $this->get($this->url('/configuracion'))->assertInertia(fn (Assert $p) => $p->has('surveys.properties.0.questions', 6)->where('surveys.properties.0.email_enabled', true));
+        $this->get($this->url('/settings'))->assertInertia(fn (Assert $p) => $p->has('surveys.properties.0.questions', 6)->where('surveys.properties.0.email_enabled', true));
 
-        $this->post($this->url("/configuracion/encuestas/{$pid}/preguntas"), ['text' => ''])->assertSessionHasErrors('text');
-        $this->post($this->url("/configuracion/encuestas/{$pid}/preguntas"), ['text' => 'Desayuno', 'text_en' => 'Breakfast'])->assertSessionHas('success');
+        $this->post($this->url("/settings/surveys/{$pid}/questions"), ['text' => ''])->assertSessionHasErrors('text');
+        $this->post($this->url("/settings/surveys/{$pid}/questions"), ['text' => 'Desayuno', 'text_en' => 'Breakfast'])->assertSessionHas('success');
         $qs = $this->in(fn () => SurveyQuestion::orderBy('sort')->get());
         $this->assertSame('Desayuno', $qs->last()->text);
 
         // Desactivar y borrar: dejan de preguntarse.
-        $this->put($this->url("/configuracion/encuestas/{$pid}/preguntas/{$qs[3]->id}"), ['text' => 'Ubicación', 'active' => false])->assertSessionHas('success');
-        $this->delete($this->url("/configuracion/encuestas/{$pid}/preguntas/{$qs[4]->id}"))->assertSessionHas('success');
+        $this->put($this->url("/settings/surveys/{$pid}/questions/{$qs[3]->id}"), ['text' => 'Ubicación', 'active' => false])->assertSessionHas('success');
+        $this->delete($this->url("/settings/surveys/{$pid}/questions/{$qs[4]->id}"))->assertSessionHas('success');
         $ids = $qs->pluck('id')->except([4])->reverse()->values()->all();
-        $this->put($this->url("/configuracion/encuestas/{$pid}/preguntas/orden"), ['ids' => $ids])->assertSessionHasNoErrors();
+        $this->put($this->url("/settings/surveys/{$pid}/questions/order"), ['ids' => $ids])->assertSessionHasNoErrors();
 
         auth()->logout();
-        $this->get($this->url("/encuesta/{$token}"))->assertInertia(fn (Assert $p) => $p->has('questions', 5)->where('questions.0.text', 'Desayuno'));
+        $this->get($this->url("/survey/{$token}"))->assertInertia(fn (Assert $p) => $p->has('questions', 5)->where('questions.0.text', 'Desayuno'));
         $active = $this->in(fn () => SurveyQuestion::where('active', true)->pluck('id'));
-        $this->post($this->url("/encuesta/{$token}"), ['scores' => $active->mapWithKeys(fn ($id) => [$id => 2])->all(), 'comment' => 'Ruido por la noche'])->assertSessionHasNoErrors();
+        $this->post($this->url("/survey/{$token}"), ['scores' => $active->mapWithKeys(fn ($id) => [$id => 2])->all(), 'comment' => 'Ruido por la noche'])->assertSessionHasNoErrors();
 
-        $this->actingAs($this->a['user'])->getJson($this->url("/configuracion/encuestas/{$pid}/resultados?days=30"))->assertOk()
+        $this->actingAs($this->a['user'])->getJson($this->url("/settings/surveys/{$pid}/results?days=30"))->assertOk()
             ->assertJsonPath('sent', 1)->assertJsonPath('answered', 1)->assertJsonPath('average', 2)
             ->assertJsonCount(5, 'questions')->assertJsonPath('latest.0.comment', 'Ruido por la noche')->assertJsonPath('latest.0.holder', 'Lucía Martín');
-        $this->getJson($this->url("/configuracion/encuestas/{$pid}/resultados?days=7"))->assertUnprocessable();
+        $this->getJson($this->url("/settings/surveys/{$pid}/results?days=7"))->assertUnprocessable();
 
         // Una pregunta de otro alojamiento no se toca desde este.
         $other = $this->in(fn () => \App\Modules\Properties\Models\Property::create(['name' => 'Otro', 'legal_entity_id' => $this->a['property']->legal_entity_id]));
-        $this->put($this->url("/configuracion/encuestas/{$other->id}/preguntas/{$qs[0]->id}"), ['text' => 'X'])->assertNotFound();
+        $this->put($this->url("/settings/surveys/{$other->id}/questions/{$qs[0]->id}"), ['text' => 'X'])->assertNotFound();
     }
 
     public function test_whatsapp_no_ofrece_la_encuesta(): void

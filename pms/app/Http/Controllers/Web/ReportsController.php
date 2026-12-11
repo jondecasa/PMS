@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Informes: ocupación, ADR y RevPAR; producción por canal; régimen (comidas por día); caja; facturación para la gestoría; tasa turística; encuesta del INE. */
 class ReportsController extends Controller
 {
-    public const REPORTS = ['ocupacion', 'canales', 'regimen', 'caja', 'facturacion', 'tasa', 'ine'];
+    public const REPORTS = ['occupancy', 'channels', 'board', 'cash', 'invoicing', 'tourist-tax', 'ine'];
 
     public function __construct(private Reports $reports, private PropertyAccess $access, private IneSurvey $ine) {}
 
@@ -65,14 +65,14 @@ class ReportsController extends Controller
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
-        $report = $data['report'] ?? 'ocupacion';
+        $report = $data['report'] ?? 'occupancy';
         $today = CarbonImmutable::today();
         // Por defecto: la caja de hoy, la facturación del mes pasado y el resto, el mes en curso.
         [$from, $to] = match ($report) {
-            'caja' => [$today, $today],
-            'regimen' => [$today, $today->addDays(13)], // las dos próximas semanas, para la cocina
-            'facturacion', 'ine' => [$today->subMonthNoOverflow()->startOfMonth(), $today->subMonthNoOverflow()->endOfMonth()],
-            'tasa' => [$today->startOfQuarter()->subQuarterNoOverflow(), $today->startOfQuarter()->subDay()], // trimestre pasado
+            'cash' => [$today, $today],
+            'board' => [$today, $today->addDays(13)], // las dos próximas semanas, para la cocina
+            'invoicing', 'ine' => [$today->subMonthNoOverflow()->startOfMonth(), $today->subMonthNoOverflow()->endOfMonth()],
+            'tourist-tax' => [$today->startOfQuarter()->subQuarterNoOverflow(), $today->startOfQuarter()->subDay()], // trimestre pasado
             default => [$today->startOfMonth(), $today->endOfMonth()],
         };
         $from = $data['from'] ?? $from->toDateString();
@@ -87,12 +87,12 @@ class ReportsController extends Controller
     private function run(string $report, array $ids, string $from, string $to, Request $request): array
     {
         return match ($report) {
-            'ocupacion' => $this->reports->occupancy($ids, $from, $to),
-            'canales' => $this->reports->channels($ids, $from, $to),
-            'regimen' => app(\App\Modules\Reports\BoardReport::class)->run($ids, $from, $to),
-            'caja' => $this->reports->cash($ids, $from, $to),
-            'facturacion' => $this->reports->invoices($ids, $from, $to),
-            'tasa' => $this->reports->touristTax($ids, $from, $to),
+            'occupancy' => $this->reports->occupancy($ids, $from, $to),
+            'channels' => $this->reports->channels($ids, $from, $to),
+            'board' => app(\App\Modules\Reports\BoardReport::class)->run($ids, $from, $to),
+            'cash' => $this->reports->cash($ids, $from, $to),
+            'invoicing' => $this->reports->invoices($ids, $from, $to),
+            'tourist-tax' => $this->reports->touristTax($ids, $from, $to),
             'ine' => $this->ineData($request, $ids, $from),
         };
     }
@@ -103,25 +103,25 @@ class ReportsController extends Controller
         $channel = fn (string $c) => __(['direct' => 'Directa', 'web' => 'Web propia', 'booking' => 'Booking.com', 'airbnb' => 'Airbnb', 'expedia' => 'Expedia', 'other' => 'Otro canal'][$c] ?? $c);
 
         return match ($report) {
-            'ocupacion' => [
+            'occupancy' => [
                 [__('Periodo'), __('Noches disponibles'), __('Noches vendidas'), __('Ocupación %'), __('Ingresos alojamiento'), 'ADR', 'RevPAR'],
                 array_map(fn ($r) => [$r['period'] ?? __('Total'), $r['available'], $r['sold'], (float) $r['occupancy'], $r['revenue'], $r['adr'], $r['revpar']], [...$d['rows'], $d['totals']]),
             ],
-            'canales' => [
+            'channels' => [
                 [__('Canal'), __('Reservas'), __('Noches'), __('Ingresos alojamiento'), 'ADR', __('% de ingresos'), __('Cancelaciones')],
                 [
                     ...array_map(fn ($r) => [$channel($r['channel']), $r['reservations'], $r['nights'], $r['revenue'], $r['adr'], (float) $r['share'], $r['cancelled']], $d['rows']),
                     [__('Total'), $d['totals']['reservations'], $d['totals']['nights'], $d['totals']['revenue'], $d['totals']['adr'], 100.0, $d['totals']['cancelled']],
                 ],
             ],
-            'regimen' => [
+            'board' => [
                 [__('Fecha'), __('Huéspedes adultos'), __('Huéspedes niños'), __('Desayunos adultos'), __('Desayunos niños'), __('Comidas adultos'), __('Comidas niños'), __('Cenas adultos'), __('Cenas niños')],
                 [
                     ...array_map(fn ($r) => [CarbonImmutable::parse($r['date'])->format('d/m/Y'), ...$r['guests'], ...$r['breakfast'], ...$r['lunch'], ...$r['dinner']], $d['rows']),
                     [__('Total'), ...$d['totals']['guests'], ...$d['totals']['breakfast'], ...$d['totals']['lunch'], ...$d['totals']['dinner']],
                 ],
             ],
-            'caja' => [
+            'cash' => [
                 [__('Fecha'), __('Hora'), __('Reserva'), __('Titular'), __('Alojamiento'), __('Forma de pago'), __('Importe'), __('Usuario'), __('Nota')],
                 array_map(fn ($m) => [
                     CarbonImmutable::parse($m['at'])->setTimezone(config('app.timezone'))->format('d/m/Y'),
@@ -129,7 +129,7 @@ class ReportsController extends Controller
                     $m['code'], $m['holder'], $m['property'], __(Payment::METHODS[$m['method']] ?? $m['method']), $m['amount'], $m['user'], $m['note'],
                 ], $d['movements']),
             ],
-            'facturacion' => [
+            'invoicing' => [
                 [
                     __('Fecha'), __('Número'), __('Tipo'), __('Rectifica a'), __('Emisor'), __('NIF emisor'), __('Cliente'), __('NIF cliente'),
                     ...collect($d['rates'])->flatMap(fn ($r) => [__('Base :rate %', ['rate' => $r]), __('IVA :rate %', ['rate' => $r])])->all(),
@@ -143,7 +143,7 @@ class ReportsController extends Controller
                     ['issued' => __('Emitida'), 'rectified' => __('Rectificada'), 'voided' => __('Anulada')][$r['status']] ?? $r['status'],
                 ], $d['rows']),
             ],
-            'tasa' => [
+            'tourist-tax' => [
                 [__('Llegada'), __('Salida'), __('Reserva'), __('Titular'), __('Alojamiento'), __('Unidad'), __('Personas'), __('Exentas'), __('Noches gravadas'), __('Estancias'), __('Importe'), __('Facturada')],
                 [
                     ...array_map(fn ($r) => [

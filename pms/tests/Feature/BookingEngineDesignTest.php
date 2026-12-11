@@ -28,10 +28,10 @@ class BookingEngineDesignTest extends TestCase
         DirectoryTenant::create(['id' => $this->a['tenant']->id, 'slug' => 'a', 'name' => 'A', 'cell_id' => config('cells.id')]);
 
         $entity = $this->a['property']->legal_entity_id;
-        $this->actingAs($this->a['user'])->post($this->url("/configuracion/cobros/{$entity}/stripe"));
-        $this->get($this->url("/configuracion/cobros/{$entity}/stripe/vuelta"));
+        $this->actingAs($this->a['user'])->post($this->url("/settings/payments/{$entity}/stripe"));
+        $this->get($this->url("/settings/payments/{$entity}/stripe/return"));
         // Se paga el 30 % al reservar.
-        $this->put($this->url("/configuracion/motor-reservas/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 30, 'terms' => null])
+        $this->put($this->url("/settings/booking-engine/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 30, 'terms' => null])
             ->assertSessionHasNoErrors();
         $this->page = $this->url('/booking-casa-a');
     }
@@ -93,7 +93,7 @@ class BookingEngineDesignTest extends TestCase
         $r = $this->in(fn () => Reservation::where('holder_email', 'ana@example.com')->firstOrFail());
         $this->assertSame([$plans['nr']->id, '180.00'], [$r->rate_plan_id, (string) $r->total]);
         $this->assertSame('180.00', $this->in(fn () => (string) GuestPayment::where('reservation_id', $r->id)->value('amount')));
-        $this->assertStringContainsString('/pago/', $res->headers->get('Location'));
+        $this->assertStringContainsString('/pay/', $res->headers->get('Location'));
 
         // Un plan que no se vende en la web no se puede elegir.
         $this->post($this->page, $this->guest(['rate_plan_id' => $plans['off']->id, 'holder_email' => 'otra@example.com']))->assertSessionHasErrors('rate_plan_id');
@@ -102,9 +102,9 @@ class BookingEngineDesignTest extends TestCase
     public function test_codigo_promocional(): void
     {
         $this->plans();
-        $this->post($this->url("/configuracion/motor-reservas/{$this->a['property']->id}/promociones"), ['code' => 'bienvenida 10', 'percent' => '10,5', 'min_nights' => 2, 'active' => true])
+        $this->post($this->url("/settings/booking-engine/{$this->a['property']->id}/promotions"), ['code' => 'bienvenida 10', 'percent' => '10,5', 'min_nights' => 2, 'active' => true])
             ->assertSessionHasNoErrors();
-        $this->post($this->url("/configuracion/motor-reservas/{$this->a['property']->id}/promociones"), ['code' => 'BIENVENIDA10', 'percent' => 5, 'active' => true])
+        $this->post($this->url("/settings/booking-engine/{$this->a['property']->id}/promotions"), ['code' => 'BIENVENIDA10', 'percent' => 5, 'active' => true])
             ->assertSessionHasErrors('code');
         auth()->logout();
 
@@ -131,15 +131,15 @@ class BookingEngineDesignTest extends TestCase
     public function test_aspecto_de_la_pagina_logo_y_portada(): void
     {
         $id = $this->a['property']->id;
-        $this->put($this->url("/configuracion/motor-reservas/{$id}/diseno"), [
+        $this->put($this->url("/settings/booking-engine/{$id}/design"), [
             'primary' => '#6b3e1f', 'accent' => '#f07a2a', 'background' => '#ffffff', 'font' => 'serif', 'layout' => 'grid',
             'title' => 'El Lagar', 'subtitle' => 'Bienestar y enoturismo', 'phone' => '+34 947 53 04 34', 'email' => 'hotel@example.com', 'website' => 'https://example.com', 'show_badges' => false,
         ])->assertSessionHasNoErrors();
-        $this->put($this->url("/configuracion/motor-reservas/{$id}/diseno"), ['primary' => 'rojo', 'accent' => '#f07a2a', 'background' => '#fff', 'font' => 'comic', 'layout' => 'list', 'show_badges' => true])
+        $this->put($this->url("/settings/booking-engine/{$id}/design"), ['primary' => 'rojo', 'accent' => '#f07a2a', 'background' => '#fff', 'font' => 'comic', 'layout' => 'list', 'show_badges' => true])
             ->assertSessionHasErrors(['primary', 'background', 'font']);
 
-        $this->post($this->url("/configuracion/motor-reservas/{$id}/imagen/logo"), ['image' => UploadedFile::fake()->image('logo.png', 900, 300)])->assertSessionHas('success');
-        $this->post($this->url("/configuracion/motor-reservas/{$id}/imagen/hero"), ['image' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')])->assertSessionHasErrors('image');
+        $this->post($this->url("/settings/booking-engine/{$id}/image/logo"), ['image' => UploadedFile::fake()->image('logo.png', 900, 300)])->assertSessionHas('success');
+        $this->post($this->url("/settings/booking-engine/{$id}/image/hero"), ['image' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')])->assertSessionHasErrors('image');
         auth()->logout();
 
         $logo = null;
@@ -158,7 +158,7 @@ class BookingEngineDesignTest extends TestCase
         $this->get("http://b.pms.test{$logo}")->assertNotFound();
 
         // Al quitarlo desaparece.
-        $this->actingAs($this->a['user'])->delete($this->url("/configuracion/motor-reservas/{$id}/imagen/logo"))->assertSessionHas('success');
+        $this->actingAs($this->a['user'])->delete($this->url("/settings/booking-engine/{$id}/image/logo"))->assertSessionHas('success');
         $this->get($this->url($logo))->assertNotFound();
     }
 
@@ -166,8 +166,8 @@ class BookingEngineDesignTest extends TestCase
     {
         $type = $this->a['units'][0]->unit_type_id;
         $base = ['name' => 'Doble', 'capacity' => 2, 'base_rate' => 100];
-        $this->put($this->url("/configuracion/tipologias/{$type}"), [...$base, 'size_m2' => 20, 'amenities' => ['jacuzzi', 'wifi', 'jacuzzi', 'non_smoking']])->assertSessionHasNoErrors();
-        $this->put($this->url("/configuracion/tipologias/{$type}"), [...$base, 'amenities' => ['helipuerto']])->assertSessionHasErrors('amenities.0');
+        $this->put($this->url("/settings/room-types/{$type}"), [...$base, 'size_m2' => 20, 'amenities' => ['jacuzzi', 'wifi', 'jacuzzi', 'non_smoking']])->assertSessionHasNoErrors();
+        $this->put($this->url("/settings/room-types/{$type}"), [...$base, 'amenities' => ['helipuerto']])->assertSessionHasErrors('amenities.0');
         auth()->logout();
 
         // Los servicios salen en el orden del catálogo.
@@ -178,11 +178,11 @@ class BookingEngineDesignTest extends TestCase
 
     public function test_otro_cliente_no_toca_los_codigos(): void
     {
-        $this->post($this->url("/configuracion/motor-reservas/{$this->a['property']->id}/promociones"), ['code' => 'VERANO', 'percent' => 10, 'active' => true]);
+        $this->post($this->url("/settings/booking-engine/{$this->a['property']->id}/promotions"), ['code' => 'VERANO', 'percent' => 10, 'active' => true]);
         $promo = $this->in(fn () => PromoCode::firstOrFail());
         $b = $this->makeTenantWithData('b');
 
-        $this->actingAs($b['user'])->delete("http://b.pms.test/configuracion/motor-reservas/promociones/{$promo->id}")->assertNotFound();
+        $this->actingAs($b['user'])->delete("http://b.pms.test/settings/booking-engine/promotions/{$promo->id}")->assertNotFound();
         $this->assertSame(1, $this->in(fn () => PromoCode::count()));
     }
 }

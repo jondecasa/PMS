@@ -37,7 +37,7 @@ const AEAT = lazy({ pending: 'Pendiente de envío', sent: 'Enviado', accepted: '
 const HACIENDA = lazy({ araba: 'Hacienda Foral de Álava', bizkaia: 'Hacienda Foral de Bizkaia', gipuzkoa: 'Hacienda Foral de Gipuzkoa' } as Record<string, string>)
 
 /** Factura imprimible con QR tributario: VERI*FACTU o, en el País Vasco, TicketBAI con su identificador. */
-export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, readonly = false, back_url = '/facturas' }: Props & { readonly?: boolean; back_url?: string }) {
+export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, readonly = false, back_url = '/invoices' }: Props & { readonly?: boolean; back_url?: string }) {
   const [action, setAction] = useState<'rectify' | 'void' | null>(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
@@ -46,7 +46,7 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
 
   const submit = () => {
     setBusy(true)
-    router.post(`/facturas/${i.id}/${action === 'rectify' ? 'rectificar' : 'anular'}`, { reason }, { onFinish: () => { setBusy(false); setAction(null) } })
+    router.post(`/invoices/${i.id}/${action === 'rectify' ? 'rectify' : 'void'}`, { reason }, { onFinish: () => { setBusy(false); setAction(null) } })
   }
 
   return (
@@ -102,7 +102,7 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
         </header>
 
         {i.rectified && (
-          <p className="inv-note">{t('Rectifica la factura')} <Link href={`/facturas/${i.rectified.id}`}>{i.rectified.number}</Link>{t('. Motivo:')} {i.rectification_reason}</p>
+          <p className="inv-note">{t('Rectifica la factura')} <Link href={`/invoices/${i.rectified.id}`}>{i.rectified.number}</Link>{t('. Motivo:')} {i.rectification_reason}</p>
         )}
 
         <section className="inv-customer">

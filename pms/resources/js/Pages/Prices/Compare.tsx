@@ -35,7 +35,7 @@ export default function Compare(props: Props) {
   const go = (next: Partial<Search>) => {
     const q = { ...s, ...next }
     setS(q)
-    router.get('/configuracion/precios/comparador', { property: property.id, ...q }, { preserveScroll: true, preserveState: true, replace: true })
+    router.get('/settings/prices/compare', { property: property.id, ...q }, { preserveScroll: true, preserveState: true, replace: true })
   }
   const typeName = (id: string) => types.find(ty => ty.id === id)?.name ?? '—'
   const planName = (id: string | null) => (id ? plans.find(p => p.id === id)?.name ?? '—' : t('Sin plan'))

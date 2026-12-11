@@ -30,9 +30,9 @@ class BookingEngineTest extends TestCase
 
         // Cuenta de cobro de la sociedad (Stripe simulado) y motor activo.
         $entity = $this->a['property']->legal_entity_id;
-        $this->actingAs($this->a['user'])->post($this->url("/configuracion/cobros/{$entity}/stripe"));
-        $this->get($this->url("/configuracion/cobros/{$entity}/stripe/vuelta"))->assertSessionHas('success');
-        $this->put($this->url("/configuracion/motor-reservas/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 100, 'terms' => null])
+        $this->actingAs($this->a['user'])->post($this->url("/settings/payments/{$entity}/stripe"));
+        $this->get($this->url("/settings/payments/{$entity}/stripe/return"))->assertSessionHas('success');
+        $this->put($this->url("/settings/booking-engine/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 100, 'terms' => null])
             ->assertSessionHasNoErrors();
         auth()->logout();
     }
@@ -60,7 +60,7 @@ class BookingEngineTest extends TestCase
     {
         $res = $this->post($this->url('/booking-casa-a'), $this->guest($extra));
         $res->assertRedirect();
-        $this->assertMatchesRegularExpression('#/pago/([A-Za-z0-9]{48})$#', $res->headers->get('Location'));
+        $this->assertMatchesRegularExpression('#/pay/([A-Za-z0-9]{48})$#', $res->headers->get('Location'));
 
         return substr($res->headers->get('Location'), -48);
     }
@@ -103,14 +103,14 @@ class BookingEngineTest extends TestCase
         $this->in(fn () => $this->assertThrows(fn () => app(CreateReservation::class)->handle(['unit_id' => $this->a['units'][1]->id, 'arrival' => '2027-03-02', 'departure' => '2027-03-03', 'holder_name' => 'Recepción']),
             \App\Modules\Reservations\Exceptions\UnitNotAvailable::class));
 
-        $this->get($this->url("/pago/{$token}"))->assertInertia(fn ($p) => $p->component('GuestPay')->where('booking.code', $r->code)->where('booking.status', 'pending')->where('payment.amount', '200.00'));
-        $this->post($this->url("/pago/{$token}/simulado"), ['result' => 'ok'])->assertRedirect();
+        $this->get($this->url("/pay/{$token}"))->assertInertia(fn ($p) => $p->component('GuestPay')->where('booking.code', $r->code)->where('booking.status', 'pending')->where('payment.amount', '200.00'));
+        $this->post($this->url("/pay/{$token}/simulated"), ['result' => 'ok'])->assertRedirect();
 
         $r = $this->in(fn () => $r->fresh());
         $this->assertSame([Reservation::CONFIRMED, null, '200.00'], [$r->status, $r->hold_expires_at, (string) $r->paid]);
         $this->in(fn () => $this->assertSame('online', \App\Modules\Reservations\Models\Payment::where('reservation_id', $r->id)->value('method')));
         Mail::assertSent(BookingConfirmedMail::class, fn ($m) => $m->hasTo('ana@example.com') && $m->reservation->is($r));
-        $this->get($this->url("/pago/{$token}"))->assertInertia(fn ($p) => $p->where('booking.status', 'confirmed')->where('payment.status', 'paid'));
+        $this->get($this->url("/pay/{$token}"))->assertInertia(fn ($p) => $p->where('booking.status', 'confirmed')->where('payment.status', 'paid'));
 
         $text = $this->in(fn () => (new BookingConfirmedMail($r->fresh(['property', 'unit.unitType'])))->render());
         $this->assertStringContainsString($r->code, $text);
@@ -126,7 +126,7 @@ class BookingEngineTest extends TestCase
         $token = $this->book(['accept' => '1']);
 
         $this->in(fn () => $this->assertSame('60.00', (string) GuestPayment::firstOrFail()->amount));
-        $this->post($this->url("/pago/{$token}/simulado"), ['result' => 'ok']);
+        $this->post($this->url("/pay/{$token}/simulated"), ['result' => 'ok']);
         $r = $this->in(fn () => Reservation::where('channel', 'web')->firstOrFail());
         $this->assertSame([Reservation::CONFIRMED, '60.00'], [$r->status, (string) $r->paid]);
     }
@@ -134,11 +134,11 @@ class BookingEngineTest extends TestCase
     public function test_sin_pagar_a_tiempo_se_cancela_y_un_pago_rechazado_se_puede_reintentar(): void
     {
         $token = $this->book();
-        $this->post($this->url("/pago/{$token}/simulado"), ['result' => 'ko']);
-        $this->get($this->url("/pago/{$token}"))->assertInertia(fn ($p) => $p->where('payment.status', 'failed')->where('booking.status', 'pending'));
+        $this->post($this->url("/pay/{$token}/simulated"), ['result' => 'ko']);
+        $this->get($this->url("/pay/{$token}"))->assertInertia(fn ($p) => $p->where('payment.status', 'failed')->where('booking.status', 'pending'));
 
         // Reintento: enlace nuevo con el mismo plazo.
-        $res = $this->post($this->url("/pago/{$token}/reintentar"));
+        $res = $this->post($this->url("/pay/{$token}/retry"));
         $retry = substr($res->headers->get('Location'), -48);
         $this->assertNotSame($token, $retry);
         $this->in(fn () => $this->assertSame(2, GuestPayment::count()));
@@ -148,7 +148,7 @@ class BookingEngineTest extends TestCase
         $this->artisan('booking:expire')->assertSuccessful();
         $r = $this->in(fn () => Reservation::where('channel', 'web')->firstOrFail());
         $this->assertSame(Reservation::CANCELLED, $r->status);
-        $this->get($this->url("/pago/{$retry}"))->assertInertia(fn ($p) => $p->where('payment.status', 'expired'));
+        $this->get($this->url("/pay/{$retry}"))->assertInertia(fn ($p) => $p->where('payment.status', 'expired'));
         $this->get($this->url('/booking-casa-a?arrival=2027-03-01&departure=2027-03-03'))->assertInertia(fn ($p) => $p->where('offers.0.available', 1));
     }
 
@@ -185,13 +185,13 @@ class BookingEngineTest extends TestCase
         $other = $this->in(fn () => Property::create(['name' => 'Otra Casa', 'legal_entity_id' => null]));
         $this->assertSame('otra-casa', $other->booking_slug);
 
-        $this->put($this->url("/configuracion/motor-reservas/{$other->id}"), ['enabled' => true, 'slug' => 'otra-casa', 'deposit_percent' => 100])->assertSessionHasErrors('enabled');
-        $this->put($this->url("/configuracion/motor-reservas/{$other->id}"), ['enabled' => false, 'slug' => 'casa-a', 'deposit_percent' => 100])->assertSessionHasErrors('slug'); // ya usada
-        $this->put($this->url("/configuracion/motor-reservas/{$other->id}"), ['enabled' => false, 'slug' => 'Casa A!', 'deposit_percent' => 100])->assertSessionHasErrors('slug');
+        $this->put($this->url("/settings/booking-engine/{$other->id}"), ['enabled' => true, 'slug' => 'otra-casa', 'deposit_percent' => 100])->assertSessionHasErrors('enabled');
+        $this->put($this->url("/settings/booking-engine/{$other->id}"), ['enabled' => false, 'slug' => 'casa-a', 'deposit_percent' => 100])->assertSessionHasErrors('slug'); // ya usada
+        $this->put($this->url("/settings/booking-engine/{$other->id}"), ['enabled' => false, 'slug' => 'Casa A!', 'deposit_percent' => 100])->assertSessionHasErrors('slug');
 
         // Recepción no configura.
         $recepcion = $this->in(fn () => \App\Models\User::create(['name' => 'R', 'email' => 'r@a.test', 'password' => 'x', 'role' => 'recepcion', 'all_properties' => true]));
-        $this->actingAs($recepcion)->put($this->url("/configuracion/motor-reservas/{$other->id}"), ['enabled' => false, 'slug' => 'x', 'deposit_percent' => 100])->assertForbidden();
+        $this->actingAs($recepcion)->put($this->url("/settings/booking-engine/{$other->id}"), ['enabled' => false, 'slug' => 'x', 'deposit_percent' => 100])->assertForbidden();
     }
 
     public function test_css_propio_del_cliente_desde_la_plataforma(): void
@@ -204,8 +204,8 @@ class BookingEngineTest extends TestCase
         DirectoryTenant::create(['id' => $platform->id, 'slug' => config('billing.issuer.tenant'), 'name' => 'Kaku', 'cell_id' => config('cells.id')]);
         $admin = $this->ctx()->run($platform, fn () => \App\Models\User::create(['name' => 'Admin', 'email' => 'admin@kaku.test', 'password' => 'x', 'role' => 'propietario', 'all_properties' => true]));
         $host = 'http://'.config('billing.issuer.tenant').'.pms.test';
-        $this->actingAs($admin)->put("{$host}/plataforma/clientes/{$this->a['tenant']->id}/css", ['booking_css' => 'h1{color:red}'])->assertSessionHas('success');
-        $this->actingAs($admin)->get("{$host}/plataforma/clientes/{$this->a['tenant']->id}")->assertInertia(fn ($p) => $p->where('client.booking_css', 'h1{color:red}'));
+        $this->actingAs($admin)->put("{$host}/platform/customers/{$this->a['tenant']->id}/css", ['booking_css' => 'h1{color:red}'])->assertSessionHas('success');
+        $this->actingAs($admin)->get("{$host}/platform/customers/{$this->a['tenant']->id}")->assertInertia(fn ($p) => $p->where('client.booking_css', 'h1{color:red}'));
         auth()->logout();
         $this->get($this->url('/booking-casa-a'))->assertInertia(fn ($p) => $p->where('css', 'h1{color:red}'));
     }

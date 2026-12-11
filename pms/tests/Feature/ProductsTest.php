@@ -42,7 +42,7 @@ class ProductsTest extends TestCase
 
     private function create(array $over = []): Product
     {
-        $this->actingAs($this->a['user'])->post($this->url("/configuracion/productos/{$this->a['property']->id}"), $this->product($over))->assertSessionHasNoErrors();
+        $this->actingAs($this->a['user'])->post($this->url("/settings/products/{$this->a['property']->id}"), $this->product($over))->assertSessionHasNoErrors();
 
         return $this->in(fn () => Product::latest('sort')->firstOrFail());
     }
@@ -57,18 +57,18 @@ class ProductsTest extends TestCase
         $parking = $this->create(['name' => 'Parking', 'category' => 'parking', 'price' => '12', 'pricing' => 'night', 'online' => false]);
         $this->assertSame(1, $parking->sort);
 
-        $this->get($this->url('/configuracion'))->assertInertia(fn ($pg) => $pg
+        $this->get($this->url('/settings'))->assertInertia(fn ($pg) => $pg
             ->where('products.properties.0.products.0.name', 'Desayuno')
             ->where('products.properties.0.products.1.vat_rate', 21));
 
         // Orden, edición, validación y borrado.
-        $this->patch($this->url("/configuracion/productos/{$parking->id}/orden"), ['direction' => 'up']);
+        $this->patch($this->url("/settings/products/{$parking->id}/order"), ['direction' => 'up']);
         $this->assertSame(['Parking', 'Desayuno'], $this->in(fn () => Product::orderBy('sort')->pluck('name')->all()));
-        $this->put($this->url("/configuracion/productos/{$p->id}"), $this->product(['price' => '11', 'active' => false]))->assertSessionHasNoErrors();
+        $this->put($this->url("/settings/products/{$p->id}"), $this->product(['price' => '11', 'active' => false]))->assertSessionHasNoErrors();
         $this->assertSame(['11.00', false], $this->in(fn () => [(string) $p->fresh()->price, $p->fresh()->active]));
-        $this->post($this->url("/configuracion/productos/{$this->a['property']->id}"), $this->product(['price' => '0', 'pricing' => 'mes', 'category' => 'x']))
+        $this->post($this->url("/settings/products/{$this->a['property']->id}"), $this->product(['price' => '0', 'pricing' => 'mes', 'category' => 'x']))
             ->assertSessionHasErrors(['price', 'pricing', 'category']);
-        $this->delete($this->url("/configuracion/productos/{$p->id}"))->assertSessionHas('success');
+        $this->delete($this->url("/settings/products/{$p->id}"))->assertSessionHas('success');
         $this->assertSame(1, $this->in(fn () => Product::count()));
     }
 
@@ -77,7 +77,7 @@ class ProductsTest extends TestCase
         $p = $this->create();
         $b = $this->makeTenantWithData('b');
 
-        $this->actingAs($b['user'])->put($this->url("/configuracion/productos/{$p->id}", 'b'), $this->product(['name' => 'Hackeado']))->assertNotFound();
+        $this->actingAs($b['user'])->put($this->url("/settings/products/{$p->id}", 'b'), $this->product(['name' => 'Hackeado']))->assertNotFound();
         $this->assertSame('Desayuno', $this->in(fn () => $p->fresh()->name));
     }
 
@@ -88,18 +88,18 @@ class ProductsTest extends TestCase
             'unit_id' => $this->a['units'][1]->id, 'arrival' => '2027-02-20', 'departure' => '2027-02-23', 'holder_name' => 'Ana', 'adults' => 2,
         ]));
 
-        $this->get($this->url("/reservas/{$r->id}"))->assertJsonPath('products.0.name', 'Desayuno')->assertJsonPath('products.0.quantity', 6);
+        $this->get($this->url("/reservations/{$r->id}"))->assertJsonPath('products.0.name', 'Desayuno')->assertJsonPath('products.0.quantity', 6);
 
-        $this->post($this->url("/reservas/{$r->id}/productos"), ['product_id' => $p->id])->assertSessionHas('success');
+        $this->post($this->url("/reservations/{$r->id}/products"), ['product_id' => $p->id])->assertSessionHas('success');
         $c = $this->in(fn () => Charge::firstOrFail());
         $this->assertSame(['Desayuno', '6.00', '9.50', '57.00', '10.00', $p->id], [$c->concept, (string) $c->quantity, (string) $c->unit_price, (string) $c->amount, (string) $c->vat_rate, $c->product_id]);
         $this->assertSame('57.00', $this->in(fn () => (string) $r->fresh()->extras));
 
         // Cantidad indicada a mano; un producto desactivado ya no se puede cargar.
-        $this->post($this->url("/reservas/{$r->id}/productos"), ['product_id' => $p->id, 'quantity' => 1]);
+        $this->post($this->url("/reservations/{$r->id}/products"), ['product_id' => $p->id, 'quantity' => 1]);
         $this->assertSame('66.50', $this->in(fn () => (string) $r->fresh()->extras));
         $this->in(fn () => $p->forceFill(['active' => false])->save());
-        $this->post($this->url("/reservas/{$r->id}/productos"), ['product_id' => $p->id])->assertSessionHasErrors('product_id');
+        $this->post($this->url("/reservations/{$r->id}/products"), ['product_id' => $p->id])->assertSessionHasErrors('product_id');
 
         // Cambiar el catálogo no toca lo ya cargado.
         $this->in(fn () => $p->forceFill(['price' => '20', 'name' => 'Otro'])->save());
@@ -111,9 +111,9 @@ class ProductsTest extends TestCase
         \App\Directory\Models\Cell::create(['id' => config('cells.id'), 'name' => 'local', 'region' => 'eu', 'base_url' => 'http://x', 'capacity' => 50]);
         DirectoryTenant::create(['id' => $this->a['tenant']->id, 'slug' => 'a', 'name' => 'A', 'cell_id' => config('cells.id')]);
         $entity = $this->a['property']->legal_entity_id;
-        $this->actingAs($this->a['user'])->post($this->url("/configuracion/cobros/{$entity}/stripe"));
-        $this->get($this->url("/configuracion/cobros/{$entity}/stripe/vuelta"));
-        $this->put($this->url("/configuracion/motor-reservas/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 50, 'terms' => null])->assertSessionHasNoErrors();
+        $this->actingAs($this->a['user'])->post($this->url("/settings/payments/{$entity}/stripe"));
+        $this->get($this->url("/settings/payments/{$entity}/stripe/return"));
+        $this->put($this->url("/settings/booking-engine/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 50, 'terms' => null])->assertSessionHasNoErrors();
 
         $breakfast = $this->create(['price' => '9.50']);                                                   // 2 pax × 2 noches = 38,00
         $crib = $this->create(['name' => 'Cuna', 'category' => 'otros', 'price' => '10', 'pricing' => 'unit']); // 10,00
@@ -136,7 +136,7 @@ class ProductsTest extends TestCase
         // Paga el 50 % de estancia + extras.
         $this->assertSame('124.00', $this->in(fn () => (string) GuestPayment::firstOrFail()->amount));
 
-        $this->post($this->url('/pago/'.substr($res->headers->get('Location'), -48).'/simulado'), ['result' => 'ok']);
+        $this->post($this->url('/pay/'.substr($res->headers->get('Location'), -48).'/simulated'), ['result' => 'ok']);
         $text = $this->in(fn () => (new BookingConfirmedMail($r->fresh(['property', 'unit.unitType'])))->render());
         $this->assertStringContainsString('Desayuno × 4', $text);
         $this->assertStringContainsString('248', $text);
@@ -148,21 +148,21 @@ class ProductsTest extends TestCase
         \App\Directory\Models\Cell::create(['id' => config('cells.id'), 'name' => 'local', 'region' => 'eu', 'base_url' => 'http://x', 'capacity' => 50]);
         DirectoryTenant::create(['id' => $this->a['tenant']->id, 'slug' => 'a', 'name' => 'A', 'cell_id' => config('cells.id')]);
         $entity = $this->a['property']->legal_entity_id;
-        $this->actingAs($this->a['user'])->post($this->url("/configuracion/cobros/{$entity}/stripe"));
-        $this->get($this->url("/configuracion/cobros/{$entity}/stripe/vuelta"));
-        $this->put($this->url("/configuracion/motor-reservas/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 100, 'terms' => null])->assertSessionHasNoErrors();
+        $this->actingAs($this->a['user'])->post($this->url("/settings/payments/{$entity}/stripe"));
+        $this->get($this->url("/settings/payments/{$entity}/stripe/return"));
+        $this->put($this->url("/settings/booking-engine/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 100, 'terms' => null])->assertSessionHasNoErrors();
 
         // Cava destacado, hasta 3 botellas; parking destacado (por noche: no se elige cantidad).
         $cava = $this->create(['name' => 'Botella de cava', 'price' => '24', 'pricing' => 'unit', 'upsell' => true, 'max_quantity' => 3]);
         $parking = $this->create(['name' => 'Parking', 'category' => 'parking', 'price' => '12', 'pricing' => 'night', 'upsell' => true]);
         $this->assertSame([true, 3], [$cava->upsell, $cava->max_quantity]);
-        $this->put($this->url("/configuracion/productos/{$cava->id}"), ['max_quantity' => 50] + $this->product(['name' => 'Botella de cava', 'pricing' => 'unit']))->assertSessionHasErrors('max_quantity');
+        $this->put($this->url("/settings/products/{$cava->id}"), ['max_quantity' => 50] + $this->product(['name' => 'Botella de cava', 'pricing' => 'unit']))->assertSessionHasErrors('max_quantity');
 
         // Foto: se convierte a WebP y se sirve en público; la anterior se borra al cambiarla.
-        $this->post($this->url("/configuracion/productos/{$cava->id}/foto"), ['image' => \Illuminate\Http\UploadedFile::fake()->image('cava.jpg', 1600, 1200)])->assertSessionHasNoErrors();
+        $this->post($this->url("/settings/products/{$cava->id}/photo"), ['image' => \Illuminate\Http\UploadedFile::fake()->image('cava.jpg', 1600, 1200)])->assertSessionHasNoErrors();
         $first = $this->in(fn () => $cava->fresh()->imageUrl());
-        $this->assertMatchesRegularExpression('#^/producto-foto/[0-9a-f-]{36}/product-[a-z0-9]{12}\.webp$#', $first);
-        $this->post($this->url("/configuracion/productos/{$cava->id}/foto"), ['image' => \Illuminate\Http\UploadedFile::fake()->image('cava2.png', 800, 800)])->assertSessionHasNoErrors();
+        $this->assertMatchesRegularExpression('#^/product-photo/[0-9a-f-]{36}/product-[a-z0-9]{12}\.webp$#', $first);
+        $this->post($this->url("/settings/products/{$cava->id}/photo"), ['image' => \Illuminate\Http\UploadedFile::fake()->image('cava2.png', 800, 800)])->assertSessionHasNoErrors();
         $second = $this->in(fn () => $cava->fresh()->imageUrl());
         $this->assertNotSame($first, $second);
         auth()->logout();
@@ -183,7 +183,7 @@ class ProductsTest extends TestCase
         $this->assertSame(3, $this->in(fn () => $cava->fresh()->quantityForBooking(Reservation::where('channel', 'web')->sole(), 9)));
 
         // Al borrar el producto se va su foto.
-        $this->actingAs($this->a['user'])->delete($this->url("/configuracion/productos/{$cava->id}"));
+        $this->actingAs($this->a['user'])->delete($this->url("/settings/products/{$cava->id}"));
         auth()->logout();
         $this->get($this->url($second))->assertNotFound();
     }

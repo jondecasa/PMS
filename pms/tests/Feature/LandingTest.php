@@ -33,8 +33,8 @@ class LandingTest extends TestCase
 
     public function test_la_entrada_de_clientes_pasa_a_entrar(): void
     {
-        $this->get(self::URL.'/entrar')->assertOk()->assertInertia(fn ($p) => $p->component('Central/Login'));
-        $this->post(self::URL.'/entrar', ['slug' => ''])->assertSessionHasErrors('slug');
+        $this->get(self::URL.'/sign-in')->assertOk()->assertInertia(fn ($p) => $p->component('Central/Login'));
+        $this->post(self::URL.'/sign-in', ['slug' => ''])->assertSessionHasErrors('slug');
     }
 
     public function test_la_peticion_de_demo_llega_a_ventas_con_responder_al_interesado(): void

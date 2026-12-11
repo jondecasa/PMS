@@ -57,7 +57,7 @@ function Form({ p }: { p: PropertyBooking }) {
   const copy = (text: string, what: string) => { navigator.clipboard?.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 2000) }
 
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/motor-reservas/${p.id}`, opts) }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/settings/booking-engine/${p.id}`, opts) }}>
       <header><h3>{p.name}</h3></header>
       {!p.payable && <p className="channel-notice">{t('Este alojamiento aún no tiene cuenta de cobro activa. Configúrala en «Cobros a huéspedes» para poder activar las reservas online.')}</p>}
       <label className="check">
@@ -116,7 +116,7 @@ function Design({ p, fonts, layouts }: { p: PropertyBooking; fonts: Record<strin
   )
 
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/motor-reservas/${p.id}/diseno`, opts) }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/settings/booking-engine/${p.id}/design`, opts) }}>
       <header><div><h3>{t('Aspecto de la página')}</h3><small className="muted">{t('Para que la página de reservas parezca parte de tu web.')}</small></div></header>
       <div className="design-grid">
         <div>
@@ -176,7 +176,7 @@ function ImageField({ p, kind, label, help }: { p: PropertyBooking; kind: 'logo'
   const upload = (file: File) => {
     setBusy(true)
     setError(null)
-    router.post(`/configuracion/motor-reservas/${p.id}/imagen/${kind}`, { image: file }, { ...opts, forceFormData: true, onError: e => setError(e.image ?? Object.values(e)[0] ?? null), onFinish: () => setBusy(false) })
+    router.post(`/settings/booking-engine/${p.id}/image/${kind}`, { image: file }, { ...opts, forceFormData: true, onError: e => setError(e.image ?? Object.values(e)[0] ?? null), onFinish: () => setBusy(false) })
   }
   return (
     <div className={`image-field img-${kind}`}>
@@ -184,7 +184,7 @@ function ImageField({ p, kind, label, help }: { p: PropertyBooking; kind: 'logo'
       <div className="image-box">{src ? <img src={src} alt={label} /> : <small className="muted">{t('Sin imagen')}</small>}</div>
       <span className="row gap">
         <button type="button" className="btn ghost sm" disabled={busy} onClick={() => input.current?.click()}>{busy ? t('Subiendo…') : src ? t('Cambiar') : t('Subir')}</button>
-        {src && <button type="button" className="btn ghost sm" onClick={() => router.delete(`/configuracion/motor-reservas/${p.id}/imagen/${kind}`, opts)}>{t('Quitar')}</button>}
+        {src && <button type="button" className="btn ghost sm" onClick={() => router.delete(`/settings/booking-engine/${p.id}/image/${kind}`, opts)}>{t('Quitar')}</button>}
       </span>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => { const file = e.target.files?.[0]; if (file) upload(file); e.target.value = '' }} />
       <small className="muted">{help}</small>
@@ -216,7 +216,7 @@ function Promos({ p }: { p: PropertyBooking }) {
                 <td className="num">{x.uses}</td>
                 <td className="num nowrap">
                   <button className="btn ghost sm" onClick={() => setEditing(x)}>{t('Editar')}</button>
-                  <button className="btn ghost sm" onClick={() => confirmThen(t('¿Borrar el código :code?', { code: x.code }), { title: t('Borrar código promocional'), confirm: t('Borrar'), danger: true }, () => router.delete(`/configuracion/motor-reservas/promociones/${x.id}`, opts))}>{t('Borrar')}</button>
+                  <button className="btn ghost sm" onClick={() => confirmThen(t('¿Borrar el código :code?', { code: x.code }), { title: t('Borrar código promocional'), confirm: t('Borrar'), danger: true }, () => router.delete(`/settings/booking-engine/promotions/${x.id}`, opts))}>{t('Borrar')}</button>
                 </td>
               </tr>
             ))}
@@ -235,7 +235,7 @@ function PromoForm({ p, promo, onDone }: { p: PropertyBooking; promo: Promo | nu
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const o = { ...opts, onSuccess: onDone }
-    promo ? f.put(`/configuracion/motor-reservas/promociones/${promo.id}`, o) : f.post(`/configuracion/motor-reservas/${p.id}/promociones`, o)
+    promo ? f.put(`/settings/booking-engine/promotions/${promo.id}`, o) : f.post(`/settings/booking-engine/${p.id}/promotions`, o)
   }
   return (
     <form className="panel-form inline" onSubmit={submit}>

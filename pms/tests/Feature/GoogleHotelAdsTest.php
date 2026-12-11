@@ -44,16 +44,16 @@ class GoogleHotelAdsTest extends TestCase
     private function bookingEngine(): void
     {
         $entity = $this->a['property']->legal_entity_id;
-        $this->post($this->url("/configuracion/cobros/{$entity}/stripe"));
-        $this->get($this->url("/configuracion/cobros/{$entity}/stripe/vuelta"))->assertSessionHas('success');
-        $this->put($this->url("/configuracion/motor-reservas/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 100, 'terms' => 'Cancelación gratuita hasta 3 días antes.'])
+        $this->post($this->url("/settings/payments/{$entity}/stripe"));
+        $this->get($this->url("/settings/payments/{$entity}/stripe/return"))->assertSessionHas('success');
+        $this->put($this->url("/settings/booking-engine/{$this->a['property']->id}"), ['enabled' => true, 'slug' => 'casa-a', 'deposit_percent' => 100, 'terms' => 'Cancelación gratuita hasta 3 días antes.'])
             ->assertSessionHasNoErrors();
     }
 
     private function completeProperty(): void
     {
         $p = $this->a['property'];
-        $this->put($this->url("/configuracion/alojamientos/{$p->id}"), [
+        $this->put($this->url("/settings/properties/{$p->id}"), [
             'name' => $p->name, 'type' => 'hotel', 'legal_entity_id' => $p->legal_entity_id, 'address' => 'Calle Mayor 12', 'city' => 'Burgos',
             'postal_code' => '09003', 'latitude' => '42.343900', 'longitude' => '-3.696900',
             'description' => 'Casa rural con encanto junto al casco histórico, habitaciones amplias y desayuno casero.',
@@ -68,29 +68,29 @@ class GoogleHotelAdsTest extends TestCase
     public function test_no_se_conecta_sin_la_ficha_completa_y_despues_manda_los_datos_a_channex(): void
     {
         $p = $this->a['property'];
-        $this->post($this->url("/configuracion/canales/{$p->id}/ventas/google"))->assertSessionHas('error', fn ($e) => str_contains($e, 'ubicación en el mapa') && str_contains($e, 'fotos'));
+        $this->post($this->url("/settings/channels/{$p->id}/sales/google"))->assertSessionHas('error', fn ($e) => str_contains($e, 'ubicación en el mapa') && str_contains($e, 'fotos'));
         $this->in(fn () => $this->assertSame(0, SalesChannel::count()));
 
-        $this->get($this->url('/configuracion'))->assertInertia(fn (Assert $page) => $page
+        $this->get($this->url('/settings'))->assertInertia(fn (Assert $page) => $page
             ->where('channels.properties.0.sales.5.code', 'google')
             ->where('channels.properties.0.sales.5.google.checklist.1.ok', false));
 
         // Coordenadas: las dos o ninguna.
-        $this->put($this->url("/configuracion/alojamientos/{$p->id}"), ['name' => $p->name, 'type' => 'hotel', 'legal_entity_id' => $p->legal_entity_id, 'latitude' => '42.3'])
+        $this->put($this->url("/settings/properties/{$p->id}"), ['name' => $p->name, 'type' => 'hotel', 'legal_entity_id' => $p->legal_entity_id, 'latitude' => '42.3'])
             ->assertSessionHasErrors('longitude');
 
         $this->bookingEngine();
         $this->completeProperty();
-        $this->post($this->url("/configuracion/canales/{$p->id}/ventas/google"))->assertSessionHas('success');
+        $this->post($this->url("/settings/channels/{$p->id}/sales/google"))->assertSessionHas('success');
         $this->in(function () use ($p) {
             $this->assertSame('active', SalesChannel::where('code', 'google')->sole()->active ? 'active' : 'inactive');
             $sent = app(ChannexApi::class)->last(ChannelConnection::sole()->channex_property_id, 'property');
             $this->assertSame(['Calle Mayor 12', 'Burgos', '09003', '42.343900', '-3.696900', '+34 947 000 000'], [$sent['address'], $sent['city'], $sent['zip_code'], $sent['latitude'], $sent['longitude'], $sent['phone']]);
             $this->assertStringContainsString('desayuno casero', $sent['content']['description']);
-            $this->assertStringStartsWith('http://a.pms.test/fotos/', $sent['content']['photos'][0]['url']);
+            $this->assertStringStartsWith('http://a.pms.test/photos/', $sent['content']['photos'][0]['url']);
         });
 
-        $this->get($this->url('/configuracion'))->assertInertia(fn (Assert $page) => $page
+        $this->get($this->url('/settings'))->assertInertia(fn (Assert $page) => $page
             ->where('channels.properties.0.sales.5.status', 'active')
             ->where('channels.properties.0.sales.5.google.booking_link', 'http://a.pms.test/booking-casa-a?arrival=(CHECKIN_DATE)&departure=(CHECKOUT_DATE)&adults=(ADULTS)&src=google'));
         $this->assertSame('google', SalesChannels::codeOf('Google Hotel Search'));
@@ -113,7 +113,7 @@ class GoogleHotelAdsTest extends TestCase
         $this->post($this->url('/booking-casa-a'), ['holder_name' => 'Ana Directa', 'arrival' => '2027-03-14', 'departure' => '2027-03-16'] + $guest)->assertRedirect();
         $this->in(fn () => $this->assertNull(Reservation::where('holder_name', 'Ana Directa')->sole()->channel_ref));
 
-        $this->actingAs($this->a['user'])->get($this->url('/configuracion'))->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($this->a['user'])->get($this->url('/settings'))->assertInertia(fn (Assert $page) => $page
             ->where('channels.properties.0.sales.5.stats.reservations', 1));
     }
 }

@@ -47,7 +47,7 @@ class SubscriptionSuspensionTest extends TestCase
 
     public function test_al_dia_no_hay_aviso_ni_bloqueo(): void
     {
-        $this->actingAs($this->a['user'])->get($this->url('/hoy'))->assertInertia(fn (Assert $p) => $p->where('billing_alert', null));
+        $this->actingAs($this->a['user'])->get($this->url('/today'))->assertInertia(fn (Assert $p) => $p->where('billing_alert', null));
     }
 
     public function test_en_el_mes_de_gracia_hay_aviso_para_todos_y_se_puede_reservar(): void
@@ -55,15 +55,15 @@ class SubscriptionSuspensionTest extends TestCase
         $this->pastDue(10);
         $deadline = now()->subDays(10)->addMonthNoOverflow()->toDateString();
 
-        $this->actingAs($this->a['user'])->get($this->url('/hoy'))->assertInertia(fn (Assert $p) => $p
+        $this->actingAs($this->a['user'])->get($this->url('/today'))->assertInertia(fn (Assert $p) => $p
             ->where('billing_alert.blocked', false)->where('billing_alert.blocks_at', $deadline)->where('billing_alert.can_fix', true));
 
         // También lo ve el resto del equipo, que no puede pagar: se le pide avisar al propietario.
         $staff = $this->ctx()->run($this->a['tenant'], fn () => User::create(['name' => 'Recepción 2', 'email' => 'r2@a.test', 'password' => 'secret-pass', 'role' => 'recepcion', 'all_properties' => true]));
-        $this->actingAs($staff)->get($this->url('/hoy'))->assertInertia(fn (Assert $p) => $p->where('billing_alert.can_fix', false));
+        $this->actingAs($staff)->get($this->url('/today'))->assertInertia(fn (Assert $p) => $p->where('billing_alert.can_fix', false));
 
         $before = $this->reservations();
-        $this->actingAs($this->a['user'])->post($this->url('/reservas'), $this->newReservation())->assertSessionHasNoErrors()->assertSessionMissing('error');
+        $this->actingAs($this->a['user'])->post($this->url('/reservations'), $this->newReservation())->assertSessionHasNoErrors()->assertSessionMissing('error');
         $this->assertSame($before + 1, $this->reservations());
     }
 
@@ -72,15 +72,15 @@ class SubscriptionSuspensionTest extends TestCase
         $this->pastDue(32);
         $r = $this->a['reservation'];
 
-        $this->actingAs($this->a['user'])->get($this->url('/hoy'))->assertInertia(fn (Assert $p) => $p->where('billing_alert.blocked', true));
+        $this->actingAs($this->a['user'])->get($this->url('/today'))->assertInertia(fn (Assert $p) => $p->where('billing_alert.blocked', true));
 
         // Recepción: ni alta ni mover.
         $before = $this->reservations();
-        $this->post($this->url('/reservas'), $this->newReservation())->assertRedirect()->assertSessionHas('error');
+        $this->post($this->url('/reservations'), $this->newReservation())->assertRedirect()->assertSessionHas('error');
         // Tampoco tecleando a mano una reserva «de Booking»: solo entra lo que importa el channel manager.
-        $this->post($this->url('/reservas'), ['channel' => 'booking'] + $this->newReservation())->assertSessionHas('error');
+        $this->post($this->url('/reservations'), ['channel' => 'booking'] + $this->newReservation())->assertSessionHas('error');
         $this->assertSame($before, $this->reservations());
-        $this->patch($this->url("/reservas/{$r->id}/mover"), ['unit_id' => $r->unit_id, 'arrival' => '2027-03-02', 'departure' => '2027-03-05'])->assertSessionHas('error');
+        $this->patch($this->url("/reservations/{$r->id}/move"), ['unit_id' => $r->unit_id, 'arrival' => '2027-03-02', 'departure' => '2027-03-05'])->assertSessionHas('error');
         $this->assertSame('2027-03-01', $this->ctx()->run($this->a['tenant'], fn () => $r->fresh()->arrival->toDateString()));
 
         // API: 402 con un código reconocible.
@@ -105,7 +105,7 @@ class SubscriptionSuspensionTest extends TestCase
 
         // Pagado: se levanta al momento.
         $this->entry->forceFill(['billing_status' => 'active', 'past_due_since' => null])->save();
-        $this->post($this->url('/reservas'), ['arrival' => '2027-06-01', 'departure' => '2027-06-03'] + $this->newReservation())->assertSessionMissing('error');
-        $this->get($this->url('/hoy'))->assertInertia(fn (Assert $p) => $p->where('billing_alert', null));
+        $this->post($this->url('/reservations'), ['arrival' => '2027-06-01', 'departure' => '2027-06-03'] + $this->newReservation())->assertSessionMissing('error');
+        $this->get($this->url('/today'))->assertInertia(fn (Assert $p) => $p->where('billing_alert', null));
     }
 }
