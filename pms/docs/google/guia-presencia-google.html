@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Kaku en Google · Guía para mejorar la presencia en Google</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 20mm }
+  @page :first { margin: 0 }
+  :root { --brand: #3d5a48; --soft: #d8e3da; --hot: #b2593e; --ink: #161816; --muted: #5d645d; --line: #e4e2da; --panel: #f4f3ee }
+  * { box-sizing: border-box }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  body { margin: 0; font: 10.5pt/1.5 "Segoe UI", Figtree, system-ui, sans-serif; color: var(--ink) }
+  h1, h2, h3 { line-height: 1.2; color: var(--ink) }
+  h2 { font-size: 17pt; margin: 0 0 4mm; padding-top: 2mm; color: var(--brand); break-after: avoid }
+  h2 .n { color: var(--hot); margin-right: 6px }
+  h3 { font-size: 12pt; margin: 6mm 0 2mm; break-after: avoid }
+  p { margin: 0 0 3mm }
+  ul, ol { margin: 0 0 3mm; padding-left: 6mm }
+  li { margin-bottom: 1.2mm }
+  a { color: var(--brand) }
+  small, .muted { color: var(--muted) }
+  section { break-before: page }
+  .keep { break-inside: avoid }
+
+  /* portada */
+  .cover { height: 297mm; padding: 26mm 22mm; background: #161816; color: #fff; display: flex; flex-direction: column; break-after: page }
+  .cover .logo { display: flex; align-items: center; gap: 12px; font-size: 20pt; font-weight: 700 }
+  .cover .logo svg { width: 46px; height: 46px }
+  .cover .kicker { margin-top: auto; color: #93b39d; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 10pt }
+  .cover h1 { color: #fff; font-size: 34pt; margin: 4mm 0 6mm; max-width: 150mm }
+  .cover .sub { font-size: 13pt; color: #d6dad3; max-width: 150mm }
+  .cover .meta { margin-top: 18mm; font-size: 10pt; color: #9aa298; border-top: 1px solid #2a2f2b; padding-top: 6mm }
+  .cover .bar { height: 5px; width: 70mm; background: linear-gradient(90deg, #c8694a 0 50%, #93b39d 50% 100%); margin-bottom: 8mm }
+
+  /* bloques */
+  .box { border: 1px solid var(--line); border-left: 4px solid var(--brand); background: var(--panel); border-radius: 6px; padding: 4mm 5mm; margin: 0 0 4mm; break-inside: avoid }
+  .box.warn { border-left-color: var(--hot) }
+  .box h4 { margin: 0 0 2mm; font-size: 10.5pt }
+  .box p:last-child, .box ul:last-child { margin-bottom: 0 }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm }
+  .kpi { border: 1px solid var(--line); border-radius: 6px; padding: 3mm 4mm; break-inside: avoid }
+  .kpi b { display: block; font-size: 15pt; color: var(--brand) }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 4mm; font-size: 9.5pt; break-inside: auto }
+  th, td { text-align: left; vertical-align: top; padding: 2mm 2.5mm; border-bottom: 1px solid var(--line) }
+  th { background: var(--brand); color: #fff; font-weight: 600 }
+  tr { break-inside: avoid }
+  td:first-child { font-weight: 600 }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 700; padding: .4mm 2mm; border-radius: 99px; background: var(--soft); color: var(--brand) }
+  .tag.todo { background: #f6e3dc; color: var(--hot) }
+  .steps { counter-reset: s; list-style: none; padding: 0 }
+  .steps > li { counter-increment: s; position: relative; padding-left: 10mm; margin-bottom: 3mm; break-inside: avoid }
+  .steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 6.5mm; height: 6.5mm; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 700; font-size: 9pt; display: grid; place-items: center }
+  .timeline { display: grid; grid-template-columns: 28mm 1fr; gap: 0; border-left: 3px solid var(--soft); margin: 0 0 4mm 2mm }
+  .timeline > div { padding: 1.5mm 0 1.5mm 4mm; break-inside: avoid }
+  .timeline .w { font-weight: 700; color: var(--hot) }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: var(--panel); padding: 0 1.2mm; border-radius: 3px }
+  .sources li { font-size: 9pt; word-break: break-all }
+  .toc { list-style: none; padding: 0; columns: 1 }
+  .toc li { display: flex; gap: 3mm; border-bottom: 1px dotted var(--line); padding: 1.6mm 0 }
+  .toc li span:first-child { color: var(--hot); font-weight: 700; width: 7mm }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="logo">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#000"/><path d="M11 8.5v15" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/><path d="M11.5 17 21.5 8.5" stroke="#c8694a" stroke-width="3.6" stroke-linecap="round"/><path d="M15 15.5 21.5 23.5" stroke="#93b39d" stroke-width="3.6" stroke-linecap="round"/></svg>
+    Kaku
+  </div>
+  <div class="kicker">Guía estratégica</div>
+  <div class="bar"></div>
+  <h1>Cómo mejorar la presencia de Kaku y de sus alojamientos en Google</h1>
+  <p class="sub">Google Hotel Center, enlaces de reserva gratuitos, Hotel Ads y el motor de reservas de Kaku en la búsqueda y en Maps.</p>
+  <div class="meta">Diciembre de 2026 · Uso interno<br>Basada en la documentación oficial de Google Hotel Center y Google Ads consultada en diciembre de 2026 (fuentes al final).</div>
+</div>
+
+<section style="break-before: auto">
+  <h2>Índice</h2>
+  <ol class="toc">
+    <li><span>1</span><span>Resumen: qué ganamos y qué hay que hacer</span></li>
+    <li><span>2</span><span>Cómo aparece un alojamiento en Google</span></li>
+    <li><span>3</span><span>El panorama en diciembre de 2026: lo que ha cambiado</span></li>
+    <li><span>4</span><span>Kaku como socio de conectividad de Google (connectivity partner)</span></li>
+    <li><span>5</span><span>El trabajo técnico en Kaku: qué tenemos y qué falta</span></li>
+    <li><span>6</span><span>Precisión de precios: la condición para no perder tráfico</span></li>
+    <li><span>7</span><span>Hotel Ads: campañas de pago para los clientes que quieran más</span></li>
+    <li><span>8</span><span>Lo que debe hacer cada alojamiento</span></li>
+    <li><span>9</span><span>La presencia de la propia marca Kaku en Google</span></li>
+    <li><span>10</span><span>Hoja de ruta, indicadores y riesgos</span></li>
+    <li><span>11</span><span>Fuentes</span></li>
+  </ol>
+
+</section>
+
+<section>
+  <h2><span class="n">1</span>Resumen: qué ganamos y qué hay que hacer</h2>
+  <p>Cuando alguien busca un hotel en Google, junto a la ficha aparece un módulo de precios con varias opciones para reservar: Booking.com, Expedia… y, si está conectado, <b>la web del propio hotel</b>. Esas opciones pueden ser <b>enlaces de reserva gratuitos</b> (sin coste por clic) o <b>anuncios de hotel</b> (de pago). Para salir ahí, el alojamiento tiene que enviar a Google sus precios y su disponibilidad.</p>
+  <div class="box">
+    <h4>La oportunidad para Kaku</h4>
+    <p>Google ya no acepta que un hotel se conecte por su cuenta: la integración directa está cerrada «por la alta demanda» y remite a los <b>socios de conectividad</b>, que pueden ser un CRS, un motor de reservas, un channel manager <b>o un PMS</b>. Kaku es PMS, motor de reservas y channel manager a la vez, y ya calcula sus precios con el modelo ARI (disponibilidad, tarifas e inventario) que Google recomienda. Si Kaku se convierte en socio de conectividad, <b>todos sus clientes podrán salir en Google con su precio y un botón directo a su motor de reservas</b>, sin comisión de OTA.</p>
+  </div>
+  <div class="grid2">
+    <div class="kpi"><b>0 €</b>por clic en los enlaces de reserva gratuitos: «Hotel partners pay no fee for free booking links».</div>
+    <div class="kpi"><b>3–13 semanas</b>dura el alta como socio según Google, desde la solicitud hasta la certificación de precios.</div>
+  </div>
+  <h3>Las tres líneas de trabajo</h3>
+  <ol class="steps">
+    <li><b>Kaku, socio de conectividad de Google.</b> Solicitarlo, construir los feeds (lista de alojamientos, contenido, precios ARI, página de destino) y certificar la precisión de precios. Es la palanca principal: convierte el motor de reservas de Kaku en un canal de venta directa desde Google para todos los clientes.</li>
+    <li><b>Cada alojamiento, bien presentado.</b> Ficha de empresa (Google Business Profile) reclamada y verificada, datos coherentes, fotos y reseñas. Kaku puede guiarlo desde la propia aplicación.</li>
+    <li><b>La marca Kaku, visible.</b> Aparecer en el directorio de socios de Google, posicionar la web comercial en búsquedas como «PMS para hoteles» o «software Verifactu para alojamientos» y medirlo todo.</li>
+  </ol>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Cómo aparece un alojamiento en Google</h2>
+  <table>
+    <tr><th style="width:30%">Elemento</th><th>Qué es</th><th style="width:26%">Qué se necesita</th></tr>
+    <tr><td>Ficha del alojamiento</td><td>El panel con nombre, fotos, ubicación, reseñas y servicios en la Búsqueda y en Maps.</td><td>Google Business Profile reclamado y verificado.</td></tr>
+    <tr><td>Precios y enlaces de reserva gratuitos</td><td>Opciones para reservar con su precio, en el módulo de precios. Google no cobra por ellos y el orden no depende de pagar.</td><td>Cuenta de Hotel Center (propia o de un socio), precios disponibles y página de destino.</td></tr>
+    <tr><td>Anuncios de hotel</td><td>Las posiciones patrocinadas del mismo módulo. Se pagan por clic o por conversión.</td><td>Lo anterior más una campaña en Google Ads vinculada a Hotel Center.</td></tr>
+    <tr><td>Resultados orgánicos</td><td>La web del alojamiento en los resultados normales.</td><td>SEO: contenidos, velocidad, datos estructurados y enlaces.</td></tr>
+  </table>
+  <p>Con solo la ficha completa, el alojamiento sale en Maps y en la Búsqueda <b>sin precios</b>. Para mostrar tarifas y enlaces de reserva hay que integrar precios y disponibilidad a través de Hotel Center. Desde el 30 de julio de 2025 <b>ya no se pueden añadir tarifas desde Google Business Profile</b>: el único camino es una integración.</p>
+  <div class="box">
+    <h4>Cómo ordena Google los enlaces gratuitos</h4>
+    <p>Según Google, cuentan la preferencia y el valor para el usuario, la experiencia de la página de destino y la <b>precisión histórica de los precios</b>. La relación comercial con Google no influye. Un motor de reservas rápido, que abre ya con las fechas buscadas y con el mismo precio que se vio en Google, sube posiciones.</p>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>El panorama en diciembre de 2026: lo que ha cambiado</h2>
+  <p>El mundo de los hoteles en Google ha cambiado mucho en 2025 y 2026, sobre todo en Europa. Antes de invertir conviene tener presentes estos cambios:</p>
+  <table>
+    <tr><th style="width:28%">Cambio</th><th>Qué dice Google</th><th style="width:30%">Qué supone para Kaku</th></tr>
+    <tr><td>Integración directa cerrada</td><td>«Direct integration with Google is currently unavailable due to high demand.» Los hoteles deben trabajar con un socio ya conectado o pedir a su proveedor que se conecte.</td><td>Es la puerta para Kaku: sus clientes no pueden hacerlo solos.</td></tr>
+    <tr><td>Tarifas desde Google Business Profile</td><td>Eliminadas desde el 30 de julio de 2025.</td><td>No hay atajo manual: el valor está en la integración.</td></tr>
+    <tr><td>Ley de Mercados Digitales (DMA) en el Espacio Económico Europeo</td><td>Google introduce la <b>Aggregator Unit</b> en los resultados de alojamiento en el EEE. Para aparecer hay que enviar un nuevo <b>feed POI</b> (datos de cada alojamiento: dirección, fotos, estrellas) desde Google Actions Center, y pedirlo con un formulario de soporte de Hotel Center (categoría «Other», indicando «Lodging VSS Onboarding»). Un conversor traduce los feeds de lista de hoteles al formato POI de forma provisional hasta finales de 2026. Los precios siguen por Hotel Center.</td><td>Todos los clientes de Kaku están en España: el feed POI y la solicitud son obligatorios en el plan desde el primer día.</td></tr>
+    <tr><td>Alquiler vacacional en el EEE</td><td>Desde el 8 de septiembre de 2026 la unidad de alquiler vacacional no aparece en la Búsqueda para usuarios del EEE. Sigue en Maps y en google.com/hotels. Google espera recuperarla más adelante.</td><td>Afecta a los apartamentos turísticos que se publiquen como alquiler vacacional. Hay que estudiar con Google cómo dar de alta cada tipo de alojamiento.</td></tr>
+    <tr><td>Campañas de hotel en Google Ads</td><td>A partir del cuarto trimestre de 2026 migran a las nuevas <b>campañas de Búsqueda para viajes</b>. Allí no existe la puja por comisión por conversión ni el CPC máximo porcentual: se usa CPC manual o pujas inteligentes de Búsqueda.</td><td>Mejor diseñar las campañas para el modelo nuevo y no para el antiguo.</td></tr>
+    <tr><td>Más rigor con los precios</td><td>Desde septiembre de 2025 Google retira más precios inexactos, y los socios con poca precisión histórica pueden recibir menos tráfico.</td><td>La precisión de precios debe ser una prioridad técnica (capítulo 6).</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="n">4</span>Kaku como socio de conectividad de Google</h2>
+  <p>Google describe el alta de un socio en varias fases. La documentación habla de 3 a 9 semanas para la integración, más la certificación; algunos socios lo han hecho en dos semanas.</p>
+  <div class="timeline">
+    <div class="w">Semana 1</div><div><b>Solicitud.</b> Formulario «Connectivity Partners» de Hotel Center, presentando a Kaku (PMS, motor de reservas y channel manager; número de alojamientos y países).</div>
+    <div class="w">Semana 2</div><div><b>Cuenta.</b> Google envía las condiciones para aceptarlas y crea la cuenta de Hotel Center, que es independiente de Google Ads. Un especialista técnico se pone en contacto.</div>
+    <div class="w">Semanas 3–4</div><div><b>Lista de alojamientos.</b> Por cada alojamiento: ID, nombre y dirección (obligatorios), y teléfono, coordenadas y servicios (recomendados). En XML, que vale para cualquier modo de envío.</div>
+    <div class="w">Semanas 4–5</div><div><b>Página de destino.</b> Una URL con variables (ID del alojamiento, fechas, viajeros…) que abra el motor de reservas en <b>el mismo alojamiento y con el mismo precio</b> que el usuario eligió en Google.</div>
+    <div class="w">Semanas 5–6</div><div><b>Contenido de habitaciones y tarifas</b> (XML): nombre, fotos, descripción, capacidad, planes de tarifa, si son reembolsables y servicios.</div>
+    <div class="w">Semanas 5–9</div><div><b>Precios.</b> Con la API <b>ARI</b>, que Google recomienda a todos los socios con acceso a tarifas por noche con restricciones, disponibilidad e inventario. Hay que cubrir cualquier duración, ocupación, habitación y plan, al menos durante el año siguiente. Las promociones son opcionales.</div>
+    <div class="w">Semanas 10–13</div><div><b>Certificación.</b> Google compara precios, habitaciones, tarifas, ocupación y moneda con la página de destino. Si hay discrepancias, las publica con capturas y su causa (por ejemplo, «Room sold out»).</div>
+    <div class="w">Después</div><div><b>Lanzamiento y escala.</b> Se activan los alojamientos y se pueden ofrecer campañas de pago (capítulo 7). Además, en el EEE: feed POI y solicitud «Lodging VSS Onboarding» para la Aggregator Unit.</div>
+  </div>
+  <div class="box warn">
+    <h4>Alternativa si Google tarda en aceptar a Kaku</h4>
+    <p>Kaku ya se conecta con <b>Channex</b> como channel manager. Se puede consultar si Channex, u otro proveedor del directorio de Google, puede publicar en Google las tarifas del motor de Kaku mientras se tramita el alta propia. Hay que tener en cuenta que el enlace llevaría a la web y la marca de ese proveedor, salvo que su integración permita indicar la página de destino de Kaku.</p>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">5</span>El trabajo técnico en Kaku: qué tenemos y qué falta</h2>
+  <table>
+    <tr><th style="width:24%">Pieza</th><th>Qué hay ya en Kaku</th><th style="width:38%">Qué falta</th></tr>
+    <tr><td>Precios y disponibilidad (ARI)</td><td><span class="tag">Hecho</span> Precios por tipología, tarifa y fecha, restricciones (estancia mínima, cierres), planes de tarifa con régimen y cancelación, y envío incremental a Channex.</td><td><span class="tag todo">Falta</span> Un canal «Google» con su tarifa, y el envío de mensajes ARI (tarifas, disponibilidad, inventario, impuestos y tasas) con reintentos y registro, como ya se hace con Channex.</td></tr>
+    <tr><td>Lista de alojamientos</td><td><span class="tag">Hecho</span> Nombre, dirección, código postal, coordenadas, teléfono, descripción y servicios de cada alojamiento.</td><td><span class="tag todo">Falta</span> Generar el feed XML de lista de hoteles con un ID estable por alojamiento, y el feed POI para el EEE.</td></tr>
+    <tr><td>Contenido de habitaciones</td><td><span class="tag">Hecho</span> Tipologías con capacidad, superficie, servicios y fotos.</td><td><span class="tag todo">Falta</span> Exportarlo al XML de contenido de habitaciones y planes.</td></tr>
+    <tr><td>Página de destino</td><td><span class="tag">Hecho</span> El motor abre ya con fechas y personas en la URL: <code>/booking-{alojamiento}?arrival=…&amp;departure=…&amp;adults=…&amp;children=…</code></td><td><span class="tag todo">Falta</span> Aceptar el plan y la habitación elegidos en Google, mostrarlos seleccionados, registrar la visita y la reserva que vienen de Google, y dar el precio total con impuestos y tasa turística antes de pedir datos personales.</td></tr>
+    <tr><td>Datos estructurados</td><td><span class="tag todo">No hay</span></td><td>JSON-LD en la página del motor: <code>Hotel</code> con <code>makesOffer</code>, o <code>Hotel</code> → <code>containsPlace</code> (<code>HotelRoom</code>) con <code>offers</code>, con el precio total de la estancia y marcando lo agotado. Google exige un 98–100 % de precisión para usarlos al validar precios.</td></tr>
+    <tr><td>Medición</td><td><span class="tag">Hecho</span> Reservas con canal «web propia» y canal de origen.</td><td><span class="tag todo">Falta</span> Un origen «Google» (por parámetro de la URL), un informe de reservas y de ingresos que vienen de Google y, si hay campañas, el seguimiento de conversiones de Google Ads.</td></tr>
+    <tr><td>Configuración</td><td><span class="tag todo">No hay</span></td><td>Una sección «Google» en Configuración para activar cada alojamiento, ver su estado en Hotel Center y los avisos de precisión.</td></tr>
+  </table>
+  <p class="muted">Estimación orientativa: entre 4 y 6 semanas de desarrollo para la integración ARI, los feeds y la página de destino, en paralelo a las fases de Google.</p>
+</section>
+
+<section>
+  <h2><span class="n">6</span>Precisión de precios: la condición para no perder tráfico</h2>
+  <p>Google comprueba que lo que muestra coincide con lo que encuentra el usuario al hacer clic. Si no coincide, retira los precios inexactos y reduce el tráfico del socio. Lista de comprobación para el motor de Kaku:</p>
+  <ul>
+    <li><b>El mismo precio total</b> de la estancia (con IVA, tasas y suplementos obligatorios), la misma habitación, el mismo plan, la misma ocupación y la misma moneda que en Google.</li>
+    <li><b>El precio total, antes de pedir datos personales.</b> La tasa turística, cuando aplica, debe estar incluida o desglosada desde el primer paso.</li>
+    <li><b>Agotado = agotado.</b> Si una tipología se llena, debe dejar de enviarse a Google de inmediato (con ARI, en el momento del cambio, y no en un proceso nocturno).</li>
+    <li><b>Confirmación inmediata.</b> Google pide que la oferta se confirme en 24 horas. El motor de Kaku ya confirma al momento.</li>
+    <li><b>Datos estructurados fiables</b> (98–100 %), que Google sigue en Hotel Center → Pricing → Accuracy («Structured Data Trustability Score»).</li>
+    <li><b>Pruebas automáticas.</b> Comparar a diario una muestra de estancias entre lo que se envía a Google y lo que muestra el motor, con el comparador de precios que ya tiene Kaku (<code>PriceComparison</code>).</li>
+  </ul>
+  <div class="box warn">
+    <h4>Riesgo de paridad</h4>
+    <p>Si el alojamiento vende más barato en Booking.com que en su web, Google mostrará la OTA por delante. El comparador de Kaku ya marca en rojo los canales con comisión más baratos que el motor propio: conviene avisar de ello en la sección «Google».</p>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">7</span>Hotel Ads: campañas de pago para los clientes que quieran más</h2>
+  <p>Los enlaces gratuitos dan visibilidad, pero las posiciones destacadas del módulo de precios son de pago. Con la integración hecha, Kaku puede ofrecer las campañas como servicio adicional o dejar que el cliente o su agencia las gestione.</p>
+  <ul>
+    <li><b>Requisitos:</b> lista de hoteles, precios actualizados y páginas de destino en una cuenta de Hotel Center <b>vinculada a Google Ads</b>, propia o a través del socio.</li>
+    <li><b>Modelo actual (campañas de hotel):</b> pujas por conversión (comisión por conversión; comisión por estancia solo para algunos socios) o por clic (CPC máximo fijo o porcentual, CPC mejorado y ROAS objetivo).</li>
+    <li><b>Modelo nuevo (campañas de Búsqueda para viajes, desde el cuarto trimestre de 2026):</b> sin comisión por conversión ni CPC porcentual. CPC manual por entidad y pujas inteligentes de Búsqueda, y el CPC ya no se multiplica por las noches.</li>
+    <li><b>Subasta:</b> Google tiene en cuenta la puja y la calidad del anuncio, incluida la precisión de los precios del socio. Unos precios exactos abaratan los clics.</li>
+  </ul>
+  <div class="box">
+    <h4>Propuesta de producto</h4>
+    <p>Un módulo «Google» en Kaku con tres niveles: <b>1)</b> enlaces gratuitos, incluidos en la suscripción y que se activan con un clic; <b>2)</b> informe de reservas y de retorno desde Google; <b>3)</b> campañas gestionadas, con un presupuesto mensual del cliente y seguimiento de conversiones. El primer nivel es un argumento de venta frente a otros PMS: «tu web en Google, sin comisión».</p>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">8</span>Lo que debe hacer cada alojamiento</h2>
+  <p>Aunque Kaku envíe los precios, la ficha del alojamiento es suya. Kaku puede guiarlo con una lista de tareas en la aplicación:</p>
+  <ol class="steps">
+    <li><b>Reclamar y verificar la ficha</b> en Google Business Profile, con la categoría correcta (hotel, hostal, apartamentos…).</li>
+    <li><b>Datos idénticos en todas partes:</b> nombre, dirección y teléfono iguales en la ficha, en Kaku (Configuración → Alojamientos) y en las OTA. Las coordenadas del mapa de Kaku deben coincidir con las de la ficha.</li>
+    <li><b>Web oficial:</b> el enlace de la ficha debe llevar a la web del alojamiento o directamente al motor de reservas de Kaku.</li>
+    <li><b>Fotos y servicios</b> completos y actualizados: piscina, aparcamiento, mascotas, accesibilidad…</li>
+    <li><b>Reseñas:</b> pedirlas siempre y contestarlas. Kaku ya envía un email tras la salida con el «enlace para dejar reseña» (Configuración → Emails al huésped): basta con poner ahí el enlace de reseñas de Google de la ficha.</li>
+    <li><b>Paridad de precios:</b> que la web propia no sea más cara que las OTA (ver el capítulo 6).</li>
+    <li><b>Estado en Google:</b> buscar el alojamiento en Google y comprobar que aparece «Web oficial» o el nombre del motor con su precio. Google sugiere esa misma comprobación.</li>
+  </ol>
+  <div class="box warn">
+    <h4>Pendiente de confirmar con Google</h4>
+    <p>La documentación consultada no explica cómo se asigna la etiqueta «Sitio oficial» a un enlace de reserva ni en qué categoría deben darse de alta los apartamentos turísticos tras el cambio del alquiler vacacional en el EEE. Hay que preguntarlo al especialista de Google durante el alta (fase de cuenta).</p>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">9</span>La presencia de la propia marca Kaku en Google</h2>
+  <h3>Directorio de socios de Google</h3>
+  <p>Google remite a los hoteles a su lista de socios conectados (ads.google.com/hotels/partners) y a su buscador de socios (travel.google/partners/hotels/find-a-partner). Estar ahí es un canal de captación gratuito y de mucha confianza: <b>es el principal beneficio de marca del alta como socio</b>.</p>
+  <h3>Web comercial y posicionamiento</h3>
+  <ul>
+    <li><b>Google Search Console</b> para el dominio de Kaku, con un <code>sitemap.xml</code> (hoy no hay) que incluya la portada, la página legal y, más adelante, páginas por funcionalidad.</li>
+    <li><b>Páginas por búsqueda</b> que respondan a lo que se busca: «PMS para hoteles pequeños», «software Verifactu para alojamientos», «TicketBAI para hoteles», «SES.Hospedajes parte de viajeros», «motor de reservas sin comisión», «channel manager Booking y Airbnb». Kaku ya resuelve todas esas obligaciones legales: es su mejor contenido.</li>
+    <li><b>Datos estructurados</b> en la web comercial: <code>Organization</code> con logo, y <code>SoftwareApplication</code> con categoría, precio desde y valoraciones cuando las haya. También <code>FAQPage</code> para las preguntas frecuentes de la portada.</li>
+    <li><b>Ficha de empresa de Kaku</b> en Google Business Profile, con reseñas de clientes.</li>
+    <li><b>Casos de éxito</b>: alojamientos que venden directo desde Google con Kaku, con cifras.</li>
+  </ul>
+  <h3>Campañas de la marca</h3>
+  <ul>
+    <li>Búsqueda con la marca «Kaku» (barata, protege de la competencia).</li>
+    <li>Búsquedas de necesidad: «Verifactu hotel», «PMS sin comisiones», «SES Hospedajes software», con la demo como objetivo de conversión (el formulario de demo de la portada ya existe).</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">10</span>Hoja de ruta, indicadores y riesgos</h2>
+  <table>
+    <tr><th style="width:20%">Plazo</th><th>Acciones</th></tr>
+    <tr><td>Días 1–15</td><td>Solicitud de socio de conectividad. Search Console y sitemap de la web comercial. Ficha de empresa de Kaku. Lista de tareas de Google Business Profile para los clientes. Enlace de reseñas de Google en los emails tras la salida.</td></tr>
+    <tr><td>Días 15–60</td><td>Desarrollo: canal «Google» con ARI, feeds de lista de alojamientos, de contenido y POI, página de destino con plan y habitación, datos estructurados y origen «Google» en las reservas. Formulario «Lodging VSS Onboarding» para el EEE.</td></tr>
+    <tr><td>Días 60–90</td><td>Certificación de precios con 2 o 3 alojamientos piloto (un hotel y un edificio de apartamentos). Corrección de discrepancias. Lanzamiento de los enlaces gratuitos para todos los clientes que lo activen.</td></tr>
+    <tr><td>A partir de 90</td><td>Informe de reservas desde Google en la aplicación. Oferta de campañas gestionadas con el modelo de campañas de Búsqueda para viajes. Páginas de contenido y casos de éxito.</td></tr>
+  </table>
+  <h3>Indicadores</h3>
+  <div class="grid2">
+    <div class="kpi"><b>Precisión de precios</b>en Hotel Center: objetivo «Excelente» y datos estructurados por encima del 98 %.</div>
+    <div class="kpi"><b>Alojamientos activos</b>en Google sobre el total de clientes.</div>
+    <div class="kpi"><b>Reservas e ingresos desde Google</b>por alojamiento y mes, y comisión de OTA ahorrada.</div>
+    <div class="kpi"><b>Demos que llegan de Google</b>a la web comercial (orgánico y de pago).</div>
+  </div>
+  <h3>Riesgos</h3>
+  <ul>
+    <li><b>Lista de espera de Google</b> para nuevos socios: mitigar con un proveedor ya conectado mientras tanto (capítulo 4).</li>
+    <li><b>Cambios por la DMA</b> en el EEE, aún en curso: revisar los avisos de Hotel Center cada mes.</li>
+    <li><b>Apartamentos turísticos</b> con poca visibilidad mientras el alquiler vacacional no vuelva a la Búsqueda en el EEE.</li>
+    <li><b>Precios inexactos</b>, que hacen perder tráfico de forma automática: pruebas diarias y alertas.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">11</span>Fuentes</h2>
+  <p class="muted">Documentación oficial consultada en diciembre de 2026. Google la cambia a menudo: conviene revisarla antes de cada fase.</p>
+  <ul class="sources">
+    <li>Hotel Center · Hotel owners, paso 2 (compartir tarifas): https://support.google.com/hotelprices/answer/11946931</li>
+    <li>Hotel Center · Connectivity partners, paso 3 (desarrollar y probar la integración): https://support.google.com/hotelprices/answer/11947466</li>
+    <li>Hotel Center · Alta de socios (cuenta y certificación): https://support.google.com/hotelprices/answer/11947461, https://support.google.com/hotelprices/answer/11947220, https://support.google.com/hotelprices/answer/11946631</li>
+    <li>Hotel Center · Guía para agencias: https://support.google.com/hotelprices/answer/11947339</li>
+    <li>Hotel Center · Enlaces de reserva gratuitos: https://support.google.com/hotelprices/answer/10472393</li>
+    <li>Hotel Center · Datos estructurados de precios: https://support.google.com/hotelprices/answer/14739390</li>
+    <li>Hotel Center · Aggregator Unit y DMA en el EEE: https://support.google.com/hotelprices/answer/18988713</li>
+    <li>Hotel Center · Alquiler vacacional en el EEE: https://support.google.com/hotelprices/answer/18988613</li>
+    <li>Hotel Center · Anuncios: https://support.google.com/hotelprices/announcements/9652284</li>
+    <li>Google Ads · Campañas de hotel: https://support.google.com/google-ads/answer/9238461</li>
+    <li>Directorio de socios: https://ads.google.com/hotels/partners/ y https://travel.google/partners/hotels/find-a-partner/</li>
+  </ul>
+</section>
+
+</body>
+</html>
