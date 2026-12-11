@@ -14,6 +14,7 @@ interface Props {
   client: {
     id: string; slug: string; name: string; status: string; cell_id: string; price_list: string; billing_cycle: string
     billing_status: string; payment_method: string | null; billing_email: string | null; created_at: string | null
+    standing: { state: 'ok' | 'grace' | 'blocked'; since: string | null; blocks_at: string | null }
     customer: { name: string | null; tax_id: string | null; address: string | null; country: string | null }
     usage: { units: number; properties: number } | null
     quote: { monthly: string } | null
@@ -100,6 +101,13 @@ export default function PlatformClient({ client: c, price_lists, types }: Props)
               <h3>{t('Facturación')}</h3>
               <span className={`tag ${tone(c.billing_status)}`}>{BILLING_STATUS[c.billing_status] ?? c.billing_status}</span>
             </header>
+            {c.standing.state !== 'ok' && (
+              <p className="banner danger-banner">
+                {c.standing.state === 'blocked'
+                  ? t('Reservas bloqueadas por impago desde el :date.', { date: c.standing.blocks_at ?? '' })
+                  : t('Impago desde el :since: en periodo de gracia hasta el :date.', { since: c.standing.since ?? '', date: c.standing.blocks_at ?? '' })}
+              </p>
+            )}
             <dl className="facts">
               <dt>{t('Facturar a')}</dt><dd>{c.customer.name ?? '—'}{c.customer.tax_id && <> · {c.customer.tax_id}</>}</dd>
               {c.customer.address && <><dt>{t('Dirección')}</dt><dd>{c.customer.address}</dd></>}

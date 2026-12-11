@@ -23,6 +23,7 @@ class DirectoryTenant extends Model
     protected $connection = 'directory';
     protected $table = 'tenants';
     protected $guarded = [];
+    protected $casts = ['past_due_since' => 'datetime'];
 
     public function cell(): BelongsTo
     {

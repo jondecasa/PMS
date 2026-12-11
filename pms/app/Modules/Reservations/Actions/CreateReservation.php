@@ -2,6 +2,7 @@
 
 namespace App\Modules\Reservations\Actions;
 
+use App\Modules\Billing\BillingStanding;
 use App\Modules\Customers\Customers;
 use App\Modules\Properties\Models\Unit;
 use App\Modules\Reservations\Exceptions\UnitNotAvailable;
@@ -21,6 +22,12 @@ class CreateReservation
      */
     public function handle(array $data): Reservation
     {
+        // Impago de la suscripción: sin reservas nuevas. Solo entran las que importa el channel
+        // manager (el huésped ya la tiene confirmada en la OTA); a mano, ninguna, sea del canal que sea.
+        if (empty($data['from_channel'])) {
+            app(BillingStanding::class)->ensureCanBook();
+        }
+
         return $this->guardOverlap(fn () => DB::transaction(function () use ($data) {
             // Bloquea la unidad: dos altas simultáneas se ejecutan en serie.
             // La consulta ya va filtrada por cliente: una unidad ajena "no existe".

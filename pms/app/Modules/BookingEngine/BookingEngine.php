@@ -243,7 +243,7 @@ class BookingEngine
     public function book(Property $p, array $data): array
     {
         $this->assertStay($p, $data['arrival'], $data['departure'], $data['adults'], $data['children']);
-        if (! $this->payable($p)) {
+        if (! $this->payable($p) || app(\App\Modules\Billing\BillingStanding::class)->blocked()) {
             throw new UnitNotAvailable(__('Este alojamiento no acepta reservas online ahora mismo.'));
         }
         // Lista negra: sin dar el motivo, se le remite al alojamiento.

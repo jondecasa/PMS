@@ -139,7 +139,7 @@ class BookingImporter
                 $unitId = $sameType && $this->isFree($current->unit_id, $arrival, $departure, $current->id)
                     ? $current->unit_id
                     : $this->freeUnit($conn, $typeId, $arrival, $departure, $rev, $current->id);
-                $current = $this->move->handle($current, $unitId, $arrival, $departure);
+                $current = $this->move->handle($current, $unitId, $arrival, $departure, fromChannel: true);
             }
             $current->fill($details + ['rate_plan_id' => $planId ?? $current->rate_plan_id]);
             $current->forceFill(['ota_collects' => $this->otaCollects($rev)])->save();
@@ -156,6 +156,7 @@ class BookingImporter
             'channel' => $this->channel($rev['ota']),
             'channel_ref' => $rev['ota_code'],
             'rate_plan_id' => $planId,
+            'from_channel' => true,
             'override_restrictions' => true,
         ]);
         if ($current) {
