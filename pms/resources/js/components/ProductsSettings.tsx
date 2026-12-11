@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { CHARGE_CATEGORIES, eur, type ChargeCategory, type Product } from '../lib'
 import { t } from '../i18n'
 import Req from './Req'
+import { confirmThen } from './confirm'
 
 export interface ProductsData {
   pricing: Record<Product['pricing'], string>
@@ -58,7 +59,7 @@ export default function ProductsSettings({ data }: { data: ProductsData }) {
                     </td>
                     <td className="num nowrap">
                       <button className="btn sm ghost" onClick={() => setEditing(x.id)}>{t('Editar')}</button>
-                      <button className="btn sm ghost" onClick={() => confirm(t('¿Borrar :name? Los cargos ya hechos no cambian.', { name: x.name })) && router.delete(`/configuracion/productos/${x.id}`, opts)}>{t('Borrar')}</button>
+                      <button className="btn sm ghost" onClick={() => confirmThen(t('¿Borrar :name? Los cargos ya hechos no cambian.', { name: x.name }), { title: t('Borrar producto'), confirm: t('Borrar'), danger: true }, () => router.delete(`/configuracion/productos/${x.id}`, opts))}>{t('Borrar')}</button>
                     </td>
                   </tr>
                 ))}

@@ -7,6 +7,7 @@ import NewReservation, { type Prefill } from './NewReservation'
 import CheckinWizard from './CheckinWizard'
 import { LOCALES, getLocale, lazy, t } from '../i18n'
 import { BRAND, Logo } from '../brand'
+import { confirmDialog } from './confirm'
 
 interface Ui {
   openReservation: (id: string) => void
@@ -123,8 +124,8 @@ export default function Layout({ title, actions, children }: { title: string; ac
               <div className="demo-box">
                 <b>{t('Cuenta de demostración')}</b>
                 {page.props.demo && (
-                  <button className="btn sm ghost" disabled={regenerating} onClick={() => {
-                    if (!confirm(t('Se borrarán todas las reservas, huéspedes, cargos, cobros y facturas de esta cuenta y se crearán de nuevo con las fechas de hoy. La configuración (alojamientos, unidades, equipo) se mantiene. ¿Regenerar?'))) return
+                  <button className="btn sm ghost" disabled={regenerating} onClick={async () => {
+                    if (!(await confirmDialog(t('Se borrarán todas las reservas, huéspedes, cargos, cobros y facturas de esta cuenta y se crearán de nuevo con las fechas de hoy. La configuración (alojamientos, unidades, equipo) se mantiene. ¿Regenerar?'), { title: t('Regenerar la demostración'), confirm: t('Regenerar'), danger: true }))) return
                     router.post('/configuracion/demo/regenerar', {}, { onStart: () => setRegenerating(true), onFinish: () => setRegenerating(false) })
                   }}>{regenerating ? t('Regenerando…') : t('↻ Regenerar con fechas de hoy')}</button>
                 )}

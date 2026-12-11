@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { GUEST_EMAIL_KINDS, type GuestEmailKind } from '../lib'
 import { lazy, t } from '../i18n'
 import Req from './Req'
+import { confirmThen } from './confirm'
 
 interface KindData { kind: Exclude<GuestEmailKind, 'survey'>; enabled: boolean; name: string; params: string[]; offset_days: number; send_hour: number; include_channels: boolean }
 interface PropertyWa {
@@ -75,7 +76,7 @@ function Account({ p, webhookUrl, webhookReady }: { p: PropertyWa; webhookUrl: s
       <div className="row gap wrap">
         <button className="btn primary" disabled={f.processing || !f.data.phone_number_id || (!p.account && !f.data.access_token)}>{p.account ? t('Guardar') : t('Conectar')}</button>
         {p.account && (
-          <button type="button" className="btn ghost" onClick={() => { if (confirm(t('¿Desconectar WhatsApp de :name? Dejarán de salir los mensajes automáticos.', { name: p.name }))) router.delete(`/configuracion/whatsapp/${p.id}`, opts) }}>
+          <button type="button" className="btn ghost" onClick={() => confirmThen(t('¿Desconectar WhatsApp de :name? Dejarán de salir los mensajes automáticos.', { name: p.name }), { title: t('Desconectar WhatsApp'), confirm: t('Desconectar'), danger: true }, () => router.delete(`/configuracion/whatsapp/${p.id}`, opts))}>
             {t('Desconectar')}
           </button>
         )}

@@ -5,6 +5,7 @@ import PricesNav from '../components/PricesNav'
 import { PROPERTY_TYPES, dayOfMonth, eur, fmtRange, fromIso, isWeekend, monthShort, toIso, weekday, type PropertyRef } from '../lib'
 import { t, tn } from '../i18n'
 import Req from '../components/Req'
+import { confirmDialog } from '../components/confirm'
 
 interface RateType {
   id: string; name: string; capacity: number; base_rate: string
@@ -66,9 +67,9 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
 
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v])
 
-  const submit = (clear: boolean) => (e?: FormEvent) => {
+  const submit = (clear: boolean) => async (e?: FormEvent) => {
     e?.preventDefault()
-    if (clear && !confirm(t('Las noches elegidas volverán al precio calculado con la base, las temporadas y el fin de semana. ¿Continuar?'))) return
+    if (clear && !(await confirmDialog(t('Las noches elegidas volverán al precio calculado con la base, las temporadas y el fin de semana. ¿Continuar?'), { title: t('Quitar los precios fijados'), confirm: t('Quitar precios') }))) return
     form.transform(d => ({ ...d, price: clear ? null : d.price }))
     form.post('/configuracion/precios', { preserveScroll: true, preserveState: true })
   }
