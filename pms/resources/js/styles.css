@@ -1575,3 +1575,14 @@ dd.tone-good { color: #2e8b57 } dd.tone-warn { color: #d68910 } dd.tone-bad { co
 .confirm-modal.is-danger .confirm-icon { background: color-mix(in srgb, var(--hot) 16%, var(--bg)); color: var(--hot) }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap }
 @media (max-width: 480px) { .confirm-actions .btn { flex: 1 } }
+
+/* ---------- páginas de error dentro de la aplicación ---------- */
+.error-page { max-width: 460px; margin: 6vh auto; text-align: center; display: grid; justify-items: center; gap: 6px }
+.error-page h1 { font-size: 24px; margin: 4px 0; line-height: 1.25 }
+.error-page p { margin: 0 0 14px }
+.error-mark { width: 48px; height: 48px; margin-bottom: 10px }
+.error-code { font-size: 13px; font-weight: 700; letter-spacing: .08em; color: var(--hot); text-transform: uppercase }
+.error-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap }
+.error-shell { min-height: 100vh; display: grid; place-content: center; padding: 24px; background: var(--panel) }
+.error-shell .error-page { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 32px 28px; margin: 0; width: min(460px, calc(100vw - 48px)) }
+.error-shell > footer { text-align: center; margin-top: 18px }

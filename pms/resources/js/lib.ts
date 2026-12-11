@@ -233,7 +233,7 @@ export async function getJson<T>(url: string): Promise<T> {
   return res.json() as Promise<T>
 }
 
-/** POST con respuesta JSON (CSRF por la cookie XSRF-TOKEN de Laravel). Lanza los errores de validación. */
+/** POST con respuesta JSON (CSRF por la cookie XSRF-TOKEN). Lanza los errores de validación. */
 export async function postJson<T>(url: string, body: unknown): Promise<T> {
   const xsrf = decodeURIComponent(document.cookie.split('; ').find(c => c.startsWith('XSRF-TOKEN='))?.slice(11) ?? '')
   const res = await fetch(url, {

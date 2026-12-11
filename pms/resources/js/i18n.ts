@@ -1,6 +1,6 @@
 // Traducciones. Los textos se escriben en español (son la clave) y
-// lang/en.json, el mismo fichero que usa Laravel con __(), da el inglés.
-// Marcadores como en Laravel: t('Reserva :code cancelada.', { code }).
+// lang/en.json, el mismo fichero que usa el servidor con __(), da el inglés.
+// Marcadores como en el servidor: t('Reserva :code cancelada.', { code }).
 import en from '../../lang/en.json'
 
 export type Locale = 'es' | 'en'

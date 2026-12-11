@@ -65,4 +65,6 @@ return Application::configure(basePath: dirname(__DIR__))
             return response()->json(['message' => 'Operación no permitida.'], 403);
         });
         $exceptions->dontFlash(['document_number']);
+        // Páginas de error de la propia aplicación (ver App\Http\ErrorPages).
+        $exceptions->respond(fn (\Symfony\Component\HttpFoundation\Response $response, \Throwable $e, \Illuminate\Http\Request $request) => \App\Http\ErrorPages::respond($response, $e, $request));
     })->create();

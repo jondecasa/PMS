@@ -2772,5 +2772,6 @@
     "Usar la cuenta de la sociedad": "Use the company's account",
     "Quitar cuenta propia": "Remove own account",
     "Borrar tipología": "Delete room type",
-    "Borrar unidad": "Delete unit"
+    "Borrar unidad": "Delete unit",
+    "La sesión ha caducado por inactividad. Vuelve a intentarlo.": "Your session expired due to inactivity. Please try again."
 }

@@ -39,7 +39,7 @@ class TenancyServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Colas: el cliente viaja con el trabajo (Context de Laravel) y se
+        // Colas: el cliente viaja con el trabajo (Context del framework) y se
         // restaura en el worker antes de ejecutarlo.
         Context::hydrated(function (ContextRepository $context) {
             $id = $context->get('tenant_id');

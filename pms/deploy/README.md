@@ -16,7 +16,7 @@ push a pre ──► GitHub Actions (tests PostgreSQL, tipos, build, traduccione
 
 ## 1. Servidor
 
-Un VPS (Hetzner, DigitalOcean, OVH…) gestionado con **Laravel Forge** o **Ploi**,
+Un VPS (Hetzner, DigitalOcean, OVH…) gestionado con **Forge** o **Ploi**,
 con PHP 8.2+ (extensiones `pdo_pgsql`, `bcmath`, `gd`, `zip`, `mbstring`),
 Composer, Node 20+, Nginx y PostgreSQL 15+.
 

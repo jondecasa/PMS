@@ -1,6 +1,6 @@
 <?php
 
-// Solo los nombres de los campos: los mensajes en inglés vienen de Laravel.
+// Solo los nombres de los campos: los mensajes en inglés vienen del framework.
 return [
     "attributes" => array (
   'name' => 'name',
