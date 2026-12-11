@@ -818,11 +818,13 @@ Una sociedad con domicilio fiscal en Araba, Bizkaia o Gipuzkoa factura con **Tic
 
 ## Parte de viajeros (SES.Hospedajes)
 
-Al hacer el check-in se envía el parte de viajeros (PV) al servicio web de SES.Hospedajes del Ministerio del Interior (especificación v3.1.2).
+Al hacer el check-in se envía el parte de viajeros (PV), y al reservar, la comunicación de la reserva (RH) y sus anulaciones, al servicio web de SES.Hospedajes del Ministerio del Interior (especificación v3.1.2).
 
 - **Credenciales por sociedad:** en *Configuración → Sociedades fiscales → SES.Hospedajes* se ponen el código de arrendador (10 dígitos) y el usuario y la contraseña del servicio web (no los del portal). La contraseña se guarda cifrada con la clave del cliente. El código de establecimiento va en cada alojamiento.
 - **Datos del huésped:** nombre y dos apellidos (el segundo obligatorio con DNI/NIE), documento y número de soporte (DNI/NIE), fecha de nacimiento, nacionalidad, sexo, domicilio completo (con código INE del municipio si es España), teléfono o email y, para menores, parentesco con un adulto. El check-in y el registro online no se completan sin ellos.
 - **Envío:** XML → ZIP → Base64 en un sobre SOAP con autenticación básica. SES responde con un lote; un segundo trabajo consulta el lote con reintentos (`config/ses.php`) y guarda el código de comunicación. Un rechazo queda anotado en la reserva con el motivo y, desde la ficha, se pueden corregir los datos y reenviar. Los partes que siguen sin respuesta del Ministerio pasada una hora se vuelven a consultar cada hora (`ses:check`, en el planificador).
+- **Municipios del INE:** el domicilio en España se elige con un buscador (nombre o código), con la relación de municipios del INE a 1 de enero de 2025 en `public/data/ine-municipios.json` (8.132 municipios, ~70 KB comprimido): el navegador la descarga una vez y busca sin ir al servidor; si hay código postal, primero los de su provincia. El servidor valida que el código exista (`AppModulesSesMunicipalities`). Para actualizarla, se descarga el diccionario del INE del año y se regenera el JSON con el mismo formato.
+- **Reservas (RH) y anulaciones:** cada reserva se comunica al crearla (titular con rol TI y los viajeros que ya se conozcan con rol VI; fechas con hora `T00:00:00`). Si cambian las fechas, las personas o el titular, se anula la comunicación anterior (operación B, con su código de comunicación) y se envía otra; si se cancela, se anula. Cada alta y cada anulación es una fila de `ses_communications` con su lote, código y estado; la ficha de la reserva las muestra y deja reintentar las que fallaron, y `ses:check` vuelve a consultar las que siguen sin respuesta. Cada sociedad elige qué reservas comunica (*SES.Hospedajes* en la sociedad): solo las directas (por defecto, porque las de Booking.com, Airbnb… las comunica la plataforma), todas o ninguna. Las reservas ya pasadas no se comunican.
 - **Tipo de pago:** plataforma si la OTA cobra la reserva (lo dice Channex en `payment_collect` y se guarda en `reservations.ota_collects`; si no se sabe, Airbnb y Expedia cobran ellos y Booking.com no). Si no, la forma de cobro que más suma en la caja (tarjeta, efectivo, transferencia…), tarjeta si solo hubo pago online y, sin cobros, en destino.
 
 **Modos** (`SES_MODE`):
@@ -833,12 +835,11 @@ Al hacer el check-in se envía el parte de viajeros (PV) al servicio web de SES.
 **Antes de producción:**
 - Comprobar los códigos de `app/Modules/Ses/Codes.php` (tipo de documento, sexo, tipo de pago, parentesco) contra las tablas del Ministerio: `php artisan ses:catalogo {cliente} {NIF} TIPO_DOCUMENTO`.
 - Probar en `pruebas` con credenciales reales de una sociedad.
-- Pendiente: buscador de municipios INE (hoy se escribe el código), comunicaciones de reservas (RH) y anulaciones.
+- Confirmar en `pruebas` el espacio de nombres del alta de reservas (`altaReservaHospedaje`, en `BookingReport::NAMESPACE`): la especificación solo lo da en la figura del XSD.
 
 ## Pendiente
 
 - Interfaz: catálogo de productos por alojamiento, invitación de usuarios por email.
-- SES.Hospedajes: buscador de municipios INE, comunicaciones de reservas (RH) y anulaciones.
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
 - Channex: probar con una cuenta real de staging, y avisar al canal de los cambios hechos en el PMS sobre reservas de OTA (hoy solo se actualiza la disponibilidad).

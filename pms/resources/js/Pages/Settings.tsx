@@ -306,7 +306,7 @@ interface Entity {
   id: string; name: string; tax_id: string | null; address: string | null; postal_code: string | null; city: string | null; province: string | null; properties_count: number
   tax_system: 'verifactu' | 'ticketbai'; tbai_territory: string | null; tbai_certificate_info: CertInfo | null
   invoices_count: number; suggested_territory: string | null
-  ses_landlord_code: string | null; ses_ws_user: string | null; ses_has_password: boolean
+  ses_landlord_code: string | null; ses_ws_user: string | null; ses_has_password: boolean; ses_bookings: 'off' | 'direct' | 'all'
 }
 interface PType { id: string; name: string; capacity: number; base_rate: string; description: string | null; units_count: number; properties: string[]; included_guests: number | null; extra_adult: string; extra_child: string; size_m2: number | null; amenities: string[] }
 interface PUnit {
@@ -732,7 +732,7 @@ function Entities({ entities, tbai, ses: { mode: sesMode } }: Props) {
 
 /** Credenciales del servicio web de SES.Hospedajes (parte de viajeros) de una sociedad. */
 function SesForm({ en, mode, onDone }: { en: Entity; mode: string; onDone: () => void }) {
-  const f = useForm({ ses_landlord_code: en.ses_landlord_code ?? '', ses_ws_user: en.ses_ws_user ?? '', ses_ws_password: '' })
+  const f = useForm({ ses_landlord_code: en.ses_landlord_code ?? '', ses_ws_user: en.ses_ws_user ?? '', ses_ws_password: '', ses_bookings: en.ses_bookings })
   const save = (e: React.FormEvent) => { e.preventDefault(); f.put(`/configuracion/sociedades/${en.id}/ses`, { preserveScroll: true, onSuccess: () => f.setData('ses_ws_password', '') }) }
   return (
     <form className="panel-form" onSubmit={save}>
@@ -745,6 +745,12 @@ function SesForm({ en, mode, onDone }: { en: Entity; mode: string; onDone: () =>
         <label className="span2">{t('Contraseña del servicio web')}<input type="password" value={f.data.ses_ws_password} onChange={e => f.setData('ses_ws_password', e.target.value)} autoComplete="new-password" placeholder={en.ses_has_password ? t('Guardada · déjala vacía para mantenerla') : ''} /><Err m={f.errors.ses_ws_password} /></label>
       </div>
       <p className="small muted">{t('La contraseña se guarda cifrada con la clave de tu cuenta y nunca se muestra. Para quitar las credenciales, vacía el código de arrendador y guarda.')}</p>
+      <label>{t('Comunicar las reservas (en 24 h, y sus cambios y anulaciones)')}
+        <select value={f.data.ses_bookings} onChange={e => f.setData('ses_bookings', e.target.value as Entity['ses_bookings'])}>
+          <option value="direct">{t('Solo las directas (las de Booking.com, Airbnb… las comunica la plataforma)')}</option>
+          <option value="all">{t('Todas, también las de los canales')}</option>
+          <option value="off">{t('Ninguna')}</option>
+        </select><Err m={f.errors.ses_bookings} /></label>
       <div className="row gap">
         <button className="btn primary" disabled={f.processing}>{t('Guardar')}</button>
         <button type="button" className="btn ghost" onClick={onDone}>{t('Cerrar')}</button>

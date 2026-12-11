@@ -986,7 +986,7 @@ h2 .vip-tag { margin-left: 8px; font-size: 12px }
 .holder-field { position: relative; display: grid; gap: 4px }
 .customer-results { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; margin: 2px 0 0; padding: 4px; list-style: none; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-pop); max-height: 280px; overflow: auto }
 .customer-results button { width: 100%; text-align: left; background: none; border: 0; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: inherit; display: grid; gap: 2px }
-.customer-results button:hover, .customer-results button:focus-visible { background: var(--panel) }
+.customer-results button:hover, .customer-results button:focus-visible, .customer-results button.on { background: var(--panel) }
 .customer-picked { margin: 0 }
 .customers-table tr.clickable { cursor: pointer }
 .customers-table tr.blocked-row td:first-child { box-shadow: inset 3px 0 0 var(--danger, #b42318) }
@@ -1559,3 +1559,5 @@ dd.tone-good { color: #2e8b57 } dd.tone-warn { color: #d68910 } dd.tone-bad { co
 .bk-stepper { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgba(0,0,0,.15); border-radius: 999px; padding: 2px 6px }
 .bk-stepper button { border: 0; background: none; font-size: 16px; width: 24px; cursor: pointer; color: inherit }
 .bk-stepper button:disabled { opacity: .35; cursor: default }
+.ses-bookings { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
+.ses-bookings .btn { margin-left: 6px }

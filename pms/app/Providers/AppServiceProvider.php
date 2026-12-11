@@ -45,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
                 report($e); // un fallo de WhatsApp no impide la reserva
             }
             app(\App\Modules\Mail\MailAlerts::class)->newReservation($r);
+            self::syncSes($r);
         }));
         // Aviso al equipo cuando se cancela una reserva (en recepción o desde un canal).
         \App\Modules\Reservations\Models\Reservation::updated(function (\App\Modules\Reservations\Models\Reservation $r) {
@@ -54,6 +55,13 @@ class AppServiceProvider extends ServiceProvider
             // Club de fidelización: al terminar una estancia el cliente puede subir de nivel.
             if ($r->wasChanged('status') && $r->status === \App\Modules\Reservations\Models\Reservation::CHECKED_OUT && $r->customer_id) {
                 \Illuminate\Support\Facades\DB::afterCommit(fn () => app(\App\Modules\Loyalty\Loyalty::class)->recalc([$r->customer_id]));
+            }
+        });
+        // SES.Hospedajes: si cambian las fechas, las personas o el titular, o se cancela,
+        // se anula lo comunicado y, si sigue en pie, se comunica de nuevo.
+        \App\Modules\Reservations\Models\Reservation::updated(function (\App\Modules\Reservations\Models\Reservation $r) {
+            if ($r->wasChanged(['status', 'arrival', 'departure', 'adults', 'children', 'holder_name', 'holder_phone', 'holder_email', 'property_id', 'code'])) {
+                \Illuminate\Support\Facades\DB::afterCommit(fn () => self::syncSes($r));
             }
         });
         // Lector del buzón de cada alojamiento (IMAP).
@@ -81,6 +89,16 @@ class AppServiceProvider extends ServiceProvider
         // Un Gate por permiso de rol: "can:reservations.manage" en rutas y $user->can() en código.
         foreach (array_keys(\App\Modules\Access\Roles::PERMISSIONS) as $permission) {
             \Illuminate\Support\Facades\Gate::define($permission, fn (\App\Models\User $user) => $user->hasPermission($permission));
+        }
+    }
+
+    /** Comunicación de la reserva a SES.Hospedajes: un fallo no impide guardar la reserva. */
+    private static function syncSes(\App\Modules\Reservations\Models\Reservation $r): void
+    {
+        try {
+            app(\App\Modules\Ses\BookingReports::class)->sync($r->fresh() ?? $r);
+        } catch (\Throwable $e) {
+            report($e);
         }
     }
 }

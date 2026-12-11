@@ -121,6 +121,18 @@ class FrontDeskController extends Controller
                 'invoice_id' => $c->invoice_id,
             ]),
             'nights' => $reservation->nights(),
+            // Comunicaciones de la reserva a SES.Hospedajes (altas y anulaciones), la última primero.
+            'ses_bookings' => \App\Modules\Ses\Models\SesCommunication::where('reservation_id', $reservation->id)
+                ->latest()->limit(6)->get()
+                ->map(fn ($c) => [
+                    'id' => $c->id,
+                    'operation' => $c->operation,
+                    'status' => $c->status,
+                    'reference' => $c->reference,
+                    'error' => $c->error,
+                    'voided' => (bool) $c->voided_at,
+                    'at' => ($c->sent_at ?? $c->created_at)->toIso8601String(),
+                ]),
             // Ficha de cliente: marcas, preferencias, notas internas y estancias (en los alojamientos que ve).
             'customer' => ($c = $reservation->customer) ? [
                 ...$c->toSummary(), 'preferences' => $c->preferences, 'notes' => $c->notes,
@@ -344,6 +356,22 @@ class FrontDeskController extends Controller
             'sent' => back()->with('success', __('Parte de viajeros enviado a SES.Hospedajes.')),
             'submitted' => back()->with('success', __('Parte enviado a SES.Hospedajes; falta la respuesta del Ministerio.')),
             default => back()->with('success', __('Parte en cola de envío a SES.Hospedajes.')),
+        };
+    }
+
+    /** Reintenta una comunicación de la reserva a SES.Hospedajes que falló. */
+    public function retrySesBooking(Reservation $reservation, string $communication, \App\Modules\Ses\BookingReports $reports): RedirectResponse
+    {
+        $c = \App\Modules\Ses\Models\SesCommunication::where('reservation_id', $reservation->id)->findOrFail($communication);
+        if ($c->status !== 'failed') {
+            return back()->with('error', __('Esa comunicación no está pendiente de reintentar.'));
+        }
+        $reports->retry($c);
+
+        return match ($c->refresh()->status) {
+            'failed' => back()->with('error', __('Sigue sin poder comunicarse: :error', ['error' => $c->error])),
+            'sent' => back()->with('success', __('Reserva comunicada a SES.Hospedajes.')),
+            default => back()->with('success', __('Comunicación en cola de envío a SES.Hospedajes.')),
         };
     }
 

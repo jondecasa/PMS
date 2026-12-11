@@ -2,7 +2,9 @@ import { router } from '@inertiajs/react'
 import { useState } from 'react'
 import { getJson, type ReservationDetail } from '../lib'
 import { GuestFields, emptyGuest, guestOk, type GuestForm } from './checkinParts'
-import { t } from '../i18n'
+import { intlLocale, t } from '../i18n'
+
+const fmtDateTime = (iso: string) => new Date(iso).toLocaleString(intlLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 /**
  * Parte de viajeros de SES.Hospedajes en la ficha de la reserva: estado,
@@ -31,8 +33,45 @@ export default function SesReport({ r, canManage, onDone }: { r: ReservationDeta
   const errorsOf = (i: number) =>
     Object.fromEntries(Object.entries(errors).filter(([k]) => k.startsWith(`guests.${i}.`)).map(([k, v]) => [k.split('.')[2], v]))
 
+  const bookings = r.ses_bookings ?? []
+  const retry = (id: string) => {
+    setBusy(true)
+    router.post(`/reservas/${r.id}/ses-reserva/${id}`, {}, { preserveScroll: true, preserveState: true, onSuccess: onDone, onFinish: () => setBusy(false) })
+  }
+  const bookingText = (c: NonNullable<ReservationDetail['ses_bookings']>[number]) => {
+    if (c.operation === 'B') {
+      return c.status === 'sent' ? t('Anulación comunicada')
+        : c.status === 'failed' ? <span className="err">{t('Anulación no enviada')}</span>
+          : t('Anulación en curso')
+    }
+    return c.status === 'sent' ? t('Reserva comunicada · :reference', { reference: c.reference ?? '' })
+      : c.status === 'cancelled' ? t('Comunicación anulada (:reference)', { reference: c.reference ?? '' })
+        : c.status === 'discarded' ? t('Descartada antes de enviarla (la reserva cambió)')
+          : c.status === 'failed' ? <span className="err">{t('Reserva no comunicada')}</span>
+            : c.status === 'submitted' ? t('Enviada; esperando la respuesta del Ministerio')
+              : t('En cola de envío')
+  }
+
   return (
     <>
+      {bookings.length > 0 && (
+        <>
+          <dt>{t('Reserva en SES.Hospedajes')}</dt>
+          <dd>
+            <ul className="ses-bookings">
+              {bookings.map(c => (
+                <li key={c.id}>
+                  {bookingText(c)} <small className="muted">· {fmtDateTime(c.at)}</small>
+                  {c.error && c.status === 'failed' && <p className="ses-error">{c.error}</p>}
+                  {c.status === 'failed' && canManage && !c.voided && (
+                    <button className="btn sm ghost" disabled={busy} onClick={() => retry(c.id)}>{t('Reintentar')}</button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </>
+      )}
       <dt>{t('Parte de viajeros')}</dt>
       <dd>
         {r.ses_status === 'sent' ? t('Enviado a SES.Hospedajes · comunicación :ses_reference', { ses_reference: r.ses_reference })

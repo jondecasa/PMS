@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { lazy, t } from '../i18n'
+import MunicipalityPicker from './MunicipalityPicker'
 import type { MrzResult } from '../mrz'
 import type { OcrProgress } from '../ocr'
 
@@ -240,8 +241,8 @@ export function GuestFields({ g, onChange, errors, arrival, first, contactRequir
       <label>{t('País (código ISO)')}<input value={g.country} maxLength={2} onChange={set('country')} autoComplete="country" />{err('country')}</label>
       <label>{t('Código postal')}<input value={g.postal_code} onChange={set('postal_code')} autoComplete="postal-code" />{err('postal_code')}</label>
       {g.country === 'ES' ? (
-        <label className="span2">{t('Municipio (código INE)')}<input value={g.municipality_code} maxLength={5} inputMode="numeric" placeholder="28079" onChange={e => onChange({ ...g, municipality_code: e.target.value.replace(/\D/g, '').slice(0, 5) })} />
-          <small className="muted">{t('5 cifras: las 2 de la provincia y las 3 del municipio (Madrid, 28079).')}</small>{err('municipality_code')}</label>
+        <label className="span2">{t('Municipio')}<MunicipalityPicker code={g.municipality_code} postalCode={g.postal_code} onChange={code => onChange({ ...g, municipality_code: code })} />
+          <small className="muted">{t('Escribe el nombre y elígelo de la lista (código del INE).')}</small>{err('municipality_code')}</label>
       ) : (
         <label className="span2">{t('Ciudad')}<input value={g.municipality_name} onChange={set('municipality_name')} autoComplete="address-level2" />{err('municipality_name')}</label>
       )}

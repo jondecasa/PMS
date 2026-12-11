@@ -86,6 +86,7 @@ export interface Product {
 
 export interface ReservationDetail extends Reservation {
   nights: number
+  ses_bookings?: { id: string; operation: 'A' | 'B'; status: 'queued' | 'submitted' | 'sent' | 'failed' | 'cancelled' | 'discarded'; reference: string | null; error: string | null; voided: boolean; at: string }[]
   rate_plan: string | null
   nightly: { date: string; price: string; season: string | null }[] | null
   charges: Charge[]
