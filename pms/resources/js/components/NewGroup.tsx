@@ -2,6 +2,7 @@ import { router, usePage } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
 import { CHANNELS, eur, fromIso, getJson, toIso, todayIso, type Channel, type Shared } from '../lib'
 import { getLocale, t, tn } from '../i18n'
+import Req from './Req'
 
 interface Free { id: string; name: string; type: string; capacity: number; adults: number; total: string }
 interface Room { adults: number; guest_name: string }
@@ -70,25 +71,25 @@ export default function NewGroup({ onClose }: { onClose: () => void }) {
         </header>
         <div className="dr-body group-form">
           {properties.length > 1 && (
-            <label>{t('Alojamiento')}
+            <label><Req>{t('Alojamiento')}</Req>
               <select value={f.property_id} onChange={e => { set('property_id', e.target.value); setRooms({}) }}>
                 {properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </label>
           )}
-          <label>{t('Nombre del grupo')}<input value={f.name} onChange={e => set('name', e.target.value)} placeholder={t('p. ej. Boda García-López')} autoFocus />{errors.name && <span className="err">{errors.name}</span>}</label>
+          <label><Req>{t('Nombre del grupo')}</Req><input value={f.name} onChange={e => set('name', e.target.value)} placeholder={t('p. ej. Boda García-López')} autoFocus />{errors.name && <span className="err">{errors.name}</span>}</label>
           <div className="row gap wrap">
-            <label className="grow">{t('Llegada')}<input type="date" min={todayIso()} value={f.arrival} onChange={e => { const v = e.target.value; setF(s => ({ ...s, arrival: v, departure: s.departure <= v ? toIso(fromIso(v) + 1) : s.departure })) }} />{errors.arrival && <span className="err">{errors.arrival}</span>}</label>
-            <label className="grow">{t('Salida')}<input type="date" min={toIso(fromIso(f.arrival) + 1)} value={f.departure} onChange={e => set('departure', e.target.value)} /></label>
-            <label>{t('Adultos por habitación')}<input type="number" min={1} max={8} value={f.adults} onChange={e => set('adults', Math.max(1, +e.target.value || 1))} /></label>
+            <label className="grow"><Req>{t('Llegada')}</Req><input type="date" min={todayIso()} value={f.arrival} onChange={e => { const v = e.target.value; setF(s => ({ ...s, arrival: v, departure: s.departure <= v ? toIso(fromIso(v) + 1) : s.departure })) }} />{errors.arrival && <span className="err">{errors.arrival}</span>}</label>
+            <label className="grow"><Req>{t('Salida')}</Req><input type="date" min={toIso(fromIso(f.arrival) + 1)} value={f.departure} onChange={e => set('departure', e.target.value)} /></label>
+            <label><Req>{t('Adultos por habitación')}</Req><input type="number" min={1} max={8} value={f.adults} onChange={e => set('adults', Math.max(1, +e.target.value || 1))} /></label>
           </div>
           <div className="row gap wrap">
-            <label className="grow">{t('Contacto que paga')}<input value={f.contact_name} onChange={e => set('contact_name', e.target.value)} placeholder={t('Nombre o empresa')} />{errors.contact_name && <span className="err">{errors.contact_name}</span>}</label>
+            <label className="grow"><Req>{t('Contacto que paga')}</Req><input value={f.contact_name} onChange={e => set('contact_name', e.target.value)} placeholder={t('Nombre o empresa')} />{errors.contact_name && <span className="err">{errors.contact_name}</span>}</label>
             <label className="grow">{t('Email')}<input type="email" value={f.contact_email} onChange={e => set('contact_email', e.target.value)} />{errors.contact_email && <span className="err">{errors.contact_email}</span>}</label>
             <label className="grow">{t('Teléfono')}<input type="tel" value={f.contact_phone} onChange={e => set('contact_phone', e.target.value)} /></label>
           </div>
           <div className="row gap wrap">
-            <label className="grow">{t('Canal')}
+            <label className="grow"><Req>{t('Canal')}</Req>
               <select value={f.channel} onChange={e => set('channel', e.target.value)}>
                 {Object.entries(CHANNELS).filter(([k]) => k !== 'web').map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
               </select>

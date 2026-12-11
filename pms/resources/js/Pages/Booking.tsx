@@ -5,6 +5,7 @@ import { getLocale, lazy, t, tn } from '../i18n'
 import LangSwitch from '../components/LangSwitch'
 import { PhotoCover, type Photo } from '../components/UnitPhotos'
 import type { BookingDesignData } from '../components/BookingSettings'
+import Req from '../components/Req'
 
 type CancelType = 'non_refundable' | 'free' | 'free_until' | 'late'
 interface Rate {
@@ -242,7 +243,7 @@ function SearchBar({ q, setQ, today, hasPromos, onSubmit, variant }: { q: Query;
 
   return (
     <form className={`bk-search bk-search-${variant}`} onSubmit={onSubmit}>
-      <label className="bk-field"><span><Icon name="calendar" /> {t('Llegada')}</span><input type="date" required min={today} value={q.arrival} onChange={e => setArrival(e.target.value)} /></label>
+      <label className="bk-field"><span><Icon name="calendar" /> <Req>{t('Llegada')}</Req></span><input type="date" required min={today} value={q.arrival} onChange={e => setArrival(e.target.value)} /></label>
       <label className="bk-field"><span><Icon name="calendar" /> {t('Salida')}</span><input type="date" required min={addDays(q.arrival || today, 1)} value={q.departure} onChange={e => setQ(s => ({ ...s, departure: e.target.value }))} /></label>
       <div className="bk-field bk-guests" ref={box}>
         <span><Icon name="person" /> {t('Personas')}</span>
@@ -446,9 +447,9 @@ function GuestStep({ property: p, search, extras, hold_minutes, promo, club, cho
       </div>
 
       <h3>{t('Tus datos')}</h3>
-      <label>{t('Nombre y apellidos')}<input required autoComplete="name" value={guest.holder_name} onChange={e => setGuest({ ...guest, holder_name: e.target.value })} />{errors.holder_name && <span className="err">{errors.holder_name}</span>}</label>
+      <label><Req>{t('Nombre y apellidos')}</Req><input required autoComplete="name" value={guest.holder_name} onChange={e => setGuest({ ...guest, holder_name: e.target.value })} />{errors.holder_name && <span className="err">{errors.holder_name}</span>}</label>
       <div className="row gap wrap">
-        <label className="grow">{t('Email')}<input required type="email" autoComplete="email" value={guest.holder_email} onChange={e => setGuest({ ...guest, holder_email: e.target.value })} />{errors.holder_email && <span className="err">{errors.holder_email}</span>}</label>
+        <label className="grow"><Req>{t('Email')}</Req><input required type="email" autoComplete="email" value={guest.holder_email} onChange={e => setGuest({ ...guest, holder_email: e.target.value })} />{errors.holder_email && <span className="err">{errors.holder_email}</span>}</label>
         <label className="grow">{t('Teléfono')}<input type="tel" autoComplete="tel" value={guest.holder_phone} onChange={e => setGuest({ ...guest, holder_phone: e.target.value })} /></label>
       </div>
       {club && <p className="small muted bk-club-note">★ {t('¿Eres socio del :club? Reserva con tu email de socio y al pagar se aplica el descuento de tu nivel (hasta un :p %).', { club: club.name, p: +club.best })}</p>}

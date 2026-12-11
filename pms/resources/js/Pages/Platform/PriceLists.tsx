@@ -3,6 +3,7 @@ import { useState } from 'react'
 import Layout from '../../components/Layout'
 import { eur } from '../../lib'
 import { t, tn } from '../../i18n'
+import Req from '../../components/Req'
 
 interface PriceListRow {
   version: string; name: string; base_fee: string; floor_per_unit: string
@@ -64,8 +65,8 @@ export default function PlatformPriceLists({ price_lists }: { price_lists: Price
           <form className="panel-form" onSubmit={submit}>
             <h3>{t('Nueva tarifa')}</h3>
             <div className="grid2">
-              <label>{t('Versión')}<input value={f.data.version} onChange={e => f.setData('version', e.target.value)} placeholder="2027-03" autoFocus /><Err m={errors.version} /></label>
-              <label>{t('Nombre')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('Tarifa marzo 2027')} /><Err m={errors.name} /></label>
+              <label><Req>{t('Versión')}</Req><input value={f.data.version} onChange={e => f.setData('version', e.target.value)} placeholder="2027-03" autoFocus /><Err m={errors.version} /></label>
+              <label><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('Tarifa marzo 2027')} /><Err m={errors.name} /></label>
               <label>{t('Fijo al mes por cuenta (€)')}<input inputMode="decimal" value={f.data.base_fee} onChange={e => f.setData('base_fee', e.target.value)} /><Err m={errors.base_fee} /></label>
               <label>{t('Precio mínimo por unidad (€)')}<input inputMode="decimal" value={f.data.floor_per_unit} onChange={e => f.setData('floor_per_unit', e.target.value)} /><Err m={errors.floor_per_unit} /></label>
               <label className="span2">{t('Precio por unidad')}
@@ -76,9 +77,9 @@ export default function PlatformPriceLists({ price_lists }: { price_lists: Price
               </label>
               {f.data.mode === 'linear' ? (
                 <>
-                  <label>{t('La 1.ª unidad (€)')}<input inputMode="decimal" value={f.data.linear.first} onChange={e => f.setData('linear', { ...f.data.linear, first: e.target.value })} /><Err m={errors['linear.first']} /></label>
-                  <label>{t('Baja hasta (€)')}<input inputMode="decimal" value={f.data.linear.last} onChange={e => f.setData('linear', { ...f.data.linear, last: e.target.value })} /><Err m={errors['linear.last']} /></label>
-                  <label>{t('En la unidad número')}<input inputMode="numeric" value={f.data.linear.until_unit} onChange={e => f.setData('linear', { ...f.data.linear, until_unit: e.target.value })} /><Err m={errors['linear.until_unit']} /></label>
+                  <label><Req>{t('La 1.ª unidad (€)')}</Req><input inputMode="decimal" value={f.data.linear.first} onChange={e => f.setData('linear', { ...f.data.linear, first: e.target.value })} /><Err m={errors['linear.first']} /></label>
+                  <label><Req>{t('Baja hasta (€)')}</Req><input inputMode="decimal" value={f.data.linear.last} onChange={e => f.setData('linear', { ...f.data.linear, last: e.target.value })} /><Err m={errors['linear.last']} /></label>
+                  <label><Req>{t('En la unidad número')}</Req><input inputMode="numeric" value={f.data.linear.until_unit} onChange={e => f.setData('linear', { ...f.data.linear, until_unit: e.target.value })} /><Err m={errors['linear.until_unit']} /></label>
                 </>
               ) : (
                 <div className="span2">
@@ -87,15 +88,15 @@ export default function PlatformPriceLists({ price_lists }: { price_lists: Price
                       <label>{i === f.data.tiers.length - 1 ? t('El resto de unidades') : t('Hasta la unidad')}
                         <input inputMode="numeric" value={i === f.data.tiers.length - 1 ? '' : tr.up_to} disabled={i === f.data.tiers.length - 1} onChange={e => setTier(i, 'up_to', e.target.value)} placeholder={i === f.data.tiers.length - 1 ? '∞' : ''} />
                       </label>
-                      <label>{t('Precio por unidad (€)')}<input inputMode="decimal" value={tr.price} onChange={e => setTier(i, 'price', e.target.value)} /></label>
+                      <label><Req>{t('Precio por unidad (€)')}</Req><input inputMode="decimal" value={tr.price} onChange={e => setTier(i, 'price', e.target.value)} /></label>
                       <button type="button" className="btn ghost sm" disabled={f.data.tiers.length <= 1} onClick={() => f.setData('tiers', f.data.tiers.filter((_, j) => j !== i))} aria-label={t('Quitar tramo')}>✕</button>
                     </div>
                   ))}
                   <button type="button" className="btn ghost sm" onClick={() => f.setData('tiers', [...f.data.tiers.slice(0, -1), { up_to: '', price: f.data.tiers[f.data.tiers.length - 1]?.price ?? '' }, ...f.data.tiers.slice(-1)])}>+ {t('Añadir tramo')}</button>
                 </div>
               )}
-              <label>{t('Descuento por pago anual (%)')}<input inputMode="decimal" value={f.data.annual_discount} onChange={e => f.setData('annual_discount', e.target.value)} /><Err m={errors.annual_discount} /></label>
-              <label>{t('IVA (%)')}<input inputMode="decimal" value={f.data.vat_rate} onChange={e => f.setData('vat_rate', e.target.value)} /><Err m={errors.vat_rate} /></label>
+              <label><Req>{t('Descuento por pago anual (%)')}</Req><input inputMode="decimal" value={f.data.annual_discount} onChange={e => f.setData('annual_discount', e.target.value)} /><Err m={errors.annual_discount} /></label>
+              <label><Req>{t('IVA (%)')}</Req><input inputMode="decimal" value={f.data.vat_rate} onChange={e => f.setData('vat_rate', e.target.value)} /><Err m={errors.vat_rate} /></label>
             </div>
             <Err m={errors.scale} />
             <p className="small muted">{t('Se crea sin ser vigente: revisa los ejemplos de precio y hazla vigente cuando quieras.')}</p>

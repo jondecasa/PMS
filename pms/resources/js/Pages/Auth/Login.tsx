@@ -2,6 +2,7 @@ import { Head, useForm } from '@inertiajs/react'
 import { t } from '../../i18n'
 import LangSwitch from '../../components/LangSwitch'
 import { BRAND, Logo } from '../../brand'
+import Req from '../../components/Req'
 
 /** Inicio de sesión en el subdominio del alojamiento. */
 export default function Login({ tenant, demo }: { tenant: { name: string; slug: string }; demo: boolean }) {
@@ -15,10 +16,10 @@ export default function Login({ tenant, demo }: { tenant: { name: string; slug: 
         <div className="auth-brand"><Logo className="logo big" /><b>{BRAND}</b></div>
         <h1>{tenant.name}</h1>
         <p className="muted">{t('Recepción')}</p>
-        <label>{t('Email')}
+        <label><Req>{t('Email')}</Req>
           <input type="email" value={form.data.email} onChange={e => form.setData('email', e.target.value)} autoComplete="username" autoFocus />
         </label>
-        <label>{t('Contraseña')}
+        <label><Req>{t('Contraseña')}</Req>
           <input type="password" value={form.data.password} onChange={e => form.setData('password', e.target.value)} autoComplete="current-password" />
         </label>
         {form.errors.email && <p className="err" role="alert">{form.errors.email}</p>}

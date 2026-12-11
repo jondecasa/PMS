@@ -5,6 +5,7 @@ import PricesNav, { DeleteButton, Err, formOpts, type PricesCommon } from '../..
 import YearCalendar from '../../components/YearCalendar'
 import { fmtDay, fromIso } from '../../lib'
 import { t, tn } from '../../i18n'
+import Req from '../../components/Req'
 
 interface Period {
   id: string; name: string; unit_type_id: string | null; starts_on: string; ends_on: string
@@ -145,8 +146,8 @@ function RestrictionForm({ propertyId, types, defaultType, value, onDone }: {
     <form className="panel-form inline" onSubmit={save}>
       <b>{p ? t('Editar :name', { name: p.name }) : period(f.data.starts_on, f.data.ends_on)}</b>
       <div className="grid2">
-        <label>{t('Desde')}<input type="date" value={f.data.starts_on} onChange={e => e.target.value && f.setData('starts_on', e.target.value)} /></label>
-        <label>{t('Hasta (incluida)')}<input type="date" value={f.data.ends_on} min={f.data.starts_on} onChange={e => e.target.value && f.setData('ends_on', e.target.value)} /><Err m={f.errors.ends_on} /></label>
+        <label><Req>{t('Desde')}</Req><input type="date" value={f.data.starts_on} onChange={e => e.target.value && f.setData('starts_on', e.target.value)} /></label>
+        <label><Req>{t('Hasta (incluida)')}</Req><input type="date" value={f.data.ends_on} min={f.data.starts_on} onChange={e => e.target.value && f.setData('ends_on', e.target.value)} /><Err m={f.errors.ends_on} /></label>
         <label>{t('Estancia mínima (noches)')}<input type="number" min={1} max={60} value={f.data.min_stay} onChange={e => f.setData('min_stay', e.target.value)} autoFocus /><Err m={f.errors.min_stay} /></label>
         <label>{t('Tipología')}
           <select value={f.data.unit_type_id} onChange={e => f.setData('unit_type_id', e.target.value)}>

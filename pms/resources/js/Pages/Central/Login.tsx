@@ -2,6 +2,7 @@ import { Head, useForm } from '@inertiajs/react'
 import { t } from '../../i18n'
 import LangSwitch from '../../components/LangSwitch'
 import { BRAND, Logo } from '../../brand'
+import Req from '../../components/Req'
 
 /** Entrada común: elegir el alojamiento y saltar a su subdominio (y a su celda). */
 export default function CentralLogin({ domain, demo }: { domain: string; demo: boolean }) {
@@ -15,7 +16,7 @@ export default function CentralLogin({ domain, demo }: { domain: string; demo: b
         <div className="auth-brand"><Logo className="logo big" /><b>{BRAND}</b></div>
         <h1>{t('Entra en tu recepción')}</h1>
         <p className="muted">{t('Escribe el identificador de tu alojamiento.')}</p>
-        <label>{t('Alojamiento')}
+        <label><Req>{t('Alojamiento')}</Req>
           <span className="slug-input">
             <input value={form.data.slug} onChange={e => form.setData('slug', e.target.value.toLowerCase())} placeholder="olivar" autoFocus autoCapitalize="none" spellCheck={false} />
             <span className="muted">.{domain}</span>

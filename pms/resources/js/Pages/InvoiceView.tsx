@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { eur, fmtDay, fromIso } from '../lib'
 import { useCan } from '../components/useCan'
 import { intlLocale, lazy, t } from '../i18n'
+import Req from '../components/Req'
 
 interface Line { description: string; quantity: string; unit_price: string; amount: string; vat_rate: string; not_subject?: boolean }
 interface Rec { kind: string; sequence: number; hash: string; previous_hash: string | null; generated_at: string; status: string; aeat_csv: string | null; xml: string }
@@ -73,7 +74,7 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
                 ? t('Solo para facturas emitidas por error (duplicadas, a quien no correspondía). Se genera un fichero TicketBAI de anulación para la hacienda foral. Para devolver importes, usa la rectificativa.')
                 : t('Solo para facturas emitidas por error (duplicadas, a quien no correspondía). Se genera un registro de anulación para la AEAT. Para devolver importes, usa la rectificativa.')}
           </p>
-          <label>{t('Motivo')}<input value={reason} onChange={e => setReason(e.target.value)} autoFocus /></label>
+          <label><Req>{t('Motivo')}</Req><input value={reason} onChange={e => setReason(e.target.value)} autoFocus /></label>
           <div className="row gap">
             <button className={`btn ${action === 'void' ? 'danger' : 'primary'}`} disabled={busy || reason.trim().length < 5} onClick={submit}>
               {action === 'rectify' ? t('Emitir rectificativa') : t('Anular')}

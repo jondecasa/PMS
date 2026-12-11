@@ -5,6 +5,7 @@ import { BRAND } from '../../brand'
 import PricingCalculator, { quote, type PriceListData } from '../../components/PricingCalculator'
 import { lazy, t, tn } from '../../i18n'
 import { eur, type Shared } from '../../lib'
+import Req from '../../components/Req'
 
 interface Props {
   price_list: PriceListData
@@ -444,8 +445,8 @@ function DemoForm({ legalName }: { legalName: string | null }) {
         ) : (
           <form className="lp-demo-card" onSubmit={e => { e.preventDefault(); f.post('/demo', { preserveScroll: true }) }} noValidate>
             <div className="lp-form-grid">
-              <Field label={t('Nombre')} error={f.errors.name}><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoComplete="name" required /></Field>
-              <Field label={t('Email')} error={f.errors.email}><input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value)} autoComplete="email" required /></Field>
+              <Field required label={t('Nombre')} error={f.errors.name}><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoComplete="name" required /></Field>
+              <Field required label={t('Email')} error={f.errors.email}><input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value)} autoComplete="email" required /></Field>
               <Field label={t('Teléfono (opcional)')} error={f.errors.phone}><input type="tel" value={f.data.phone} onChange={e => f.setData('phone', e.target.value)} autoComplete="tel" /></Field>
               <Field label={t('Nombre del alojamiento')} error={f.errors.property}><input value={f.data.property} onChange={e => f.setData('property', e.target.value)} autoComplete="organization" /></Field>
               <Field label={t('Tipo')} error={f.errors.type}>
@@ -477,10 +478,10 @@ function DemoForm({ legalName }: { legalName: string | null }) {
   )
 }
 
-function Field({ label, error, wide, children }: { label: string; error?: string; wide?: boolean; children: React.ReactNode }) {
+function Field({ label, error, wide, required, children }: { label: string; error?: string; wide?: boolean; required?: boolean; children: React.ReactNode }) {
   return (
     <label className={wide ? 'wide' : ''}>
-      {label}
+      <Req when={!!required}>{label}</Req>
       {children}
       {error && <span className="err small" role="alert">{error}</span>}
     </label>

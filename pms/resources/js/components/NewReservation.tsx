@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { CHANNELS, customerDocument, eur, fmtDay, fromIso, getJson, toIso, todayIso, type Channel, type CustomerSummary, type PropertyRef, type Unit, type UnitType } from '../lib'
 import { BOARDS } from './RatesSettings'
 import { getLocale, t, tn } from '../i18n'
+import Req from './Req'
 
 export interface Prefill { unit_id?: string; arrival?: string }
 
@@ -131,16 +132,16 @@ export default function NewReservation({ prefill, units, types, properties, onCl
           </header>
           <div className="dr-body">
             <div className="grid2">
-              <label>{t('Llegada')}
+              <label><Req>{t('Llegada')}</Req>
                 <input type="date" value={data.arrival} min={todayIso()} onChange={e => e.target.value && setArrival(e.target.value)} />
                 {errors.arrival && <span className="err">{errors.arrival}</span>}
               </label>
-              <label>{t('Salida')}
+              <label><Req>{t('Salida')}</Req>
                 <input type="date" value={data.departure} min={toIso(a + 1)} onChange={e => e.target.value && setDeparture(e.target.value)} />
                 <small className="muted">{tn(nights, ':n noche', ':n noches')}</small>
                 {errors.departure && <span className="err">{errors.departure}</span>}
               </label>
-              <label className="span2">{free ? tn(shown.length, 'Unidad (:n libre en esas fechas)', 'Unidad (:n libres en esas fechas)') : t('Unidad')}
+              <label className="span2"><Req>{free ? tn(shown.length, 'Unidad (:n libre en esas fechas)', 'Unidad (:n libres en esas fechas)') : t('Unidad')}</Req>
                 {free && shown.length === 0
                   ? <span className="err">{t('No hay ninguna unidad libre en esas fechas. Prueba con otras.')}</span>
                   : <select value={data.unit_id} onChange={e => setData('unit_id', e.target.value)}>
@@ -156,7 +157,7 @@ export default function NewReservation({ prefill, units, types, properties, onCl
                 {errors.unit_id && <span className="err">{errors.unit_id}</span>}
               </label>
               <div className="span2 holder-field">
-                <label>{t('Titular')}
+                <label><Req>{t('Titular')}</Req>
                   <input value={data.holder_name} onChange={e => typeName(e.target.value)} placeholder={t('Nombre, email o teléfono de un cliente')} autoFocus autoComplete="off"
                     role="combobox" aria-expanded={found.length > 0} aria-controls="customer-results" />
                 </label>
@@ -191,9 +192,9 @@ export default function NewReservation({ prefill, units, types, properties, onCl
                   <option value="en">English</option>
                 </select>
               </label>
-              <label>{t('Adultos')}<input type="number" min={1} max={8} value={data.adults} onChange={e => setData('adults', Math.max(1, +e.target.value || 1))} /></label>
+              <label><Req>{t('Adultos')}</Req><input type="number" min={1} max={8} value={data.adults} onChange={e => setData('adults', Math.max(1, +e.target.value || 1))} /></label>
               <label>{t('Niños')}<input type="number" min={0} max={8} value={data.children} onChange={e => setData('children', Math.max(0, +e.target.value || 0))} /></label>
-              <label>{t('Canal')}
+              <label><Req>{t('Canal')}</Req>
                 <select value={data.channel} onChange={e => setData('channel', e.target.value as Channel)}>
                   {Object.entries(CHANNELS).filter(([k]) => k !== 'web').map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
                 </select>

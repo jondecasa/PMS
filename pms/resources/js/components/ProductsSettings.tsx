@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import { CHARGE_CATEGORIES, eur, type ChargeCategory, type Product } from '../lib'
 import { t } from '../i18n'
+import Req from './Req'
 
 export interface ProductsData {
   pricing: Record<Product['pricing'], string>
@@ -91,15 +92,15 @@ function ProductForm({ product: x, propertyId, pricing, meals, onDone }: { produ
   }
   return (
     <form className="panel-form product-form" onSubmit={submit}>
-      <label className="span2">{t('Nombre')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('p. ej. Desayuno buffet')} maxLength={80} autoFocus />{f.errors.name && <span className="err">{f.errors.name}</span>}</label>
+      <label className="span2"><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('p. ej. Desayuno buffet')} maxLength={80} autoFocus />{f.errors.name && <span className="err">{f.errors.name}</span>}</label>
       <label className="span2">{t('Descripción (se ve en la web)')}<input value={f.data.description} onChange={e => f.setData('description', e.target.value)} maxLength={300} placeholder={t('Opcional')} /></label>
-      <label>{t('Categoría')}
+      <label><Req>{t('Categoría')}</Req>
         <select value={f.data.category} onChange={e => f.setData('category', e.target.value as ChargeCategory)}>
           {Object.entries(CHARGE_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v.label} ({t('IVA :rate %', { rate: v.vat })})</option>)}
         </select>
       </label>
-      <label>{t('Precio (IVA incl.)')}<input inputMode="decimal" value={f.data.price} onChange={e => f.setData('price', e.target.value)} placeholder="0,00" />{f.errors.price && <span className="err">{f.errors.price}</span>}</label>
-      <label>{t('Se cobra')}
+      <label><Req>{t('Precio (IVA incl.)')}</Req><input inputMode="decimal" value={f.data.price} onChange={e => f.setData('price', e.target.value)} placeholder="0,00" />{f.errors.price && <span className="err">{f.errors.price}</span>}</label>
+      <label><Req>{t('Se cobra')}</Req>
         <select value={f.data.pricing} onChange={e => f.setData('pricing', e.target.value as Product['pricing'])}>
           {Object.entries(pricing).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>

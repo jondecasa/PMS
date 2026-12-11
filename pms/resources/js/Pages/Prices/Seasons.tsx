@@ -5,6 +5,7 @@ import YearCalendar from '../../components/YearCalendar'
 import PricesNav, { DeleteButton, Err, formOpts, num, type PriceSeasonRow, type PricesCommon } from '../../components/PricesNav'
 import { fmtDay, fromIso, toIso } from '../../lib'
 import { t, tn } from '../../i18n'
+import Req from '../../components/Req'
 
 interface Props extends PricesCommon {
   year: number
@@ -123,7 +124,7 @@ function SeasonForm({ propertyId, season, colors, used, onDone }: { propertyId: 
   return (
     <form className="panel-form inline" onSubmit={submit}>
       <div className="grid2">
-        <label>{t('Nombre')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('Baja, Media, Alta, Semana Santa…')} autoFocus /><Err m={f.errors.name} /></label>
+        <label><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('Baja, Media, Alta, Semana Santa…')} autoFocus /><Err m={f.errors.name} /></label>
         <fieldset className="swatches">
           <legend>{t('Color')}</legend>
           {colors.map(c => (

@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react'
 import { useState } from 'react'
 import { eur, type ReservationDetail } from '../lib'
 import { lazy, t } from '../i18n'
+import Req from './Req'
 
 type Act = (url: string, data?: Record<string, unknown>, close?: boolean, onDone?: () => void) => void
 
@@ -109,8 +110,8 @@ export default function InvoiceBox({ r, busy, act, errors }: { r: ReservationDet
           </div>
           {type === 'F1' && (
             <>
-              <label className="span2">{t('Nombre o razón social')}<input value={name} onChange={e => setName(e.target.value)} />{errors.customer_name && <span className="err">{errors.customer_name}</span>}</label>
-              <label>{t('NIF / VAT')}<input value={taxId} onChange={e => setTaxId(e.target.value)} placeholder="B12345678" />{errors.customer_tax_id && <span className="err">{errors.customer_tax_id}</span>}</label>
+              <label className="span2"><Req>{t('Nombre o razón social')}</Req><input value={name} onChange={e => setName(e.target.value)} />{errors.customer_name && <span className="err">{errors.customer_name}</span>}</label>
+              <label><Req>{t('NIF / VAT')}</Req><input value={taxId} onChange={e => setTaxId(e.target.value)} placeholder="B12345678" />{errors.customer_tax_id && <span className="err">{errors.customer_tax_id}</span>}</label>
               <label>{t('País (ISO)')}<input value={country} maxLength={2} onChange={e => setCountry(e.target.value.toUpperCase())} /></label>
               <label className="span2">{t('Dirección')}<input value={address} onChange={e => setAddress(e.target.value)} /></label>
             </>

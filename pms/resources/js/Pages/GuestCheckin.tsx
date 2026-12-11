@@ -4,6 +4,7 @@ import { eur, fmtDay, fromIso } from '../lib'
 import { DocScanner, GuestFields, SignaturePad, applyMrz, emptyGuest, guestOk, sampleGuest, type GuestForm } from '../components/checkinParts'
 import { t, tn } from '../i18n'
 import LangSwitch from '../components/LangSwitch'
+import Req from '../components/Req'
 
 interface Props {
   token: string
@@ -83,7 +84,7 @@ export default function GuestCheckin({ token, property, reservation: r, etas, ex
             <>
               <h1>{t('Agiliza tu llegada')}</h1>
               <p>{tn(guests.length, 'Completa ahora los datos de tu documento y al llegar solo tendrás que recoger la llave. Son 2 minutos.', 'Completa ahora los datos de los :n adultos y al llegar solo tendrás que recoger la llave. Son 2 minutos.')}</p>
-              <label>{t('¿A qué hora llegarás?')}
+              <label><Req>{t('¿A qué hora llegarás?')}</Req>
                 <select value={eta} onChange={e => setEta(e.target.value)}>
                   {etas.map(x => <option key={x} value={x}>{x}</option>)}
                 </select>

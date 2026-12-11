@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { intlLocale, lazy, t, tn } from '../i18n'
 import { eur, type Shared } from '../lib'
 import { useUi } from './Layout'
+import Req from './Req'
 
 export interface ChannelRow {
   kind: 'room' | 'rate'; unit_type_id: string; unit_type: string; units: number
@@ -190,7 +191,7 @@ function SalesTile({ p, s, simulated }: { p: ChannelProperty; s: SalesChannelRow
       )}
       {asking && s.status !== 'active' ? (
         <form className="sales-ask" onSubmit={e => { e.preventDefault(); f.post(url, { ...opts, onSuccess: () => setAsking(false) }) }}>
-          <label>{t(':label en :ota', { label: s.id_label, ota: s.label })}
+          <label><Req>{t(':label en :ota', { label: s.id_label, ota: s.label })}</Req>
             <input autoFocus value={f.data.external_id} onChange={e => f.setData('external_id', e.target.value.trim())} placeholder="1234567" />
           </label>
           {f.errors.external_id && <span className="err">{f.errors.external_id}</span>}

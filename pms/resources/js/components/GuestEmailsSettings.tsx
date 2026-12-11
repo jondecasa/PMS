@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react'
 import { useRef, useState } from 'react'
 import { GUEST_EMAIL_KINDS, postJson, type GuestEmailKind } from '../lib'
 import { lazy, t } from '../i18n'
+import Req from './Req'
 
 type Locale = 'es' | 'en'
 interface Text { subject: string; body: string }
@@ -127,10 +128,10 @@ function KindCard({ p, k, placeholders }: { p: PropertyEmails; k: KindData; plac
         {errors.enabled && <span className="err">{errors.enabled}</span>}
         <div className="row gap wrap">
           {scheduled && <>
-            <label>{k.kind === 'review' || k.kind === 'survey' ? t('Días después de la salida') : t('Días antes de la llegada')}
+            <label><Req>{k.kind === 'review' || k.kind === 'survey' ? t('Días después de la salida') : t('Días antes de la llegada')}</Req>
               <input type="number" min={0} max={30} value={f.data.offset_days} onChange={e => f.setData('offset_days', Math.max(0, Math.min(30, +e.target.value || 0)))} style={{ maxWidth: 100 }} />
             </label>
-            <label>{t('A partir de las')}
+            <label><Req>{t('A partir de las')}</Req>
               <select value={f.data.send_hour} onChange={e => f.setData('send_hour', +e.target.value)}>
                 {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
               </select>
@@ -148,11 +149,11 @@ function KindCard({ p, k, placeholders }: { p: PropertyEmails; k: KindData; plac
             <button type="button" key={l} role="tab" aria-selected={lang === l} className={`btn ghost sm ${lang === l ? 'on' : ''}`} onClick={() => { setLang(l); setPreview(null) }}>{LOCALES[l]}</button>
           ))}
         </div>
-        <label>{t('Asunto')}
+        <label><Req>{t('Asunto')}</Req>
           <input value={tpl.subject} onChange={e => setTpl({ subject: e.target.value })} />
           {errors[`templates.${lang}.subject`] && <span className="err">{errors[`templates.${lang}.subject`]}</span>}
         </label>
-        <label>{t('Texto')}
+        <label><Req>{t('Texto')}</Req>
           <textarea ref={body} rows={14} value={tpl.body} onChange={e => setTpl({ body: e.target.value })} className="email-body" />
           {errors[`templates.${lang}.body`] && <span className="err">{errors[`templates.${lang}.body`]}</span>}
         </label>

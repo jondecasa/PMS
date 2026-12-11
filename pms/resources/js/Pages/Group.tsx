@@ -5,6 +5,7 @@ import ReservationDialog from '../components/ReservationDialog'
 import { useCan } from '../components/useCan'
 import { STATUS_LABEL, eur, fmtDay, fromIso, getJson, type Status } from '../lib'
 import { t, tn } from '../i18n'
+import Req from '../components/Req'
 
 interface Room {
   id: string; code: string; holder_name: string; status: Status; unit: string | null; type: string | null
@@ -119,8 +120,8 @@ function PayForm({ groupId, pending, methods }: { groupId: string; pending: numb
       <h3>{t('Cobrar al grupo')}</h3>
       <p className="small muted">{t('Se reparte entre las habitaciones con saldo pendiente. En la caja queda un cobro por habitación.')}</p>
       <div className="row gap wrap">
-        <label>{t('Importe')}<input inputMode="decimal" value={f.data.amount} onChange={e => f.setData('amount', e.target.value)} />{f.errors.amount && <span className="err">{f.errors.amount}</span>}</label>
-        <label>{t('Forma de pago')}
+        <label><Req>{t('Importe')}</Req><input inputMode="decimal" value={f.data.amount} onChange={e => f.setData('amount', e.target.value)} />{f.errors.amount && <span className="err">{f.errors.amount}</span>}</label>
+        <label><Req>{t('Forma de pago')}</Req>
           <select value={f.data.method} onChange={e => f.setData('method', e.target.value)}>
             {Object.entries(methods).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>

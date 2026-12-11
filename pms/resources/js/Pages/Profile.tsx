@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
 import { intlLocale, t } from '../i18n'
+import Req from '../components/Req'
 
 interface Props {
   profile: { name: string; email: string; role: string; locale: string }
@@ -39,8 +40,8 @@ export default function Profile({ profile, locales, two_factor }: Props) {
         <form className="panel-form" onSubmit={save}>
           <h3>{t('Datos')}</h3>
           <div className="grid2">
-            <label>{t('Nombre')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} /><Err m={f.errors.name} /></label>
-            <label>{t('Idioma')}
+            <label><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} /><Err m={f.errors.name} /></label>
+            <label><Req>{t('Idioma')}</Req>
               <select value={f.data.locale} onChange={e => f.setData('locale', e.target.value)}>
                 {Object.entries(locales).map(([k, label]) => <option key={k} value={k} lang={k}>{label}</option>)}
               </select>
@@ -58,15 +59,15 @@ export default function Profile({ profile, locales, two_factor }: Props) {
         <form className="panel-form" onSubmit={savePassword}>
           <h3>{t('Cambiar contraseña')}</h3>
           <div className="grid2">
-            <label className="span2">{t('Contraseña actual')}
+            <label className="span2"><Req>{t('Contraseña actual')}</Req>
               <input type="password" autoComplete="current-password" value={pw.data.current_password} onChange={e => pw.setData('current_password', e.target.value)} />
               <Err m={pw.errors.current_password} />
             </label>
-            <label>{t('Nueva contraseña')}
+            <label><Req>{t('Nueva contraseña')}</Req>
               <input type="password" autoComplete="new-password" value={pw.data.password} onChange={e => pw.setData('password', e.target.value)} placeholder={t('Mínimo 10 caracteres')} />
               <Err m={pw.errors.password} />
             </label>
-            <label>{t('Repite la nueva contraseña')}
+            <label><Req>{t('Repite la nueva contraseña')}</Req>
               <input type="password" autoComplete="new-password" value={pw.data.password_confirmation} onChange={e => pw.setData('password_confirmation', e.target.value)} />
             </label>
           </div>
@@ -126,7 +127,7 @@ function TwoFactorSection({ s }: { s: TwoFactorState }) {
           <div className="grid1">
             <p className="small">{t('1. Escanea el código con la app. Si no puedes, añade la cuenta a mano con esta clave:')}</p>
             <code className="tfa-secret">{s.setup.secret}</code>
-            <label>{t('2. Escribe el código de 6 cifras que te da la app')}
+            <label><Req>{t('2. Escribe el código de 6 cifras que te da la app')}</Req>
               <input inputMode="numeric" autoComplete="one-time-code" maxLength={7} className="tfa-code" value={code.data.code} onChange={e => code.setData('code', e.target.value)} autoFocus />
               <Err m={code.errors.code} />
             </label>
@@ -147,7 +148,7 @@ function TwoFactorSection({ s }: { s: TwoFactorState }) {
       )}
       {action && (
         <form className="row gap wrap" onSubmit={withPassword}>
-          <label>{t('Confirma con tu contraseña')}
+          <label><Req>{t('Confirma con tu contraseña')}</Req>
             <input type="password" autoComplete="current-password" value={pw.data.current_password} onChange={e => pw.setData('current_password', e.target.value)} autoFocus />
             <Err m={pw.errors.current_password} />
           </label>

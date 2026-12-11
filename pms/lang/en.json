@@ -2751,5 +2751,6 @@
     "Ese código no es de ningún municipio del INE.": "That code is not an INE municipality.",
     "Falta el nombre y el apellido del titular de la reserva.": "The booking holder's first name and surname are missing.",
     "Falta un teléfono o email del titular de la reserva.": "A phone or email of the booking holder is missing.",
-    "La comunicación que se quiere anular no tiene código del Ministerio.": "The report to cancel has no Ministry code."
+    "La comunicación que se quiere anular no tiene código del Ministerio.": "The report to cancel has no Ministry code.",
+    "Obligatorio": "Required"
 }

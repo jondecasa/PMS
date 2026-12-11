@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import Layout, { useUi } from '../components/Layout'
 import { eur } from '../lib'
 import { intlLocale, t } from '../i18n'
+import Req from '../components/Req'
 
 interface Summary { totals: Record<string, string>; cash_in: string; cash_out: string; payments: string; expected_cash: string }
 interface PaymentRow { id: string; amount: string; method: string; paid_at: string; holder: string | null; unit: string | null; reservation_id: string | null; user: string | null; note: string | null }
@@ -86,13 +87,13 @@ function OpenForm({ properties, selected, multi }: { properties: PropertyRow[]; 
       <h3>{t('Abrir caja')}{multi && properties.length === 1 ? ` · ${properties[0].name}` : ''}</h3>
       <div className="row gap wrap">
         {properties.length > 1 && (
-          <label>{t('Alojamiento')}
+          <label><Req>{t('Alojamiento')}</Req>
             <select value={f.data.property_id} onChange={e => f.setData({ property_id: e.target.value, opening_float: properties.find(x => x.id === e.target.value)?.suggested_float ?? '0.00' })}>
               {properties.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           </label>
         )}
-        <label>{t('Fondo inicial')}<input inputMode="decimal" value={f.data.opening_float} onChange={e => f.setData('opening_float', e.target.value)} />{f.errors.opening_float && <span className="err">{f.errors.opening_float}</span>}</label>
+        <label><Req>{t('Fondo inicial')}</Req><input inputMode="decimal" value={f.data.opening_float} onChange={e => f.setData('opening_float', e.target.value)} />{f.errors.opening_float && <span className="err">{f.errors.opening_float}</span>}</label>
       </div>
       <p className="small muted">{t('Propuesto: lo que se contó al cerrar el último turno.')}</p>
       <button className="btn primary sm" disabled={f.processing}>{t('Abrir caja')}</button>

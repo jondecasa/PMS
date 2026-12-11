@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { t } from '../../i18n'
 import LangSwitch from '../../components/LangSwitch'
 import { BRAND, Logo } from '../../brand'
+import Req from '../../components/Req'
 
 /** Segundo paso al entrar: el código de 6 cifras de la app o uno de recuperación. */
 export default function TwoFactor({ tenant, trust_days }: { tenant: { name: string; slug: string }; trust_days: number }) {
@@ -19,7 +20,7 @@ export default function TwoFactor({ tenant, trust_days }: { tenant: { name: stri
         <p className="muted">{recovery
           ? t('Escribe uno de tus códigos de recuperación. Cada código vale una sola vez.')
           : t('Abre tu app de autenticación y escribe el código de 6 cifras.')}</p>
-        <label>{recovery ? t('Código de recuperación') : t('Código')}
+        <label><Req>{recovery ? t('Código de recuperación') : t('Código')}</Req>
           <input
             value={form.data.code} onChange={e => form.setData('code', e.target.value)} autoFocus
             {...(recovery ? { autoComplete: 'off', placeholder: 'XXXXX-XXXXX' } : { inputMode: 'numeric' as const, autoComplete: 'one-time-code', maxLength: 7, placeholder: '123456' })}

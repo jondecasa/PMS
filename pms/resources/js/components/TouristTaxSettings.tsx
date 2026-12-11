@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import { eur } from '../lib'
 import { intlLocale, t } from '../i18n'
+import Req from './Req'
 
 interface Rules { max_nights: number | null; exempt_under: number; long_from: number | null; long_percent: number; low_months: number[]; low_percent: number; concept: string }
 interface Region extends Rules { label: string }
@@ -60,20 +61,20 @@ function PropertyTax({ p, regions }: { p: TouristTaxData['properties'][number]; 
         <form className="panel-form" onSubmit={save}>
           <label className="check"><input type="checkbox" checked={d.enabled} onChange={e => f.setData('enabled', e.target.checked)} />{t('Cobrar tasa turística en este alojamiento')}</label>
           <div className="row gap wrap">
-            <label>{t('Comunidad')}
+            <label><Req>{t('Comunidad')}</Req>
               <select value={d.region} onChange={e => pick(e.target.value)}>
                 {Object.entries(regions).map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}
               </select>
             </label>
-            <label>{t('Importe por persona y noche')}<input inputMode="decimal" className="narrow" value={d.rate} onChange={e => f.setData('rate', e.target.value)} />{f.errors.rate && <span className="err">{f.errors.rate}</span>}</label>
+            <label><Req>{t('Importe por persona y noche')}</Req><input inputMode="decimal" className="narrow" value={d.rate} onChange={e => f.setData('rate', e.target.value)} />{f.errors.rate && <span className="err">{f.errors.rate}</span>}</label>
             <label>{t('Máximo de noches')}<input inputMode="numeric" className="narrow" value={d.max_nights} placeholder={t('sin tope')} onChange={e => f.setData('max_nights', e.target.value.replace(/\D/g, ''))} /></label>
-            <label>{t('Exentos menores de')}<input inputMode="numeric" className="narrow" value={d.exempt_under} onChange={e => f.setData('exempt_under', Number(e.target.value.replace(/\D/g, '')) || 0)} /></label>
+            <label><Req>{t('Exentos menores de')}</Req><input inputMode="numeric" className="narrow" value={d.exempt_under} onChange={e => f.setData('exempt_under', Number(e.target.value.replace(/\D/g, '')) || 0)} /></label>
           </div>
           <p className="small muted">{t('El importe depende de la categoría del establecimiento y del municipio, y cambia con los años: confírmalo con tu gestoría. Al elegir la comunidad se cargan sus reglas, que puedes ajustar.')}</p>
           <div className="row gap wrap">
             <label>{t('Reducción desde la noche')}<input inputMode="numeric" className="narrow" value={d.long_from} placeholder="—" onChange={e => f.setData('long_from', e.target.value.replace(/\D/g, ''))} /></label>
-            <label>{t('Reducción por estancia larga (%)')}<input inputMode="numeric" className="narrow" value={d.long_percent} onChange={e => f.setData('long_percent', Number(e.target.value.replace(/\D/g, '')) || 0)} /></label>
-            <label>{t('Reducción en temporada baja (%)')}<input inputMode="numeric" className="narrow" value={d.low_percent} onChange={e => f.setData('low_percent', Number(e.target.value.replace(/\D/g, '')) || 0)} /></label>
+            <label><Req>{t('Reducción por estancia larga (%)')}</Req><input inputMode="numeric" className="narrow" value={d.long_percent} onChange={e => f.setData('long_percent', Number(e.target.value.replace(/\D/g, '')) || 0)} /></label>
+            <label><Req>{t('Reducción en temporada baja (%)')}</Req><input inputMode="numeric" className="narrow" value={d.low_percent} onChange={e => f.setData('low_percent', Number(e.target.value.replace(/\D/g, '')) || 0)} /></label>
           </div>
           <div>
             <small className="muted">{t('Meses de temporada baja')}</small>
@@ -83,7 +84,7 @@ function PropertyTax({ p, regions }: { p: TouristTaxData['properties'][number]; 
               ))}
             </div>
           </div>
-          <label>{t('Concepto en la factura')}<input value={d.concept} maxLength={100} onChange={e => f.setData('concept', e.target.value)} />{f.errors.concept && <span className="err">{f.errors.concept}</span>}</label>
+          <label><Req>{t('Concepto en la factura')}</Req><input value={d.concept} maxLength={100} onChange={e => f.setData('concept', e.target.value)} />{f.errors.concept && <span className="err">{f.errors.concept}</span>}</label>
           {d.enabled && <p className="small">{t('Ejemplo: 2 adultos, 4 noches → :amount', { amount: eur(example) })}</p>}
           <div className="row gap">
             <button className="btn primary sm" disabled={f.processing}>{t('Guardar')}</button>
