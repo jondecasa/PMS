@@ -141,6 +141,9 @@ class FrontDesk
             if (! empty($g['document_number']) && in_array($g['document_type'] ?? '', Codes::SPANISH_DOCUMENTS, true) && empty($g['document_support'])) {
                 $errors["guests.{$i}.document_support"] = __('Falta el número de soporte del documento.');
             }
+            if (strtoupper($g['country'] ?? '') === 'ES' && ! empty($g['municipality_code']) && ! \App\Modules\Ses\Municipalities::exists($g['municipality_code'])) {
+                $errors["guests.{$i}.municipality_code"] = __('Ese código no es de ningún municipio del INE.');
+            }
             if ($minor && empty($g['kinship'])) {
                 $errors["guests.{$i}.kinship"] = __('Es menor de edad: indica su parentesco con un adulto del grupo.');
             }

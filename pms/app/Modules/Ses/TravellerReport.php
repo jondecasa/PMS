@@ -77,7 +77,7 @@ class TravellerReport
             }
             if (! $g->address || ! $g->postal_code || ! Countries::alpha3($g->country)) {
                 $missing[] = __('domicilio');
-            } elseif (strtoupper($g->country) === 'ES' ? ! preg_match('/^\d{5}$/', (string) $g->municipality_code) : ! $g->municipality_name) {
+            } elseif (strtoupper($g->country) === 'ES' ? ! Municipalities::exists($g->municipality_code) : ! $g->municipality_name) {
                 $missing[] = __('municipio del domicilio');
             }
             if (! $adult && ! $g->kinship) {

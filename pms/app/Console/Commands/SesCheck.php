@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Modules\Reservations\Jobs\CheckTravellerReport;
 use App\Modules\Reservations\Models\Reservation;
+use App\Modules\Ses\Jobs\CheckSesCommunication;
+use App\Modules\Ses\Models\SesCommunication;
 use App\Tenancy\Models\Tenant;
 use App\Tenancy\TenantContext;
 use Illuminate\Console\Command;
@@ -18,7 +20,7 @@ class SesCheck extends Command
 {
     protected $signature = 'ses:check';
 
-    protected $description = 'Consulta en SES.Hospedajes los partes enviados que siguen sin respuesta';
+    protected $description = 'Consulta en SES.Hospedajes los partes y comunicaciones de reservas enviados que siguen sin respuesta';
 
     public function handle(TenantContext $context): int
     {
@@ -32,7 +34,12 @@ class SesCheck extends Command
                     // Con el último intento: si sigue pendiente, no encadena más consultas.
                     $ids->each(fn ($id) => CheckTravellerReport::dispatch($id, $last));
 
-                    return $ids->count();
+                    // Comunicaciones de reservas y anulaciones, igual.
+                    $coms = SesCommunication::where('status', 'submitted')->whereNotNull('lot')
+                        ->where('submitted_at', '<', now()->subHour())->pluck('id');
+                    $coms->each(fn ($id) => CheckSesCommunication::dispatch($id, $last));
+
+                    return $ids->count() + $coms->count();
                 });
             } catch (\Throwable $e) {
                 report($e);

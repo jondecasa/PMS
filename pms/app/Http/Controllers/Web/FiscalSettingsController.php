@@ -58,9 +58,11 @@ class FiscalSettingsController extends Controller
             'ses_landlord_code' => ['nullable', 'string', 'regex:/^\d{10}$/'],
             'ses_ws_user' => ['nullable', 'required_with:ses_landlord_code', 'string', 'max:50'],
             'ses_ws_password' => ['nullable', 'string', 'max:200'],
+            'ses_bookings' => ['nullable', 'in:off,direct,all'],
         ], ['ses_landlord_code.regex' => __('El código de arrendador tiene 10 dígitos.')]);
 
         $data += ['ses_landlord_code' => null, 'ses_ws_user' => null, 'ses_ws_password' => null];
+        $entity->update(['ses_bookings' => $data['ses_bookings'] ?? $entity->ses_bookings ?? 'direct']);
         if (! $data['ses_landlord_code']) {
             $entity->update(['ses_landlord_code' => null, 'ses_ws_user' => null, 'ses_ws_password' => null]);
 

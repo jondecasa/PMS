@@ -38,6 +38,7 @@ class SettingsController extends Controller
                 'suggested_territory' => \App\Modules\Invoicing\TicketBai\Territory::fromProvince($e->province),
                 // La contraseña del servicio web de SES nunca sale: solo si está puesta.
                 'ses_has_password' => (bool) $e->ses_ws_password,
+                'ses_bookings' => $e->ses_bookings ?? 'direct',
             ]),
             'ses' => ['mode' => config('ses.mode')],
             'tbai' => ['mode' => config('ticketbai.mode'), 'territories' => \App\Modules\Invoicing\TicketBai\Territory::LABELS],

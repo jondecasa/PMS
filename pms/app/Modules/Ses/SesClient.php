@@ -62,6 +62,28 @@ class SesClient
     }
 
     /**
+     * Anula comunicaciones ya aceptadas (operación B). El Ministerio devuelve
+     * un lote, que se consulta como el de un alta.
+     *
+     * @param  array<int, string>  $codes  códigos de comunicación
+     * @return array{code: int, description: string, lot: ?string}
+     */
+    public function annul(LegalEntity $entity, array $codes): array
+    {
+        if (self::simulated()) {
+            return ['code' => 0, 'description' => 'Ok', 'lot' => (string) Str::uuid()];
+        }
+
+        $doc = $this->call($entity, 'B', null, BookingReport::cancelXml($codes));
+
+        return [
+            'code' => (int) $this->value($doc, 'codigoRetorno', $this->value($doc, 'codigo', '10999')),
+            'description' => (string) $this->value($doc, 'descripcion', ''),
+            'lot' => $this->value($doc, 'lote'),
+        ];
+    }
+
+    /**
      * Resultado de un lote (operación C). Con estado 1 o 6, el resultado de
      * cada comunicación en el orden en que se enviaron.
      *

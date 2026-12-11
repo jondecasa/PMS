@@ -128,6 +128,7 @@ Route::middleware('tenant')->group(function () {
             Route::get('reservas/{reservation}/huespedes', [FrontDeskController::class, 'guests'])->name('reservations.guests');
             Route::post('reservas/{reservation}/enlace-checkin', [FrontDeskController::class, 'checkinLink'])->name('reservations.checkin-link');
             Route::post('reservas/{reservation}/parte-ses', [FrontDeskController::class, 'resendTravellerReport'])->name('reservations.ses');
+            Route::post('reservas/{reservation}/ses-reserva/{communication}', [FrontDeskController::class, 'retrySesBooking'])->name('reservations.ses-booking');
             Route::post('reservas/{reservation}/emails', [\App\Http\Controllers\Web\GuestEmailsController::class, 'send'])->middleware('throttle:20,1');
             Route::post('reservas/{reservation}/whatsapp', [WhatsAppController::class, 'send'])->middleware('throttle:20,1');
             Route::post('mensajes/{reservation}', [\App\Http\Controllers\Web\MessagesController::class, 'send'])->middleware('throttle:30,1');
