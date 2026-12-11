@@ -4,6 +4,7 @@ import Layout from '../../components/Layout'
 import { eur } from '../../lib'
 import { t, tn } from '../../i18n'
 import { BILLING_STATUS, CHARGE_STATUS, CLIENT_STATUS, CYCLE, fmtPeriod, tone } from './labels'
+import Req from '../../components/Req'
 
 interface Client {
   id: string; slug: string; name: string; status: string; price_list: string | null; billing_cycle: string
@@ -60,10 +61,10 @@ export default function PlatformIndex({ summary: s, clients, current_price_list 
           <form className="panel-form" onSubmit={e => { e.preventDefault(); f.post('/plataforma/clientes') }}>
             <h3>{t('Nuevo cliente')}</h3>
             <div className="grid2">
-              <label>{t('Nombre comercial')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
+              <label><Req>{t('Nombre comercial')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
               <label>{t('Subdominio')}<input value={f.data.slug} onChange={e => f.setData('slug', e.target.value.toLowerCase())} placeholder={t('Se saca del nombre si lo dejas vacío')} /><Err m={f.errors.slug} /></label>
-              <label>{t('Nombre del propietario')}<input value={f.data.owner_name} onChange={e => f.setData('owner_name', e.target.value)} /><Err m={f.errors.owner_name} /></label>
-              <label>{t('Email del propietario')}<input type="email" value={f.data.owner_email} onChange={e => f.setData('owner_email', e.target.value)} /><Err m={f.errors.owner_email} /></label>
+              <label><Req>{t('Nombre del propietario')}</Req><input value={f.data.owner_name} onChange={e => f.setData('owner_name', e.target.value)} /><Err m={f.errors.owner_name} /></label>
+              <label><Req>{t('Email del propietario')}</Req><input type="email" value={f.data.owner_email} onChange={e => f.setData('owner_email', e.target.value)} /><Err m={f.errors.owner_email} /></label>
             </div>
             <p className="small muted">{t('Contrata con la tarifa vigente (:version). Se crea su cuenta con un usuario propietario y una contraseña inicial que verás una sola vez.', { version: current_price_list })}</p>
             <div className="row gap"><button className="btn primary" disabled={f.processing}>{t('Dar de alta')}</button></div>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CHARGE_CATEGORIES, eur, type ChargeCategory, type ReservationDetail } from '../lib'
 import { intlLocale, t, tn } from '../i18n'
+import Req from './Req'
 
 type Act = (url: string, data?: Record<string, unknown>, close?: boolean, onDone?: () => void) => void
 
@@ -89,20 +90,20 @@ export default function FolioSection({ r, busy, act, errors }: { r: ReservationD
 
           {adding && (
             <form className="charge-form" onSubmit={submit}>
-              <label className="span2">{t('Concepto')}
+              <label className="span2"><Req>{t('Concepto')}</Req>
                 <input value={concept} onChange={e => setConcept(e.target.value)} placeholder={t('p. ej. Cena para dos')} autoFocus />
                 {errors.concept && <span className="err">{errors.concept}</span>}
               </label>
-              <label>{t('Categoría')}
+              <label><Req>{t('Categoría')}</Req>
                 <select value={category} onChange={e => setCategory(e.target.value as ChargeCategory)}>
                   {Object.entries(CHARGE_CATEGORIES).map(([k, v]) => <option key={k} value={k}>{v.label} ({t('IVA :rate %', { rate: v.vat })})</option>)}
                 </select>
               </label>
-              <label>{t('Cantidad')}
+              <label><Req>{t('Cantidad')}</Req>
                 <input inputMode="decimal" value={quantity} onChange={e => setQuantity(e.target.value)} />
                 {errors.quantity && <span className="err">{errors.quantity}</span>}
               </label>
-              <label>{t('Precio unidad (IVA incl.)')}
+              <label><Req>{t('Precio unidad (IVA incl.)')}</Req>
                 <input inputMode="decimal" value={price} onChange={e => setPrice(e.target.value)} placeholder="0,00" />
                 {errors.unit_price && <span className="err">{errors.unit_price}</span>}
               </label>

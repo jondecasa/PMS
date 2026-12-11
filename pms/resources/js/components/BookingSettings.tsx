@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react'
 import { useRef, useState } from 'react'
 import { fmtDay, fromIso } from '../lib'
 import { t } from '../i18n'
+import Req from './Req'
 
 export interface BookingDesignData {
   primary: string; accent: string; background: string; font: string; layout: string
@@ -65,13 +66,13 @@ function Form({ p }: { p: PropertyBooking }) {
       {f.errors.enabled && <p className="err">{f.errors.enabled}</p>}
 
       <div className="row gap wrap">
-        <label style={{ flex: 2, minWidth: 280 }}>{t('Dirección de la página')}
+        <label style={{ flex: 2, minWidth: 280 }}><Req>{t('Dirección de la página')}</Req>
           <span className="input-prefix"><small className="muted">{base}</small>
             <input value={f.data.slug} onChange={e => f.setData('slug', e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-'))} aria-label={t('Final de la dirección')} />
           </span>
           {f.errors.slug && <span className="err">{f.errors.slug}</span>}
         </label>
-        <label style={{ flex: 1, minWidth: 180 }}>{t('% que se paga al reservar')}
+        <label style={{ flex: 1, minWidth: 180 }}><Req>{t('% que se paga al reservar')}</Req>
           <input type="number" min={1} max={100} value={f.data.deposit_percent} onChange={e => f.setData('deposit_percent', e.target.value)} />
           <small className="muted">{t('El resto se cobra en el alojamiento. Las tarifas no reembolsables se pagan enteras.')}</small>
           {f.errors.deposit_percent && <span className="err">{f.errors.deposit_percent}</span>}
@@ -128,8 +129,8 @@ function Design({ p, fonts, layouts }: { p: PropertyBooking; fonts: Record<strin
             {color('background', t('Fondo'), t('Detrás de las tarjetas'))}
           </div>
           <div className="row gap wrap">
-            <label className="grow">{t('Tipo de letra')}<select value={f.data.font} onChange={e => f.setData('font', e.target.value)}>{Object.entries(fonts).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-            <label className="grow">{t('Resultados')}<select value={f.data.layout} onChange={e => f.setData('layout', e.target.value)}>{Object.entries(layouts).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <label className="grow"><Req>{t('Tipo de letra')}</Req><select value={f.data.font} onChange={e => f.setData('font', e.target.value)}>{Object.entries(fonts).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+            <label className="grow"><Req>{t('Resultados')}</Req><select value={f.data.layout} onChange={e => f.setData('layout', e.target.value)}>{Object.entries(layouts).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
           </div>
           <label>{t('Titular de la portada')}<input value={f.data.title} maxLength={120} onChange={e => f.setData('title', e.target.value)} placeholder={p.name} /><Err m={f.errors.title} /></label>
           <label>{t('Subtítulo')}<input value={f.data.subtitle} maxLength={200} onChange={e => f.setData('subtitle', e.target.value)} placeholder={t('p. ej. Bienestar, relax y enoturismo en la Ribera del Duero')} /><Err m={f.errors.subtitle} /></label>
@@ -238,8 +239,8 @@ function PromoForm({ p, promo, onDone }: { p: PropertyBooking; promo: Promo | nu
   return (
     <form className="panel-form inline" onSubmit={submit}>
       <div className="row gap wrap">
-        <label className="grow">{t('Código')}<input value={f.data.code} maxLength={30} className="mono" onChange={e => f.setData('code', e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))} placeholder="PROMONOVIEMBRE" autoFocus /><Err m={f.errors.code} /></label>
-        <label>{t('Descuento (%)')}<input inputMode="decimal" value={f.data.percent} className="narrow" onChange={e => f.setData('percent', e.target.value)} /><Err m={f.errors.percent} /></label>
+        <label className="grow"><Req>{t('Código')}</Req><input value={f.data.code} maxLength={30} className="mono" onChange={e => f.setData('code', e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))} placeholder="PROMONOVIEMBRE" autoFocus /><Err m={f.errors.code} /></label>
+        <label><Req>{t('Descuento (%)')}</Req><input inputMode="decimal" value={f.data.percent} className="narrow" onChange={e => f.setData('percent', e.target.value)} /><Err m={f.errors.percent} /></label>
         <label>{t('Estancias desde')}<input type="date" value={f.data.stay_from} onChange={e => f.setData('stay_from', e.target.value)} /><Err m={f.errors.stay_from} /></label>
         <label>{t('hasta')}<input type="date" value={f.data.stay_to} min={f.data.stay_from || undefined} onChange={e => f.setData('stay_to', e.target.value)} /><Err m={f.errors.stay_to} /></label>
         <label>{t('Noches mínimas')}<input type="number" min={1} max={60} value={f.data.min_nights} className="narrow" onChange={e => f.setData('min_nights', e.target.value)} /><Err m={f.errors.min_nights} /></label>

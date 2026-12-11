@@ -2,6 +2,7 @@ import { router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import { GUEST_EMAIL_KINDS, type GuestEmailKind } from '../lib'
 import { lazy, t } from '../i18n'
+import Req from './Req'
 
 interface KindData { kind: Exclude<GuestEmailKind, 'survey'>; enabled: boolean; name: string; params: string[]; offset_days: number; send_hour: number; include_channels: boolean }
 interface PropertyWa {
@@ -58,11 +59,11 @@ function Account({ p, webhookUrl, webhookReady }: { p: PropertyWa; webhookUrl: s
       </header>
       <p className="small muted">{t('En Meta for Developers, en tu app de WhatsApp → «Configuración de la API», copia el identificador del número de teléfono y crea un token de acceso permanente (usuario del sistema con permiso whatsapp_business_messaging).')}</p>
       <div className="grid2">
-        <label>{t('Identificador del número')}
+        <label><Req>{t('Identificador del número')}</Req>
           <input inputMode="numeric" value={f.data.phone_number_id} onChange={e => f.setData('phone_number_id', e.target.value.trim())} placeholder="106540352242922" />
           <Err m={f.errors.phone_number_id} />
         </label>
-        <label>{t('Token de acceso')}
+        <label><Req when={!p.account}>{t('Token de acceso')}</Req>
           <input type="password" autoComplete="off" value={f.data.access_token} onChange={e => f.setData('access_token', e.target.value)}
             placeholder={p.account ? t('Guardado (escribe otro para cambiarlo)') : 'EAAG…'} />
           <Err m={f.errors.access_token} />

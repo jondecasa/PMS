@@ -4,6 +4,7 @@ import Layout from '../components/Layout'
 import PricesNav from '../components/PricesNav'
 import { PROPERTY_TYPES, dayOfMonth, eur, fmtRange, fromIso, isWeekend, monthShort, toIso, weekday, type PropertyRef } from '../lib'
 import { t, tn } from '../i18n'
+import Req from '../components/Req'
 
 interface RateType {
   id: string; name: string; capacity: number; base_rate: string
@@ -78,21 +79,21 @@ export default function Rates({ today: todayIso, from: fromStr, days: span, prop
       <form className="panel-form rates-form" onSubmit={submit(false)} noValidate>
         <div className="rates-fields">
           {many && (
-            <label>{t('Alojamiento')}
+            <label><Req>{t('Alojamiento')}</Req>
               <select value={data.property_id} onChange={e => setData({ ...data, property_id: e.target.value, unit_type_ids: typesOf(e.target.value).map(ty => ty.id) })}>
                 {properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </label>
           )}
-          <label>{t('Desde')}
+          <label><Req>{t('Desde')}</Req>
             <input type="date" value={data.from} onChange={e => e.target.value && setData(d => ({ ...d, from: e.target.value, to: d.to < e.target.value ? e.target.value : d.to }))} />
             {errors.from && <span className="err">{errors.from}</span>}
           </label>
-          <label>{t('Hasta (incluida)')}
+          <label><Req>{t('Hasta (incluida)')}</Req>
             <input type="date" value={data.to} min={data.from} onChange={e => e.target.value && setData('to', e.target.value)} />
             {errors.to && <span className="err">{errors.to}</span>}
           </label>
-          <label>{t('Precio por noche')}
+          <label><Req>{t('Precio por noche')}</Req>
             <input id="rate-price" type="number" inputMode="decimal" min={0} step="0.01" value={data.price} onChange={e => setData('price', e.target.value)} placeholder="0,00 €" />
             {errors.price && <span className="err">{errors.price}</span>}
           </label>

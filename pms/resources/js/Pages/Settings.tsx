@@ -16,6 +16,7 @@ import { eur, type Shared } from '../lib'
 import { UnitPhotosPanel, type Photo } from '../components/UnitPhotos'
 import PricingCalculator, { groupLines, lineLabel, type PriceListData } from '../components/PricingCalculator'
 import { LOCALES, lazy, t, tn } from '../i18n'
+import Req from '../components/Req'
 
 interface QuoteData {
   units: number; cycle: string; base_fee: string; variable: string; monthly: string; gross: string; discount: string
@@ -143,13 +144,13 @@ function PayAccountEditor({ a, base, onCancel, compact }: { a: PayAccount | null
           )}
           {choice === 'redsys' && (
             <form className="grid2" onSubmit={e => { e.preventDefault(); saveRedsys(false) }}>
-              <label>{t('Nº de comercio (FUC)')}<input inputMode="numeric" value={f.data.merchant_code} onChange={e => f.setData('merchant_code', e.target.value)} />{f.errors.merchant_code && <span className="err">{f.errors.merchant_code}</span>}</label>
-              <label>{t('Terminal')}<input inputMode="numeric" value={f.data.terminal} onChange={e => f.setData('terminal', e.target.value)} />{f.errors.terminal && <span className="err">{f.errors.terminal}</span>}</label>
-              <label className="span2">{t('Clave secreta SHA-256')} {a?.has_secret && <small className="muted">{t('(guardada; déjala vacía para no cambiarla)')}</small>}
+              <label><Req>{t('Nº de comercio (FUC)')}</Req><input inputMode="numeric" value={f.data.merchant_code} onChange={e => f.setData('merchant_code', e.target.value)} />{f.errors.merchant_code && <span className="err">{f.errors.merchant_code}</span>}</label>
+              <label><Req>{t('Terminal')}</Req><input inputMode="numeric" value={f.data.terminal} onChange={e => f.setData('terminal', e.target.value)} />{f.errors.terminal && <span className="err">{f.errors.terminal}</span>}</label>
+              <label className="span2"><Req when={!a?.has_secret}>{t('Clave secreta SHA-256')}</Req> {a?.has_secret && <small className="muted">{t('(guardada; déjala vacía para no cambiarla)')}</small>}
                 <input type="password" autoComplete="off" value={f.data.secret} onChange={e => f.setData('secret', e.target.value)} />
                 {f.errors.secret && <span className="err">{f.errors.secret}</span>}
               </label>
-              <label>{t('Entorno')}
+              <label><Req>{t('Entorno')}</Req>
                 <select value={f.data.environment} onChange={e => f.setData('environment', e.target.value as 'test' | 'live')}>
                   <option value="test">{t('Pruebas')}</option><option value="live">{t('Real')}</option>
                 </select>
@@ -192,8 +193,8 @@ function BillingDetails({ d }: { d: NonNullable<Sub['billing']['details']> }) {
         <button className="btn sm ghost" onClick={() => setOpen(true)}>{t('Cambiar datos de facturación')}</button>
       ) : (
         <form className="grid2" onSubmit={e => { e.preventDefault(); f.put('/configuracion/suscripcion/datos', { preserveScroll: true, onSuccess: () => setOpen(false) }) }}>
-          <label>{t('Razón social')}<input value={f.data.billing_name} onChange={e => f.setData('billing_name', e.target.value)} /><Err m={f.errors.billing_name} /></label>
-          <label>{t('NIF')}<input value={f.data.billing_tax_id} onChange={e => f.setData('billing_tax_id', e.target.value.toUpperCase())} /><Err m={f.errors.billing_tax_id} /></label>
+          <label><Req>{t('Razón social')}</Req><input value={f.data.billing_name} onChange={e => f.setData('billing_name', e.target.value)} /><Err m={f.errors.billing_name} /></label>
+          <label><Req>{t('NIF')}</Req><input value={f.data.billing_tax_id} onChange={e => f.setData('billing_tax_id', e.target.value.toUpperCase())} /><Err m={f.errors.billing_tax_id} /></label>
           <label className="span2">{t('Dirección fiscal')}<input value={f.data.billing_address} onChange={e => f.setData('billing_address', e.target.value)} /></label>
           <div className="row gap span2">
             <button className="btn sm primary" disabled={f.processing}>{t('Guardar')}</button>
@@ -470,9 +471,9 @@ function UnitTypeForm({ t: ty, amenities, onDone }: { t: PType | null; amenities
     <form className="panel-form inline" onSubmit={submit}>
       <h3>{ty ? t('Editar :name', { name: ty.name }) : t('Nueva tipología')}</h3>
       <div className="grid2">
-        <label>{t('Nombre')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('Apartamento 2 dormitorios')} autoFocus /><Err m={f.errors.name} /></label>
-        <label>{t('Capacidad (pax)')}<input type="number" min={1} max={50} value={f.data.capacity} onChange={e => f.setData('capacity', +e.target.value)} /><Err m={f.errors.capacity} /></label>
-        <label>{t('Precio base / noche (€)')}<input inputMode="decimal" value={f.data.base_rate} onChange={e => f.setData('base_rate', e.target.value.replace(',', '.'))} /><Err m={f.errors.base_rate} /></label>
+        <label><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('Apartamento 2 dormitorios')} autoFocus /><Err m={f.errors.name} /></label>
+        <label><Req>{t('Capacidad (pax)')}</Req><input type="number" min={1} max={50} value={f.data.capacity} onChange={e => f.setData('capacity', +e.target.value)} /><Err m={f.errors.capacity} /></label>
+        <label><Req>{t('Precio base / noche (€)')}</Req><input inputMode="decimal" value={f.data.base_rate} onChange={e => f.setData('base_rate', e.target.value.replace(',', '.'))} /><Err m={f.errors.base_rate} /></label>
         <label>{t('Descripción (opcional)')}<input value={f.data.description} onChange={e => f.setData('description', e.target.value)} placeholder={t('Cama de matrimonio, baño privado')} /><Err m={f.errors.description} /></label>
         <label>{t('Personas incluidas en el precio')}
           <input type="number" min={1} max={f.data.capacity} value={f.data.included_guests} onChange={e => f.setData('included_guests', e.target.value)} placeholder={t('Todas (hasta :n)', { n: f.data.capacity })} />
@@ -570,8 +571,8 @@ function UnitForm({ u, types, onDone }: { u: PUnit; types: PType[]; onDone: () =
   const type = types.find(t => t.id === f.data.unit_type_id)
   return (
     <form className="panel-form inline unit-form" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/unidades/${u.id}`, { ...opts, onSuccess: onDone }) }}>
-      <label>{t('Nombre')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
-      <label>{t('Tipología')}
+      <label><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
+      <label><Req>{t('Tipología')}</Req>
         <select value={f.data.unit_type_id} onChange={e => f.setData('unit_type_id', e.target.value)}>
           {types.map(ty => <option key={ty.id} value={ty.id}>{ty.name} ({t(':n pax', { n: ty.capacity })})</option>)}
         </select>
@@ -610,13 +611,13 @@ function PropertyForm({ p, entities, types, onDone }: { p: Prop | null; entities
     <form className="panel-form" onSubmit={submit}>
       <h3>{p ? t('Editar :name', { name: p.name }) : t('Nuevo alojamiento')}</h3>
       <div className="grid2">
-        <label>{t('Nombre')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
-        <label>{t('Tipo')}
+        <label><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
+        <label><Req>{t('Tipo')}</Req>
           <select value={f.data.type} onChange={e => f.setData('type', e.target.value)}>
             {Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </label>
-        <label>{t('Sociedad fiscal')}
+        <label><Req>{t('Sociedad fiscal')}</Req>
           <select value={f.data.legal_entity_id} onChange={e => f.setData('legal_entity_id', e.target.value)}>
             {entities.map(en => <option key={en.id} value={en.id}>{en.name} ({en.tax_id})</option>)}
           </select>
@@ -673,13 +674,13 @@ function NewUnits({ property, types }: { property: Prop; types: PType[] }) {
   return (
     <form className="panel-form inline" onSubmit={e => { e.preventDefault(); f.post(`/configuracion/alojamientos/${property.id}/unidades`, { ...opts, onSuccess: () => { f.reset('names', 'base_rate'); setOpen(false) } }) }}>
       <div className="grid2">
-        <label>{t('Tipología')}
+        <label><Req>{t('Tipología')}</Req>
           <select value={f.data.unit_type_id} onChange={e => f.setData('unit_type_id', e.target.value)} autoFocus>
             {types.map(ty => <option key={ty.id} value={ty.id}>{ty.name} · {t(':n pax', { n: ty.capacity })} · {eur(ty.base_rate)}</option>)}
           </select>
           <Err m={f.errors.unit_type_id} />
         </label>
-        <label>{t('Nombres (separados por comas)')}<input value={f.data.names} onChange={e => f.setData('names', e.target.value)} placeholder="101, 102, 103" /><Err m={f.errors.names} /></label>
+        <label><Req>{t('Nombres (separados por comas)')}</Req><input value={f.data.names} onChange={e => f.setData('names', e.target.value)} placeholder="101, 102, 103" /><Err m={f.errors.names} /></label>
         <label>{t('Precio propio / noche (opcional)')}<input inputMode="decimal" value={f.data.base_rate} onChange={e => f.setData('base_rate', e.target.value.replace(',', '.'))} placeholder={t('Vacío = el de la tipología')} /><Err m={f.errors.base_rate} /></label>
       </div>
       <div className="row gap">
@@ -741,7 +742,7 @@ function SesForm({ en, mode, onDone }: { en: Entity; mode: string; onDone: () =>
       {mode === 'simulated' && <p className="banner">{t('Modo simulado: los partes se validan pero no se envían al Ministerio.')}</p>}
       <div className="grid2">
         <label>{t('Código de arrendador')}<input value={f.data.ses_landlord_code} maxLength={10} inputMode="numeric" placeholder="0000000000" onChange={e => f.setData('ses_landlord_code', e.target.value.replace(/\D/g, ''))} /><Err m={f.errors.ses_landlord_code} /></label>
-        <label>{t('Usuario del servicio web')}<input value={f.data.ses_ws_user} onChange={e => f.setData('ses_ws_user', e.target.value)} autoComplete="off" /><Err m={f.errors.ses_ws_user} /></label>
+        <label><Req when={!!f.data.ses_landlord_code}>{t('Usuario del servicio web')}</Req><input value={f.data.ses_ws_user} onChange={e => f.setData('ses_ws_user', e.target.value)} autoComplete="off" /><Err m={f.errors.ses_ws_user} /></label>
         <label className="span2">{t('Contraseña del servicio web')}<input type="password" value={f.data.ses_ws_password} onChange={e => f.setData('ses_ws_password', e.target.value)} autoComplete="new-password" placeholder={en.ses_has_password ? t('Guardada · déjala vacía para mantenerla') : ''} /><Err m={f.errors.ses_ws_password} /></label>
       </div>
       <p className="small muted">{t('La contraseña se guarda cifrada con la clave de tu cuenta y nunca se muestra. Para quitar las credenciales, vacía el código de arrendador y guarda.')}</p>
@@ -783,7 +784,7 @@ function FiscalForm({ en, tbai, onDone }: { en: Entity; tbai: Props['tbai']; onD
           ))}
         </div>
         {f.data.tax_system === 'ticketbai' && (
-          <label>{t('Territorio (domicilio fiscal)')}
+          <label><Req>{t('Territorio (domicilio fiscal)')}</Req>
             <select value={f.data.tbai_territory} onChange={e => f.setData('tbai_territory', e.target.value)} disabled={locked && en.tax_system === 'ticketbai'}>
               <option value="">—</option>
               {Object.entries(tbai.territories).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -812,7 +813,7 @@ function FiscalForm({ en, tbai, onDone }: { en: Entity; tbai: Props['tbai']; onD
             <p className="small muted">{t('Sin certificado: hace falta para firmar cada factura. Sirve el certificado de representante de la sociedad (FNMT, Izenpe, Camerfirma...) en formato .p12 o .pfx.')}</p>
           )}
           <div className="grid2">
-            <label>{t('Fichero (.p12 / .pfx)')}<input type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={e => cert.setData('certificate', e.target.files?.[0] ?? null)} /><Err m={cert.errors.certificate} /></label>
+            <label><Req>{t('Fichero (.p12 / .pfx)')}</Req><input type="file" accept=".p12,.pfx,application/x-pkcs12" onChange={e => cert.setData('certificate', e.target.files?.[0] ?? null)} /><Err m={cert.errors.certificate} /></label>
             <label>{t('Contraseña del certificado')}<input type="password" value={cert.data.password} onChange={e => cert.setData('password', e.target.value)} autoComplete="off" /></label>
           </div>
           <p className="small muted">{t('El certificado se guarda cifrado con la clave de tu cuenta y solo se usa para firmar y enviar tus facturas.')}</p>
@@ -839,8 +840,8 @@ function EntityForm({ en, onDone }: { en: Entity | null; onDone: () => void }) {
     <form className="panel-form" onSubmit={submit}>
       <h3>{en ? t('Editar :name', { name: en.name }) : t('Nueva sociedad fiscal')}</h3>
       <div className="grid2">
-        <label>{t('Razón social')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
-        <label>{t('NIF / CIF')}<input value={f.data.tax_id} onChange={e => f.setData('tax_id', e.target.value.toUpperCase())} /><Err m={f.errors.tax_id} /></label>
+        <label><Req>{t('Razón social')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
+        <label><Req>{t('NIF / CIF')}</Req><input value={f.data.tax_id} onChange={e => f.setData('tax_id', e.target.value.toUpperCase())} /><Err m={f.errors.tax_id} /></label>
         <label className="span2">{t('Dirección fiscal')}<input value={f.data.address} onChange={e => f.setData('address', e.target.value)} /></label>
         <label>{t('Código postal')}<input value={f.data.postal_code} onChange={e => f.setData('postal_code', e.target.value)} /></label>
         <label>{t('Localidad')}<input value={f.data.city} onChange={e => f.setData('city', e.target.value)} /></label>
@@ -904,9 +905,9 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
     <form className="panel-form" onSubmit={submit}>
       <h3>{u ? t('Accesos de :name', { name: u.name }) : t('Nuevo usuario')}</h3>
       <div className="grid2">
-        <label>{t('Nombre')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
-        <label>{t('Email')}<input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value)} /><Err m={f.errors.email} /></label>
-        <label>{t('Rol')}
+        <label><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
+        <label><Req>{t('Email')}</Req><input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value)} /><Err m={f.errors.email} /></label>
+        <label><Req>{t('Rol')}</Req>
           <select value={f.data.role} onChange={e => f.setData('role', e.target.value)}>
             {Object.entries(roles).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
@@ -917,7 +918,7 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
             {Object.entries(LOCALES).map(([k, label]) => <option key={k} value={k} lang={k}>{label}</option>)}
           </select>
         </label>
-        <label>{u ? t('Nueva contraseña (opcional)') : t('Contraseña inicial')}
+        <label><Req when={!u}>{u ? t('Nueva contraseña (opcional)') : t('Contraseña inicial')}</Req>
           <input type="password" autoComplete="new-password" value={f.data.password} onChange={e => f.setData('password', e.target.value)} placeholder={t('Mínimo 10 caracteres')} />
           <Err m={f.errors.password} />
         </label>

@@ -1,6 +1,7 @@
 import { Link, router, useForm } from '@inertiajs/react'
 import { useState, type ReactNode } from 'react'
 import { intlLocale, lazy, t, tn } from '../i18n'
+import Req from './Req'
 
 type Enc = 'tls' | 'ssl' | 'none'
 interface Account {
@@ -133,18 +134,18 @@ function AccountCard({ p, encryptions }: { p: PropertyMail; encryptions: Enc[] }
             {Object.entries(PRESETS).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}
           </select>
         </label>
-        <label>{t('Dirección de email')}<input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value.trim())} placeholder="reservas@tualojamiento.com" />{err('email')}</label>
+        <label><Req>{t('Dirección de email')}</Req><input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value.trim())} placeholder="reservas@tualojamiento.com" />{err('email')}</label>
         <label>{t('Nombre del remitente')}<input value={f.data.from_name} onChange={e => f.setData('from_name', e.target.value)} />{err('from_name')}</label>
       </div>
       {preset === 'gmail' && <p className="small muted">{t('Con verificación en dos pasos, usa una «contraseña de aplicación» de Google, no la tuya.')}</p>}
 
       <h4>{t('Servidor de salida (SMTP)')}</h4>
       <div className="mail-grid">
-        <label>{t('Servidor')}<input value={f.data.smtp_host} onChange={e => f.setData('smtp_host', e.target.value.trim())} placeholder="smtp.tudominio.com" />{err('smtp_host')}</label>
-        <label>{t('Puerto')}<input type="number" value={f.data.smtp_port} onChange={e => f.setData('smtp_port', +e.target.value)} />{err('smtp_port')}</label>
-        <label>{t('Cifrado')}{enc('smtp_encryption')}</label>
+        <label><Req>{t('Servidor')}</Req><input value={f.data.smtp_host} onChange={e => f.setData('smtp_host', e.target.value.trim())} placeholder="smtp.tudominio.com" />{err('smtp_host')}</label>
+        <label><Req>{t('Puerto')}</Req><input type="number" value={f.data.smtp_port} onChange={e => f.setData('smtp_port', +e.target.value)} />{err('smtp_port')}</label>
+        <label><Req>{t('Cifrado')}</Req>{enc('smtp_encryption')}</label>
         <label>{t('Usuario')}<input value={f.data.smtp_username} onChange={e => f.setData('smtp_username', e.target.value.trim())} placeholder={f.data.email || t('el email')} autoComplete="off" />{err('smtp_username')}</label>
-        <label>{t('Contraseña')}<input type="password" value={f.data.smtp_password} onChange={e => f.setData('smtp_password', e.target.value)} placeholder={a?.has_smtp_password ? t('•••••• (sin cambios)') : ''} autoComplete="new-password" />{err('smtp_password')}</label>
+        <label><Req when={!a?.has_smtp_password}>{t('Contraseña')}</Req><input type="password" value={f.data.smtp_password} onChange={e => f.setData('smtp_password', e.target.value)} placeholder={a?.has_smtp_password ? t('•••••• (sin cambios)') : ''} autoComplete="new-password" />{err('smtp_password')}</label>
       </div>
 
       <h4>{t('Servidor de entrada (IMAP)')}</h4>
@@ -152,9 +153,9 @@ function AccountCard({ p, encryptions }: { p: PropertyMail; encryptions: Enc[] }
       {f.data.imap_enabled && (
         <>
           <div className="mail-grid">
-            <label>{t('Servidor')}<input value={f.data.imap_host} onChange={e => f.setData('imap_host', e.target.value.trim())} placeholder="imap.tudominio.com" />{err('imap_host')}</label>
-            <label>{t('Puerto')}<input type="number" value={f.data.imap_port} onChange={e => f.setData('imap_port', +e.target.value)} />{err('imap_port')}</label>
-            <label>{t('Cifrado')}{enc('imap_encryption')}</label>
+            <label><Req>{t('Servidor')}</Req><input value={f.data.imap_host} onChange={e => f.setData('imap_host', e.target.value.trim())} placeholder="imap.tudominio.com" />{err('imap_host')}</label>
+            <label><Req>{t('Puerto')}</Req><input type="number" value={f.data.imap_port} onChange={e => f.setData('imap_port', +e.target.value)} />{err('imap_port')}</label>
+            <label><Req>{t('Cifrado')}</Req>{enc('imap_encryption')}</label>
             <label>{t('Carpeta')}<input value={f.data.imap_folder} onChange={e => f.setData('imap_folder', e.target.value)} />{err('imap_folder')}</label>
             <label>{t('Usuario')}<input value={f.data.imap_username} onChange={e => f.setData('imap_username', e.target.value.trim())} placeholder={f.data.email || t('el email')} autoComplete="off" /></label>
           </div>

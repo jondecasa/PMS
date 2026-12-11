@@ -2,6 +2,7 @@ import { Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import { eur } from '../lib'
 import { t, tn } from '../i18n'
+import Req from './Req'
 
 export interface LoyaltyLevelRow {
   id: string; name: string; color: string; sort: number; min_stays: number; min_nights: number; min_spent: string
@@ -52,7 +53,7 @@ export default function LoyaltySettings({ data }: { data: LoyaltyData }) {
         </header>
         <div className="grid2">
           <label className="check span2"><input type="checkbox" checked={f.data.enabled} onChange={e => f.setData('enabled', e.target.checked)} /> {t('Club activo')}</label>
-          <label>{t('Nombre del club')}<input value={f.data.name} maxLength={80} onChange={e => f.setData('name', e.target.value)} placeholder={t('Club de amigos de El Olivar')} />{f.errors.name && <span className="err">{f.errors.name}</span>}</label>
+          <label><Req>{t('Nombre del club')}</Req><input value={f.data.name} maxLength={80} onChange={e => f.setData('name', e.target.value)} placeholder={t('Club de amigos de El Olivar')} />{f.errors.name && <span className="err">{f.errors.name}</span>}</label>
           <label>{t('Qué estancias cuentan')}
             <select value={f.data.period_months ?? ''} onChange={e => f.setData('period_months', e.target.value ? Number(e.target.value) : null)}>
               <option value="">{t('Todas, desde siempre')}</option>
@@ -128,8 +129,8 @@ function LevelForm({ level, match, onDone }: { level: LoyaltyLevelRow | null; ma
   return (
     <form className="panel-form inline" onSubmit={submit}>
       <div className="grid2">
-        <label>{t('Nombre')}<input autoFocus value={f.data.name} maxLength={60} onChange={e => f.setData('name', e.target.value)} placeholder={t('Oro')} />{f.errors.name && <span className="err">{f.errors.name}</span>}</label>
-        <label>{t('Color')}
+        <label><Req>{t('Nombre')}</Req><input autoFocus value={f.data.name} maxLength={60} onChange={e => f.setData('name', e.target.value)} placeholder={t('Oro')} />{f.errors.name && <span className="err">{f.errors.name}</span>}</label>
+        <label><Req>{t('Color')}</Req>
           <span className="row gap">
             {COLORS.map(c => <button key={c} type="button" className={`club-swatch ${f.data.color === c ? 'on' : ''}`} style={{ background: c }} aria-label={c} onClick={() => f.setData('color', c)} />)}
             <input type="color" value={f.data.color} onChange={e => f.setData('color', e.target.value)} aria-label={t('Otro color')} />
@@ -137,11 +138,11 @@ function LevelForm({ level, match, onDone }: { level: LoyaltyLevelRow | null; ma
         </label>
         <fieldset className="span2 club-rules">
           <legend>{t('Para entrar')}</legend>
-          <label>{t('Estancias')}<input type="number" min={0} value={f.data.min_stays} onChange={e => f.setData('min_stays', Math.max(0, +e.target.value || 0))} /></label>
-          <label>{t('Noches')}<input type="number" min={0} value={f.data.min_nights} onChange={e => f.setData('min_nights', Math.max(0, +e.target.value || 0))} /></label>
-          <label>{t('Gasto (€)')}<input inputMode="decimal" value={f.data.min_spent} onChange={e => f.setData('min_spent', e.target.value.replace(',', '.'))} />{f.errors.min_spent && <span className="err">{f.errors.min_spent}</span>}</label>
+          <label><Req>{t('Estancias')}</Req><input type="number" min={0} value={f.data.min_stays} onChange={e => f.setData('min_stays', Math.max(0, +e.target.value || 0))} /></label>
+          <label><Req>{t('Noches')}</Req><input type="number" min={0} value={f.data.min_nights} onChange={e => f.setData('min_nights', Math.max(0, +e.target.value || 0))} /></label>
+          <label><Req>{t('Gasto (€)')}</Req><input inputMode="decimal" value={f.data.min_spent} onChange={e => f.setData('min_spent', e.target.value.replace(',', '.'))} />{f.errors.min_spent && <span className="err">{f.errors.min_spent}</span>}</label>
           {rules > 1 && (
-            <label>{t('Reglas')}
+            <label><Req>{t('Reglas')}</Req>
               <select value={f.data.match} onChange={e => f.setData('match', e.target.value as 'any' | 'all')}>
                 {Object.entries(match).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
@@ -149,7 +150,7 @@ function LevelForm({ level, match, onDone }: { level: LoyaltyLevelRow | null; ma
           )}
           <small className="muted">{rules ? levelRule(f.data) : t('Todo a 0: entra cualquier cliente desde su primera estancia.')}</small>
         </fieldset>
-        <label>{t('Descuento en el motor de reservas (%)')}<input inputMode="decimal" value={f.data.discount_percent} onChange={e => f.setData('discount_percent', e.target.value.replace(',', '.'))} />{f.errors.discount_percent && <span className="err">{f.errors.discount_percent}</span>}</label>
+        <label><Req>{t('Descuento en el motor de reservas (%)')}</Req><input inputMode="decimal" value={f.data.discount_percent} onChange={e => f.setData('discount_percent', e.target.value.replace(',', '.'))} />{f.errors.discount_percent && <span className="err">{f.errors.discount_percent}</span>}</label>
         <label>{t('Otras ventajas (opcional)')}<input value={f.data.benefits} maxLength={1000} onChange={e => f.setData('benefits', e.target.value)} placeholder={t('Salida tardía, botella de bienvenida…')} /></label>
       </div>
       <div className="row gap">

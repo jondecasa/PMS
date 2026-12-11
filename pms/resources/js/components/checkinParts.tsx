@@ -3,6 +3,7 @@ import { lazy, t } from '../i18n'
 import MunicipalityPicker from './MunicipalityPicker'
 import type { MrzResult } from '../mrz'
 import type { OcrProgress } from '../ocr'
+import Req from './Req'
 
 export interface GuestForm {
   first_name: string
@@ -207,29 +208,29 @@ export function GuestFields({ g, onChange, errors, arrival, first, contactRequir
     : null
   return (
     <div className="grid2">
-      <label>{t('Nombre')}<input value={g.first_name} onChange={set('first_name')} autoComplete="given-name" />{err('first_name')}</label>
-      <label>{t('Primer apellido')}<input value={g.last_name} onChange={set('last_name')} autoComplete="family-name" />{err('last_name')}</label>
-      <label>{spanish ? t('Segundo apellido') : t('Segundo apellido (si tiene)')}<input value={g.second_last_name} onChange={set('second_last_name')} />{err('second_last_name')}</label>
+      <label><Req>{t('Nombre')}</Req><input value={g.first_name} onChange={set('first_name')} autoComplete="given-name" />{err('first_name')}</label>
+      <label><Req>{t('Primer apellido')}</Req><input value={g.last_name} onChange={set('last_name')} autoComplete="family-name" />{err('last_name')}</label>
+      <label><Req when={spanish}>{spanish ? t('Segundo apellido') : t('Segundo apellido (si tiene)')}</Req><input value={g.second_last_name} onChange={set('second_last_name')} />{err('second_last_name')}</label>
       <label>{t('Sexo')}
         <select value={g.sex} onChange={set('sex')}>
           <option value="F">{t('Mujer')}</option><option value="M">{t('Hombre')}</option><option value="X">{t('Otro')}</option>
         </select>
       </label>
-      <label>{t('Tipo de documento')}
+      <label><Req>{t('Tipo de documento')}</Req>
         <select value={g.document_type} onChange={set('document_type')}>
           <option value="DNI">DNI</option><option value="NIE">NIE</option><option value="PASAPORTE">{t('Pasaporte')}</option>
         </select>
       </label>
-      <label>{minor ? t('Número (si tiene)') : t('Número')}<input value={g.document_number} onChange={set('document_number')} />{err('document_number')}</label>
+      <label><Req when={!minor}>{minor ? t('Número (si tiene)') : t('Número')}</Req><input value={g.document_number} onChange={set('document_number')} />{err('document_number')}</label>
       {spanish && (
-        <label>{t('Número de soporte')}<input value={g.document_support} maxLength={9} placeholder="BAA000000" onChange={e => onChange({ ...g, document_support: e.target.value.toUpperCase() })} />
+        <label><Req>{t('Número de soporte')}</Req><input value={g.document_support} maxLength={9} placeholder="BAA000000" onChange={e => onChange({ ...g, document_support: e.target.value.toUpperCase() })} />
           <small className="muted">{t('En el DNI, el código de 9 caracteres junto a la foto o en el reverso.')}</small>{err('document_support')}</label>
       )}
-      <label>{t('Nacionalidad (código ISO)')}<input value={g.nationality} maxLength={2} onChange={set('nationality')} />{err('nationality')}</label>
-      <label>{t('Fecha de nacimiento')}<input type="date" value={g.birth_date} onChange={set('birth_date')} />{err('birth_date')}</label>
+      <label><Req>{t('Nacionalidad (código ISO)')}</Req><input value={g.nationality} maxLength={2} onChange={set('nationality')} />{err('nationality')}</label>
+      <label><Req>{t('Fecha de nacimiento')}</Req><input type="date" value={g.birth_date} onChange={set('birth_date')} />{err('birth_date')}</label>
       <label>{t('Fecha de expedición')}<input type="date" value={g.document_issued_at} onChange={set('document_issued_at')} />{err('document_issued_at')}</label>
       {minor && (
-        <label className="span2">{t('Parentesco con un adulto del grupo')}
+        <label className="span2"><Req>{t('Parentesco con un adulto del grupo')}</Req>
           <select value={g.kinship} onChange={set('kinship')}>
             <option value="">{t('Elige…')}</option>
             {Object.entries(KINSHIP).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -237,14 +238,14 @@ export function GuestFields({ g, onChange, errors, arrival, first, contactRequir
       )}
 
       <h4 className="span2 guest-sub">{t('Domicilio')} {copyHome && <button type="button" className="btn sm ghost" onClick={copyHome}>{t('El mismo que el primer huésped')}</button>}</h4>
-      <label className="span2">{t('Dirección')}<input value={g.address} onChange={set('address')} autoComplete="street-address" placeholder={t('Calle, número, piso y puerta')} />{err('address')}</label>
-      <label>{t('País (código ISO)')}<input value={g.country} maxLength={2} onChange={set('country')} autoComplete="country" />{err('country')}</label>
-      <label>{t('Código postal')}<input value={g.postal_code} onChange={set('postal_code')} autoComplete="postal-code" />{err('postal_code')}</label>
+      <label className="span2"><Req>{t('Dirección')}</Req><input value={g.address} onChange={set('address')} autoComplete="street-address" placeholder={t('Calle, número, piso y puerta')} />{err('address')}</label>
+      <label><Req>{t('País (código ISO)')}</Req><input value={g.country} maxLength={2} onChange={set('country')} autoComplete="country" />{err('country')}</label>
+      <label><Req>{t('Código postal')}</Req><input value={g.postal_code} onChange={set('postal_code')} autoComplete="postal-code" />{err('postal_code')}</label>
       {g.country === 'ES' ? (
-        <label className="span2">{t('Municipio')}<MunicipalityPicker code={g.municipality_code} postalCode={g.postal_code} onChange={code => onChange({ ...g, municipality_code: code })} />
+        <label className="span2"><Req>{t('Municipio')}</Req><MunicipalityPicker code={g.municipality_code} postalCode={g.postal_code} onChange={code => onChange({ ...g, municipality_code: code })} />
           <small className="muted">{t('Escribe el nombre y elígelo de la lista (código del INE).')}</small>{err('municipality_code')}</label>
       ) : (
-        <label className="span2">{t('Ciudad')}<input value={g.municipality_name} onChange={set('municipality_name')} autoComplete="address-level2" />{err('municipality_name')}</label>
+        <label className="span2"><Req>{t('Ciudad')}</Req><input value={g.municipality_name} onChange={set('municipality_name')} autoComplete="address-level2" />{err('municipality_name')}</label>
       )}
 
       <h4 className="span2 guest-sub">{contactRequired ? t('Contacto (teléfono o email)') : t('Contacto (opcional)')}</h4>

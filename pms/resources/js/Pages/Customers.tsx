@@ -5,6 +5,7 @@ import ReservationDialog from '../components/ReservationDialog'
 import { useCan } from '../components/useCan'
 import { CHANNELS, STATUS_LABEL, customerDocument, eur, fmtDay, fromIso, getJson, type Channel, type ClubLevel, type CustomerSummary, type Status } from '../lib'
 import { lazy, t, tn } from '../i18n'
+import Req from '../components/Req'
 
 interface Stats { stays: number; nights: number; spent: string; last_stay: string | null; next_stay: string | null }
 type Row = CustomerSummary & Stats
@@ -217,7 +218,7 @@ function CustomerForm({ c, onDone }: { c: Detail; onDone: () => void }) {
   })
   return (
     <form className="panel-form customer-form" onSubmit={e => { e.preventDefault(); f.put(`/clientes/${c.id}`, { preserveScroll: true, preserveState: true, onSuccess: onDone }) }}>
-      <label className="span2">{t('Nombre')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} maxLength={160} />{f.errors.name && <span className="err">{f.errors.name}</span>}</label>
+      <label className="span2"><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} maxLength={160} />{f.errors.name && <span className="err">{f.errors.name}</span>}</label>
       <label>{t('Email')}<input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value)} />{f.errors.email && <span className="err">{f.errors.email}</span>}</label>
       <label>{t('Teléfono')}<input type="tel" value={f.data.phone} onChange={e => f.setData('phone', e.target.value)} /></label>
       <label>{t('Idioma')}
@@ -233,7 +234,7 @@ function CustomerForm({ c, onDone }: { c: Detail; onDone: () => void }) {
         <label className="check"><input type="checkbox" checked={f.data.blocked} onChange={e => f.setData('blocked', e.target.checked)} /> {t('Lista negra (no podrá reservar en la web)')}</label>
       </div>
       {f.data.blocked && (
-        <label className="span2">{t('Motivo')}<input value={f.data.blocked_reason} onChange={e => f.setData('blocked_reason', e.target.value)} maxLength={200} />{f.errors.blocked_reason && <span className="err">{f.errors.blocked_reason}</span>}</label>
+        <label className="span2"><Req>{t('Motivo')}</Req><input value={f.data.blocked_reason} onChange={e => f.setData('blocked_reason', e.target.value)} maxLength={200} />{f.errors.blocked_reason && <span className="err">{f.errors.blocked_reason}</span>}</label>
       )}
       <div className="row gap span2">
         <button className="btn primary sm" disabled={f.processing}>{t('Guardar')}</button>

@@ -4,6 +4,7 @@ import Layout from '../../components/Layout'
 import { eur, type Shared } from '../../lib'
 import { t } from '../../i18n'
 import { BILLING_STATUS, CHARGE_STATUS, CLIENT_STATUS, CYCLE, fmtPeriod, tone } from './labels'
+import Req from '../../components/Req'
 
 interface Charge {
   id: number; period: string; property_name: string | null; net: string; vat: string; total: string; status: string
@@ -119,12 +120,12 @@ export default function PlatformClient({ client: c, price_lists, types }: Props)
           <form className="card" onSubmit={e => { e.preventDefault(); plan.put(`/plataforma/clientes/${c.id}/tarifa`, { preserveScroll: true }) }}>
             <header><h3>{t('Tarifa por defecto')}</h3></header>
             <p className="small muted">{t('La de los alojamientos que no tienen tarifa propia.')}</p>
-            <label>{t('Tarifa')}
+            <label><Req>{t('Tarifa')}</Req>
               <select value={plan.data.price_list} onChange={e => plan.setData('price_list', e.target.value)}>
                 {price_lists.map(p => <option key={p.version} value={p.version}>{p.version} · {p.name}{p.is_current ? ` (${t('vigente')})` : ''}</option>)}
               </select>
             </label>
-            <label>{t('Pago')}
+            <label><Req>{t('Pago')}</Req>
               <select value={plan.data.billing_cycle} onChange={e => plan.setData('billing_cycle', e.target.value)}>
                 {Object.entries(CYCLE).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
               </select>
@@ -206,8 +207,8 @@ function Properties({ c, price_lists, types }: { c: Props['client']; price_lists
         <form className="card" onSubmit={submit}>
           <header><h3>{t('Nuevo alojamiento')}</h3></header>
           <div className="row gap wrap">
-            <label className="grow">{t('Nombre')}<input autoFocus value={f.data.name} onChange={e => f.setData('name', e.target.value)} />{f.errors.name && <span className="err">{f.errors.name}</span>}</label>
-            <label>{t('Tipo')}<select value={f.data.type} onChange={e => f.setData('type', e.target.value)}>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            <label className="grow"><Req>{t('Nombre')}</Req><input autoFocus value={f.data.name} onChange={e => f.setData('name', e.target.value)} />{f.errors.name && <span className="err">{f.errors.name}</span>}</label>
+            <label><Req>{t('Tipo')}</Req><select value={f.data.type} onChange={e => f.setData('type', e.target.value)}>{Object.entries(types).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <label>{t('Localidad')}<input value={f.data.city} onChange={e => f.setData('city', e.target.value)} /></label>
           </div>
           <div className="row gap wrap">
@@ -220,7 +221,7 @@ function Properties({ c, price_lists, types }: { c: Props['client']; price_lists
             </label>
             {!f.data.legal_entity_id && (
               <>
-                <label className="grow">{t('Nombre de la sociedad')}<input value={f.data.entity_name} onChange={e => f.setData('entity_name', e.target.value)} />{f.errors.entity_name && <span className="err">{f.errors.entity_name}</span>}</label>
+                <label className="grow"><Req>{t('Nombre de la sociedad')}</Req><input value={f.data.entity_name} onChange={e => f.setData('entity_name', e.target.value)} />{f.errors.entity_name && <span className="err">{f.errors.entity_name}</span>}</label>
                 <label>{t('NIF')}<input value={f.data.entity_tax_id} onChange={e => f.setData('entity_tax_id', e.target.value)} /></label>
               </>
             )}

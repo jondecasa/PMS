@@ -2,6 +2,7 @@ import { Link, router, useForm } from '@inertiajs/react'
 import { useState } from 'react'
 import { eur } from '../lib'
 import { lazy, t, tn } from '../i18n'
+import Req from './Req'
 
 export interface RatePlanRow {
   id: string; name: string; board: string; refundable: boolean; percent: string; per_guest: string
@@ -62,7 +63,7 @@ function Weekend({ p }: { p: PropertyRates }) {
     <form className="card" onSubmit={e => { e.preventDefault(); f.put(`/configuracion/tarifas/alojamiento/${p.id}`, opts) }}>
       <header><h3>{t('Fin de semana')}</h3></header>
       <div className="row gap wrap">
-        <label>{t('Viernes y sábado (%)')}<input inputMode="decimal" value={f.data.weekend_percent} onChange={e => f.setData('weekend_percent', num(e.target.value))} style={{ maxWidth: 120 }} /></label>
+        <label><Req>{t('Viernes y sábado (%)')}</Req><input inputMode="decimal" value={f.data.weekend_percent} onChange={e => f.setData('weekend_percent', num(e.target.value))} style={{ maxWidth: 120 }} /></label>
         <button className="btn primary sm" disabled={f.processing || !f.isDirty}>{t('Guardar')}</button>
       </div>
       <Err m={f.errors.weekend_percent} />
@@ -129,14 +130,14 @@ function PlanForm({ propertyId, plan, onDone }: { propertyId: string; plan: Rate
     <form className="panel-form inline" onSubmit={submit}>
       <h3>{plan ? t('Editar :name', { name: plan.name }) : t('Nuevo plan')}</h3>
       <div className="grid2">
-        <label>{t('Nombre')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('No reembolsable')} autoFocus /><Err m={f.errors.name} /></label>
-        <label>{t('Régimen')}
+        <label><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('No reembolsable')} autoFocus /><Err m={f.errors.name} /></label>
+        <label><Req>{t('Régimen')}</Req>
           <select value={f.data.board} onChange={e => f.setData('board', e.target.value)}>
             {Object.entries(BOARDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>
-        <label>{t('Ajuste sobre el precio de la noche (%)')}<input inputMode="decimal" value={f.data.percent} onChange={e => f.setData('percent', num(e.target.value))} placeholder="-10" /><Err m={f.errors.percent} /></label>
-        <label>{t('Suplemento por persona y noche (€)')}<input inputMode="decimal" value={f.data.per_guest} onChange={e => f.setData('per_guest', num(e.target.value))} placeholder="12" /><Err m={f.errors.per_guest} /></label>
+        <label><Req>{t('Ajuste sobre el precio de la noche (%)')}</Req><input inputMode="decimal" value={f.data.percent} onChange={e => f.setData('percent', num(e.target.value))} placeholder="-10" /><Err m={f.errors.percent} /></label>
+        <label><Req>{t('Suplemento por persona y noche (€)')}</Req><input inputMode="decimal" value={f.data.per_guest} onChange={e => f.setData('per_guest', num(e.target.value))} placeholder="12" /><Err m={f.errors.per_guest} /></label>
         <label className="check"><input type="checkbox" checked={f.data.refundable} onChange={e => f.setData('refundable', e.target.checked)} /><span>{t('Reembolsable')}</span></label>
         <label className="check"><input type="checkbox" checked={f.data.is_default} onChange={e => f.setData('is_default', e.target.checked)} /><span>{t('Plan por defecto')}</span></label>
         {plan && !f.data.is_default && <label className="check"><input type="checkbox" checked={f.data.active} onChange={e => f.setData('active', e.target.checked)} /><span>{t('Activo (se puede elegir al reservar)')}</span></label>}

@@ -4,6 +4,7 @@ import Layout from '../components/Layout'
 import { useUi } from '../components/Layout'
 import { CHANNELS, eur, fmtDay, fromIso, todayIso, type Channel } from '../lib'
 import { intlLocale, lazy, t, tn } from '../i18n'
+import Req from '../components/Req'
 
 type Report = 'ocupacion' | 'canales' | 'regimen' | 'caja' | 'facturacion' | 'tasa' | 'ine'
 type Meal = 'breakfast' | 'lunch' | 'dinner'
@@ -387,7 +388,7 @@ function IneReport({ d, from }: { d: Ine; from: string }) {
             </select>
           </label>
         )}
-        <label>{t('Mes')}<input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label>
+        <label><Req>{t('Mes')}</Req><input type="month" value={month} onChange={e => setMonth(e.target.value)} /></label>
         <label>{t('Días abierto')}<input inputMode="numeric" className="narrow" value={open} onChange={e => setOpen(e.target.value.replace(/\D/g, ''))} /></label>
         <button className="btn primary sm">{t('Ver')}</button>
         <a className={`btn sm ${blocked ? 'ghost disabled' : 'primary'}`} href={blocked ? undefined : xml} aria-disabled={blocked} download>{t('Descargar XML para el INE')}</a>
@@ -464,12 +465,12 @@ function IneSettingsForm({ propertyId, settings, types, beds }: { propertyId: st
       {open && (
         <form className="panel-form" onSubmit={save}>
           <div className="row gap wrap">
-            <label>{t('Tipo')}
+            <label><Req>{t('Tipo')}</Req>
               <select value={d.type} onChange={e => f.setData({ ...d, type: e.target.value, category: types[e.target.value]?.[0] ?? '' })}>
                 {Object.keys(types).map(k => <option key={k} value={k}>{k}</option>)}
               </select>
             </label>
-            <label>{t('Categoría')}
+            <label><Req>{t('Categoría')}</Req>
               <select value={d.category} onChange={e => f.setData('category', e.target.value)}>
                 <option value="">—</option>
                 {(types[d.type] ?? []).map(c => <option key={c} value={c}>{c}</option>)}
@@ -478,10 +479,10 @@ function IneSettingsForm({ propertyId, settings, types, beds }: { propertyId: st
             <label>{t('N.º de registro')}<input value={d.registry} maxLength={50} onChange={e => f.setData('registry', e.target.value)} /></label>
           </div>
           <div className="row gap wrap">
-            <label>{t('Dirección')}<input value={d.address} maxLength={100} onChange={e => f.setData('address', e.target.value)} />{err('address')}</label>
-            <label>{t('Código postal')}<input inputMode="numeric" className="narrow" maxLength={5} value={d.postal_code} onChange={e => f.setData('postal_code', e.target.value.replace(/\D/g, ''))} />{err('postal_code')}</label>
-            <label>{t('Municipio')}<input value={d.municipality} maxLength={33} onChange={e => f.setData('municipality', e.target.value)} />{err('municipality')}</label>
-            <label>{t('Teléfono')}<input type="tel" value={d.phone} onChange={e => f.setData('phone', e.target.value)} />{err('phone')}</label>
+            <label><Req>{t('Dirección')}</Req><input value={d.address} maxLength={100} onChange={e => f.setData('address', e.target.value)} />{err('address')}</label>
+            <label><Req>{t('Código postal')}</Req><input inputMode="numeric" className="narrow" maxLength={5} value={d.postal_code} onChange={e => f.setData('postal_code', e.target.value.replace(/\D/g, ''))} />{err('postal_code')}</label>
+            <label><Req>{t('Municipio')}</Req><input value={d.municipality} maxLength={33} onChange={e => f.setData('municipality', e.target.value)} />{err('municipality')}</label>
+            <label><Req>{t('Teléfono')}</Req><input type="tel" value={d.phone} onChange={e => f.setData('phone', e.target.value)} />{err('phone')}</label>
             <label>{t('Web')}<input type="url" value={d.url} placeholder="https://" onChange={e => f.setData('url', e.target.value)} />{err('url')}</label>
           </div>
           <div className="row gap wrap">

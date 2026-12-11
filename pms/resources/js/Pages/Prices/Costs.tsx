@@ -4,6 +4,7 @@ import Layout from '../../components/Layout'
 import PricesNav, { DeleteButton, Err, formOpts, num, type PricesCommon } from '../../components/PricesNav'
 import { eur } from '../../lib'
 import { t } from '../../i18n'
+import Req from '../../components/Req'
 
 interface Cost { id: string; unit_type_id: string | null; name: string; amount: string; vat_percent: string; per: string; gross: string }
 interface Channel { code: string; label: string; percent: string; own_prices: boolean; commission_percent: string }
@@ -87,16 +88,16 @@ function CostForm({ propertyId, cost, types, per, onDone }: { propertyId: string
   return (
     <form className="panel-form inline" onSubmit={submit}>
       <div className="grid2">
-        <label>{t('Nombre')}<input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('Limpieza, lavandería, amenities…')} autoFocus /><Err m={f.errors.name} /></label>
+        <label><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} placeholder={t('Limpieza, lavandería, amenities…')} autoFocus /><Err m={f.errors.name} /></label>
         <label>{t('Tipología')}
           <select value={f.data.unit_type_id} onChange={e => f.setData('unit_type_id', e.target.value)}>
             <option value="">{t('Todas')}</option>
             {types.map(ty => <option key={ty.id} value={ty.id}>{ty.name}</option>)}
           </select>
         </label>
-        <label>{t('Importe sin IVA (€)')}<input inputMode="decimal" value={f.data.amount} onChange={e => f.setData('amount', num(e.target.value))} /><Err m={f.errors.amount} /></label>
-        <label>{t('IVA (%)')}<input inputMode="decimal" value={f.data.vat_percent} onChange={e => f.setData('vat_percent', num(e.target.value))} /><Err m={f.errors.vat_percent} /></label>
-        <label>{t('Se cobra')}
+        <label><Req>{t('Importe sin IVA (€)')}</Req><input inputMode="decimal" value={f.data.amount} onChange={e => f.setData('amount', num(e.target.value))} /><Err m={f.errors.amount} /></label>
+        <label><Req>{t('IVA (%)')}</Req><input inputMode="decimal" value={f.data.vat_percent} onChange={e => f.setData('vat_percent', num(e.target.value))} /><Err m={f.errors.vat_percent} /></label>
+        <label><Req>{t('Se cobra')}</Req>
           <select value={f.data.per} onChange={e => f.setData('per', e.target.value)}>
             {Object.entries(per).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>

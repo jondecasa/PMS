@@ -1561,3 +1561,6 @@ dd.tone-good { color: #2e8b57 } dd.tone-warn { color: #d68910 } dd.tone-bad { co
 .bk-stepper button:disabled { opacity: .35; cursor: default }
 .ses-bookings { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px }
 .ses-bookings .btn { margin-left: 6px }
+
+/* Campos obligatorios: asterisco rojo junto a la etiqueta */
+.req { color: light-dark(#d92d20, #f97066); font-weight: 700; margin-left: 3px; text-decoration: none; cursor: help }
