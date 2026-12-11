@@ -23,7 +23,7 @@ class TenantDatabaseSession
 
     public function applyOn(Connection $conn, ?string $tenantId): void
     {
-        if ($conn->getDriverName() !== 'pgsql' || $conn->getName() !== config('database.default')) {
+        if ($conn->getName() !== config('database.default')) {
             return;
         }
 

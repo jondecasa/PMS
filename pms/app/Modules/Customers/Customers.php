@@ -82,7 +82,7 @@ class Customers
         if (! $customerIds) {
             return [];
         }
-        $nights = DB::connection()->getDriverName() === 'pgsql' ? '(departure - arrival)' : 'CAST(julianday(departure) - julianday(arrival) AS INTEGER)';
+        $nights = '(departure - arrival)';
         $today = today()->toDateString();
 
         return Reservation::query()

@@ -17,7 +17,7 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'sqlite'),
+    'default' => env('DB_CONNECTION', 'pgsql'),
 
     /*
     |--------------------------------------------------------------------------
@@ -31,18 +31,6 @@ return [
     */
 
     'connections' => [
-
-        'sqlite' => [
-            'driver' => 'sqlite',
-            'url' => env('DB_URL'),
-            'database' => env('DB_DATABASE', database_path('database.sqlite')),
-            'prefix' => '',
-            'foreign_key_constraints' => env('DB_FOREIGN_KEYS', true),
-            'busy_timeout' => null,
-            'journal_mode' => null,
-            'synchronous' => null,
-            'transaction_mode' => 'DEFERRED',
-        ],
 
         'mysql' => [
             'driver' => 'mysql',
@@ -105,13 +93,14 @@ return [
          | producción solo la usa el servicio de directorio.
          */
         'directory' => [
-            'driver' => env('DIRECTORY_DB_DRIVER', 'sqlite'),
+            // Por defecto, el mismo servidor y usuario que la celda (otra base).
+            'driver' => env('DIRECTORY_DB_DRIVER', 'pgsql'),
             'url' => env('DIRECTORY_DB_URL'),
-            'host' => env('DIRECTORY_DB_HOST', '127.0.0.1'),
-            'port' => env('DIRECTORY_DB_PORT', '5432'),
-            'database' => env('DIRECTORY_DB_DATABASE', database_path('directory.sqlite')),
-            'username' => env('DIRECTORY_DB_USERNAME', 'root'),
-            'password' => env('DIRECTORY_DB_PASSWORD', ''),
+            'host' => env('DIRECTORY_DB_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('DIRECTORY_DB_PORT', env('DB_PORT', '5432')),
+            'database' => env('DIRECTORY_DB_DATABASE', 'pms_directory'),
+            'username' => env('DIRECTORY_DB_USERNAME', env('DB_USERNAME', 'pms')),
+            'password' => env('DIRECTORY_DB_PASSWORD', env('DB_PASSWORD', '')),
             'charset' => 'utf8',
             'prefix' => '',
             'prefix_indexes' => true,
