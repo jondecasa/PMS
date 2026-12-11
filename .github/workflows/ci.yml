@@ -1,7 +1,7 @@
 # Integración continua del PMS (la aplicación vive en pms/).
 #
-# - tests:     la suite completa en SQLite y en PostgreSQL (con RLS: el rol de
-#              la aplicación no es superusuario, como en producción).
+# - tests:     la suite completa en PostgreSQL (con RLS: el rol de la
+#              aplicación no es superusuario, como en producción).
 # - frontend:  tipos de TypeScript, build de Vite, diccionario de traducciones y tests de JS.
 # - docker:    construye la imagen (Dockerfile) y arranca el docker-compose de
 #              pre-producción: migra, crea las cuentas demo y comprueba que responde.
@@ -36,7 +36,7 @@ jobs:
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      # Solo para phpunit.pgsql.xml (el resto lo fija cada phpunit*.xml).
+      # Conexión de los tests (las bases las fija phpunit.xml).
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
       DB_USERNAME: pms
@@ -47,7 +47,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: pdo_pgsql, pgsql, pdo_sqlite, bcmath, gd, zip, mbstring
+          extensions: pdo_pgsql, pgsql, bcmath, gd, zip, mbstring
           coverage: none
 
       - name: Caché de Composer
@@ -63,28 +63,24 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
-      - name: Base de datos de tests (rol sin superusuario, btree_gist)
+      - name: Bases de datos de tests (rol sin superusuario, btree_gist)
         env:
           PGPASSWORD: postgres
         run: |
           psql -h 127.0.0.1 -U postgres -c "CREATE ROLE pms LOGIN PASSWORD 'pms' NOSUPERUSER NOBYPASSRLS"
           psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE pms_test OWNER pms"
           psql -h 127.0.0.1 -U postgres -d pms_test -c "CREATE EXTENSION btree_gist"
-
-      - name: Tests (SQLite)
-        shell: bash
-        run: php artisan test --colors=never --log-junit junit-sqlite.xml 2>&1 | tee tests-sqlite.log
+          psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE pms_directory_test OWNER pms"
 
       - name: Tests (PostgreSQL)
         shell: bash
-        run: vendor/bin/phpunit --colors=never --configuration=phpunit.pgsql.xml --log-junit junit-pgsql.xml 2>&1 | tee tests-pgsql.log
+        run: php artisan test --colors=never --log-junit junit-pgsql.xml 2>&1 | tee tests-pgsql.log; exit ${PIPESTATUS[0]}
 
       # Los fallos (y el final de la salida) como anotaciones, visibles sin abrir el log.
       - name: Fallos como anotaciones
         if: failure()
         shell: bash
         run: |
-          php scripts/junit-annotations.php junit-sqlite.xml
           php scripts/junit-annotations.php junit-pgsql.xml
           for f in tests-*.log; do
             [ -f "$f" ] || continue

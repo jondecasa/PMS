@@ -449,9 +449,9 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-`scripts/pg-setup.ps1` crea el rol `pms` sin superusuario ni `BYPASSRLS`, para que RLS se aplique de verdad. También crea las bases `pms` (celda), `pms_directory` (directorio) y `pms_test` (pruebas), y escribe la conexión en `.env`.
+`scripts/pg-setup.ps1` crea el rol `pms` sin superusuario ni `BYPASSRLS`, para que RLS se aplique de verdad. También crea las bases `pms` (celda), `pms_directory` (directorio), y `pms_test` y `pms_directory_test` (pruebas), y escribe la conexión en `.env`.
 
-Sin PostgreSQL también funciona con SQLite (`DB_CONNECTION=sqlite`, `DIRECTORY_DB_DRIVER=sqlite`), pero sin RLS ni la restricción de solapes de la base de datos.
+Solo se usa PostgreSQL, también en las pruebas: RLS y la restricción de solapes viven en la base de datos.
 
 ### Interfaz de recepción
 
@@ -594,11 +594,10 @@ npm run i18n:check
 ## Pruebas
 
 ```powershell
-php artisan test                                       # SQLite en memoria, rápido
-vendor/bin/phpunit --configuration=phpunit.pgsql.xml  # PostgreSQL (base pms_test), incluye RLS
+php artisan test   # PostgreSQL: bases pms_test (celda) y pms_directory_test (directorio)
 ```
 
-Las pruebas de RLS (`PostgresRlsTest`) solo corren contra PostgreSQL y con un rol que no sea superusuario. Con SQLite se marcan como omitidas. La suite completa debe pasar en los dos motores.
+Cada prueba corre dentro de una transacción en las dos bases, que se deshace al terminar. Las pruebas de RLS (`PostgresRlsTest`) necesitan un rol que no sea superusuario; si no, se marcan como omitidas.
 
 Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la transacción de la prueba. Envuelve la operación en `DB::transaction(...)` (punto de guardado). Y como RLS filtra también el SQL directo, las consultas con `DB::table()` van dentro de `TenantContext::run()`.
 
@@ -612,7 +611,7 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 
 ## Integración continua y pre-producción
 
-GitHub Actions (`.github/workflows/ci.yml`) pasa en cada push y pull request la suite en SQLite y PostgreSQL (con RLS), los tipos de TypeScript, el build y las traducciones. Los push a la rama `pre` además despliegan en el entorno de demostración, si todo pasa y existe el secreto `DEPLOY_HOOK_URL`.
+GitHub Actions (`.github/workflows/ci.yml`) pasa en cada push y pull request la suite en PostgreSQL (con RLS), los tipos de TypeScript, el build y las traducciones. Los push a la rama `pre` además despliegan en el entorno de demostración, si todo pasa y existe el secreto `DEPLOY_HOOK_URL`.
 
 **Con Docker:** `docker-compose.pre.yml` levanta PostgreSQL, la web (FrankenPHP con HTTPS automático por subdominio), la cola y el planificador. Guía en [deploy/docker/README.md](deploy/docker/README.md). En cada push, GitHub Actions construye la imagen y comprueba que arranca, migra y crea las cuentas demo.
 

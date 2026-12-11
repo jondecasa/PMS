@@ -8,7 +8,6 @@ use App\Modules\Loyalty\Models\LoyaltyClub;
 use App\Modules\Loyalty\Models\LoyaltyLevel;
 use App\Modules\Reservations\Models\Reservation;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Club de fidelización: el propietario monta los niveles a su gusto (cuántos,
@@ -49,7 +48,7 @@ class Loyalty
     public function stats(?array $customerIds = null): array
     {
         $months = $this->club()->period_months;
-        $nights = DB::connection()->getDriverName() === 'pgsql' ? '(departure - arrival)' : 'CAST(julianday(departure) - julianday(arrival) AS INTEGER)';
+        $nights = '(departure - arrival)';
 
         return Reservation::query()
             ->whereNotNull('customer_id')

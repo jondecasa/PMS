@@ -9,7 +9,6 @@ use App\Modules\Payments\Models\PaymentAccount;
 use App\Modules\Payments\PaymentAccounts;
 use App\Tenancy\Models\Tenant;
 use App\Tenancy\TenantContext;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,9 +38,7 @@ class StripeConnectWebhookController extends Controller
             return response()->json(['message' => 'Firma no válida.'], 400);
         }
 
-        try {
-            DB::connection('directory')->table('stripe_events')->insert(['id' => $event['id'], 'type' => $event['type'], 'processed_at' => now()]);
-        } catch (QueryException) {
+        if (DB::connection('directory')->table('stripe_events')->insertOrIgnore(['id' => $event['id'], 'type' => $event['type'], 'processed_at' => now()]) === 0) {
             return response()->json(['received' => true, 'duplicate' => true]);
         }
 

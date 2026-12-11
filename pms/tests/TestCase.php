@@ -12,12 +12,30 @@ use App\Tenancy\Models\Tenant;
 use App\Tenancy\TenantContext;
 use App\Tenancy\TenantRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Str;
 
 abstract class TestCase extends BaseTestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase {
+        refreshTestDatabase as refreshCellDatabase;
+    }
+
+    /** Cada test corre dentro de una transacción en la celda y en el directorio. */
+    protected array $connectionsToTransact = [null, 'directory'];
+
+    /** El directorio (su propia base) se migra una vez por proceso, como la celda. */
+    protected function refreshTestDatabase(): void
+    {
+        if (! RefreshDatabaseState::$migrated) {
+            $this->artisan('migrate:fresh', [
+                '--database' => 'directory',
+                '--path' => 'database/migrations-directory',
+            ]);
+        }
+        $this->refreshCellDatabase();
+    }
 
     protected function setUp(): void
     {
@@ -27,11 +45,6 @@ abstract class TestCase extends BaseTestCase
         $this->withHeader('Accept-Language', 'es-ES,es;q=0.9');
         // Los tests no dependen del frontend compilado (en CI no hay public/build).
         $this->withoutVite();
-
-        $this->artisan('migrate', [
-            '--database' => 'directory',
-            '--path' => 'database/migrations-directory',
-        ]);
     }
 
     protected function tearDown(): void

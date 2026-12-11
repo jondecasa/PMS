@@ -8,7 +8,7 @@ Entorno de demostración conectado a GitHub: cada push a la rama `pre` pasa los
 tests en GitHub Actions y, si todo va bien, despliega solo.
 
 ```
-push a pre ──► GitHub Actions (tests SQLite + PostgreSQL, tipos, build, traducciones)
+push a pre ──► GitHub Actions (tests PostgreSQL, tipos, build, traducciones)
                    │ todo en verde
                    ▼
               webhook de Forge/Ploi ──► git pull + deploy/deploy.sh en el servidor

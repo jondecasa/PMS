@@ -4,7 +4,7 @@
 #
 # - Lee PG_SUPERUSER_PASSWORD de .env (solo para este paso).
 # - Crea el rol "pms" SIN superusuario ni BYPASSRLS: así RLS se aplica de verdad.
-# - Crea las bases pms (celda), pms_directory (directorio) y pms_test (pruebas).
+# - Crea las bases pms (celda), pms_directory (directorio) y pms_test y pms_directory_test (pruebas).
 # - Escribe DB_* y DIRECTORY_DB_* en .env.
 #
 # En producción se usan dos roles: uno propietario para migraciones y otro
@@ -43,7 +43,7 @@ if ($exists -ne '1') {
     Invoke-Sql "alter role pms with login password '$appPw' nosuperuser nobypassrls"
 }
 
-foreach ($db in 'pms', 'pms_directory', 'pms_test') {
+foreach ($db in 'pms', 'pms_directory', 'pms_test', 'pms_directory_test') {
     if ((Invoke-Sql "select 1 from pg_database where datname = '$db'") -ne '1') {
         Invoke-Sql "create database $db owner pms encoding 'UTF8' template template0"
     }
@@ -74,4 +74,4 @@ foreach ($k in $settings.Keys) {
 # UTF-8 sin BOM: con BOM, Laravel no reconocería la primera variable.
 [System.IO.File]::WriteAllLines($envFile, $lines, (New-Object System.Text.UTF8Encoding $false))
 
-Write-Host "Listo: rol pms (sin superusuario ni BYPASSRLS) y bases pms, pms_directory, pms_test en el puerto $Port."
+Write-Host "Listo: rol pms (sin superusuario ni BYPASSRLS) y bases pms, pms_directory, pms_test, pms_directory_test en el puerto $Port."

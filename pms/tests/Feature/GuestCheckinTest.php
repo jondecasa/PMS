@@ -21,10 +21,15 @@ class GuestCheckinTest extends TestCase
     {
         parent::setUp();
         $this->a = $this->makeTenantWithData('a');
+        // Llegada en sábado (3 a 9 días vista): noche de sábado (+20 %) y de domingo, 220 € cualquier día que se ejecute.
+        $arrival = today()->addDays(3);
+        while (! $arrival->isSaturday()) {
+            $arrival = $arrival->addDay();
+        }
         $this->r = $this->ctx()->run($this->a['tenant'], fn () => app(CreateReservation::class)->handle([
             'unit_id' => $this->a['units'][1]->id,
-            'arrival' => today()->addDays(3)->toDateString(),
-            'departure' => today()->addDays(5)->toDateString(),
+            'arrival' => $arrival->toDateString(),
+            'departure' => $arrival->addDays(2)->toDateString(),
             'holder_name' => 'Emma Schneider',
             'holder_email' => 'emma@ejemplo.test',
             'holder_phone' => '+49 151 000000',
@@ -116,7 +121,7 @@ class GuestCheckinTest extends TestCase
     {
         $token = $this->token();
 
-        $this->travelTo(today()->addDays(6));
+        $this->travelTo($this->r->departure->addDay());
         $this->get($this->url('a', "/checkin/{$token}"))->assertNotFound();
         $this->travelBack();
 

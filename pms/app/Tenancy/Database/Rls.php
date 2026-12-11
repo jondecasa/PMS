@@ -19,10 +19,6 @@ class Rls
 {
     public static function enable(string $table): void
     {
-        if (DB::getDriverName() !== 'pgsql') {
-            return;
-        }
-
         $setting = config('tenancy.pg_setting');
         $expr = "tenant_id = NULLIF(current_setting('{$setting}', true), '')::uuid";
 
@@ -33,10 +29,6 @@ class Rls
 
     public static function disable(string $table): void
     {
-        if (DB::getDriverName() !== 'pgsql') {
-            return;
-        }
-
         DB::statement("DROP POLICY IF EXISTS tenant_isolation ON {$table}");
         DB::statement("ALTER TABLE {$table} NO FORCE ROW LEVEL SECURITY");
         DB::statement("ALTER TABLE {$table} DISABLE ROW LEVEL SECURITY");

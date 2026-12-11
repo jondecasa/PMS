@@ -17,9 +17,6 @@ class PostgresRlsTest extends TestCase
     {
         parent::setUp();
 
-        if (DB::getDriverName() !== 'pgsql') {
-            $this->markTestSkipped('RLS solo existe en PostgreSQL.');
-        }
         if (DB::selectOne('select rolsuper or rolbypassrls as bypass from pg_roles where rolname = current_user')->bypass) {
             $this->markTestSkipped('El rol actual se salta RLS; usa un rol de aplicación sin privilegios.');
         }

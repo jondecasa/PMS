@@ -137,9 +137,8 @@ class SubscriptionBilling
      */
     public function handleEvent(array $event): bool
     {
-        try {
-            DB::connection('directory')->table('stripe_events')->insert(['id' => $event['id'], 'type' => $event['type'], 'processed_at' => now()]);
-        } catch (QueryException) {
+        // Sin excepción: en PostgreSQL un INSERT fallido aborta la transacción que lo envuelva.
+        if (DB::connection('directory')->table('stripe_events')->insertOrIgnore(['id' => $event['id'], 'type' => $event['type'], 'processed_at' => now()]) === 0) {
             return false; // ya procesado
         }
 
