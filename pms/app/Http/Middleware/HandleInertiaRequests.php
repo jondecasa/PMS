@@ -2,9 +2,9 @@
 
 namespace App\Http\Middleware;
 
-use App\Directory\Models\DirectoryTenant;
 use App\Models\User;
 use App\Modules\Access\Roles;
+use App\Modules\Billing\BillingStanding;
 use App\Modules\Demo\DemoScenario;
 use App\Modules\Messaging\Messaging;
 use App\Modules\Properties\PropertyAccess;
@@ -42,9 +42,20 @@ class HandleInertiaRequests extends Middleware
             'user_properties' => fn () => $request->user() && $tenant
                 ? app(PropertyAccess::class)->allowed($request->user())->map(fn ($p) => $p->only('id', 'name', 'type'))->values()
                 : [],
-            // Aviso de impago de la suscripción, solo para quien puede resolverlo (propietario).
-            'billing_alert' => fn () => $tenant && $request->user()?->isAdmin()
-                && DirectoryTenant::whereKey($tenant->id)->value('billing_status') === 'past_due',
+            // Impago de la suscripción: aviso en todas las pantallas y para todo el equipo
+            // (el propietario lo puede resolver). Tras el mes de gracia, bloqueo de reservas.
+            'billing_alert' => function () use ($tenant, $request) {
+                if (! $tenant || ! $request->user()) {
+                    return null;
+                }
+                $s = app(BillingStanding::class)->for($tenant->id);
+
+                return $s['state'] === 'ok' ? null : [
+                    'blocked' => $s['state'] === 'blocked',
+                    'blocks_at' => $s['blocks_at']->toDateString(),
+                    'can_fix' => $request->user()->isAdmin(),
+                ];
+            },
             // Cuenta de demostración regenerable (botón «Regenerar demo» para el propietario).
             'demo' => fn () => $request->user()?->isAdmin() && DemoScenario::allowed($tenant),
             // Cuenta de demostración (para todos, también el check-in del huésped): documentos de ejemplo.

@@ -232,7 +232,11 @@ class SubscriptionBilling
 
         $tenant = DirectoryTenant::find($charge->tenant_id);
         $hasFailed = SubscriptionCharge::where('tenant_id', $charge->tenant_id)->where('status', 'failed')->exists();
-        $tenant?->forceFill(['billing_status' => $hasFailed ? 'past_due' : ($tenant->payment_method ? 'active' : 'no_method')])->save();
+        $tenant?->forceFill([
+            'billing_status' => $hasFailed ? 'past_due' : ($tenant->payment_method ? 'active' : 'no_method'),
+            // El mes de gracia cuenta desde el primer fallo, aunque fallen más cuotas después.
+            'past_due_since' => $hasFailed ? ($tenant->past_due_since ?? now()) : null,
+        ])->save();
 
         return true;
     }

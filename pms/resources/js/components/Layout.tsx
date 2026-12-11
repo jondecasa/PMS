@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Permission, PropertyRef, Shared, Unit, UnitType } from '../lib'
+import { fmtDay, fromIso } from '../lib'
 import ReservationDialog from './ReservationDialog'
 import NewReservation, { type Prefill } from './NewReservation'
 import CheckinWizard from './CheckinWizard'
@@ -145,9 +146,21 @@ export default function Layout({ title, actions, children }: { title: string; ac
         </aside>
 
         <main className="main">
-          {page.props.billing_alert && (
-            <p className="banner danger-banner">{t('No hemos podido cobrar la suscripción.')} <Link href="/configuracion?tab=suscripcion">{t('Revisa el método de pago')}</Link>.</p>
-          )}
+          {page.props.billing_alert && (() => {
+            const b = page.props.billing_alert
+            const date = fmtDay(fromIso(b.blocks_at))
+            return (
+              <p className="banner danger-banner billing-banner" role="alert">
+                <b>{b.blocked ? t('Reservas bloqueadas por impago.') : t('No hemos podido cobrar la suscripción.')}</b>{' '}
+                {b.blocked
+                  ? t('No se pueden crear reservas nuevas ni mover las existentes hasta que se pague. Las llegadas, salidas, cobros y facturas siguen funcionando.')
+                  : t('Si no se paga antes del :date, se bloquearán las reservas nuevas y los cambios de las existentes.', { date })}{' '}
+                {b.can_fix
+                  ? <Link href="/configuracion?tab=suscripcion">{t('Revisa el método de pago')}</Link>
+                  : t('Avisa al propietario de la cuenta.')}
+              </p>
+            )
+          })()}
           <header className="top">
             <h1>{title}</h1>
             {actions}

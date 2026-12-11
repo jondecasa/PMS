@@ -157,7 +157,8 @@ export interface Shared {
   auth: { user: { id: number; name: string; email: string; role: string } | null; is_admin: boolean; is_platform: boolean; permissions: Permission[] }
   user_properties: PropertyRef[]
   selected_property: string | null
-  billing_alert: boolean
+  /** Impago de la suscripción: mes de gracia con aviso y, después, reservas bloqueadas. */
+  billing_alert: { blocked: boolean; blocks_at: string; can_fix: boolean } | null
   demo: boolean
   demo_account: boolean
   /** Cuenta demo: el equipo, para cambiar de usuario desde la barra lateral. */

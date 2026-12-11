@@ -109,6 +109,11 @@ class Clients
         return [
             ...$t->only('id', 'slug', 'name', 'status', 'cell_id', 'price_list', 'billing_cycle', 'billing_status', 'payment_method', 'billing_email'),
             'created_at' => $t->created_at?->toDateString(),
+            'standing' => (function () use ($t) {
+                $s = app(\App\Modules\Billing\BillingStanding::class)->for($t->id);
+
+                return ['state' => $s['state'], 'since' => $s['since']?->toDateString(), 'blocks_at' => $s['blocks_at']?->toDateString()];
+            })(),
             'customer' => app(PlatformInvoicer::class)->customerData($t),
             'usage' => $usage,
             'quote' => $usage ? ['monthly' => $monthly] : null,

@@ -132,7 +132,9 @@ class StripeBillingTest extends TestCase
 
         $this->assertSame('failed', $first->status);
         $this->assertSame('past_due', $this->entry->fresh()->billing_status);
-        $this->actingAs($this->a['user'])->get($this->url('/hoy'))->assertInertia(fn (Assert $p) => $p->where('billing_alert', true));
+        $this->assertSame(today()->toDateString(), $this->entry->fresh()->past_due_since->toDateString());
+        $this->actingAs($this->a['user'])->get($this->url('/hoy'))->assertInertia(fn (Assert $p) => $p->where('billing_alert.blocked', false)
+            ->where('billing_alert.blocks_at', today()->addMonthNoOverflow()->toDateString())->where('billing_alert.can_fix', true));
 
         // Nueva tarjeta: se reintenta sobre la MISMA factura de Stripe.
         $this->gw->nextStatus = 'paid';
@@ -144,6 +146,7 @@ class StripeBillingTest extends TestCase
         $this->assertSame($first->stripe_invoice_id, $c->stripe_invoice_id);
         $this->assertSame(1, $this->gw->count('retryInvoice'));
         $this->assertSame('active', $this->entry->fresh()->billing_status);
+        $this->assertNull($this->entry->fresh()->past_due_since);
     }
 
     public function test_el_webhook_rechaza_firmas_falsas_y_sin_configurar(): void

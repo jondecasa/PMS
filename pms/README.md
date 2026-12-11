@@ -695,7 +695,7 @@ Los administradores de la cuenta `plataforma` tienen en la barra lateral **Plata
   - Clave de idempotencia por alojamiento; el índice único es `tenant_id + period + property_id`.
   - Las fotos y cobros de antes de este cambio (de todo el cliente) se quedan sin alojamiento y aparecen como «Todos».
 - **Pantallas:** el propietario ve en Configuración → Suscripción la cuota de cada alojamiento con su desglose, el total y un simulador. La web pública de precios es la sección «Precios» de la portada del dominio central (`/#precios`, con calculadora, tabla y ejemplos); la antigua `/precios` redirige allí.
-- **Pendiente:** el cobro (Stripe Billing o remesas SEPA a partir de las fotos mensuales) y la factura de la suscripción al cliente.
+- **Cobro y factura:** con Stripe (más abajo) y factura legal con Verifactu.
 
 ### Cobro con Stripe
 
@@ -710,7 +710,11 @@ La tarifa la calcula el PMS y Stripe solo cobra. Cada mes se crea en Stripe una 
 - **Webhook:** `POST /directory/webhooks/stripe`.
   - Solo acepta eventos firmados con `STRIPE_WEBHOOK_SECRET` y procesa cada evento una sola vez (tabla `stripe_events`).
   - Eventos que hay que activar en Stripe: `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `invoice.voided`.
-- **Impagos:** el cliente pasa a `past_due` y el propietario ve un aviso en todas las pantallas. No se bloquea el servicio automáticamente.
+- **Impagos** (`App\Modules\Billing\BillingStanding`):
+  - Al fallar un cobro, el cliente pasa a `past_due` y se guarda desde cuándo (`past_due_since`, el primer fallo aunque fallen más cuotas).
+  - **Mes de gracia:** todo funciona, con un aviso en todas las pantallas y para todo el equipo con la fecha límite. El propietario tiene el enlace para cambiar el método de pago; el resto, el aviso de que se lo digan.
+  - **Pasado el mes:** no se pueden crear reservas nuevas ni moverlas (fechas o unidad), ni desde recepción, ni el planning, ni la API (402, `code: subscription_blocked`), ni grupos, ni la web propia. Tampoco tecleando a mano una reserva «de Booking». Llegadas, salidas, cobros y facturas siguen funcionando, y siguen entrando las reservas que importa el channel manager: el huésped ya las tiene confirmadas en la OTA.
+  - Se levanta solo en cuanto se paga lo pendiente. En Plataforma, la ficha del cliente muestra desde cuándo no paga y si está bloqueado.
 - **Sin `STRIPE_SECRET`:** modo simulado. El método de pago se guarda como «Visa ···4242 (simulada)» y los cobros se dan por pagados. Si el email de facturación contiene «fallo», el cobro falla, para probar los impagos.
 
 **Para usar Stripe de verdad, en modo pruebas:**
@@ -735,7 +739,6 @@ La empresa del PMS factura a sus clientes con el mismo módulo Verifactu: numera
 
 **Pendiente:**
 - El pago anual.
-- La suspensión por impago prolongado.
 
 ## Cobros a huéspedes (tarjeta)
 

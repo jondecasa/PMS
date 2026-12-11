@@ -2,6 +2,7 @@
 
 namespace App\Modules\Reservations\Actions;
 
+use App\Modules\Billing\BillingStanding;
 use App\Modules\Properties\Models\Unit;
 use App\Modules\Reservations\Exceptions\UnitNotAvailable;
 use App\Modules\Reservations\Models\Reservation;
@@ -13,8 +14,12 @@ class MoveReservation
 {
     public function __construct(private CreateReservation $create, private RateEngine $rates) {}
 
-    public function handle(Reservation $reservation, string $unitId, string $arrival, string $departure): Reservation
+    /** @param  bool  $fromChannel  cambio que llega de la OTA (no se bloquea por impago) */
+    public function handle(Reservation $reservation, string $unitId, string $arrival, string $departure, bool $fromChannel = false): Reservation
     {
+        if (! $fromChannel) {
+            app(BillingStanding::class)->ensureCanBook();
+        }
         if (! in_array($reservation->status, Reservation::BLOCKING, true)) {
             throw new UnitNotAvailable(__('Solo se pueden mover reservas confirmadas o en casa.'));
         }
