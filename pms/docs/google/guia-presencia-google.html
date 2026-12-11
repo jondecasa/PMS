@@ -71,7 +71,7 @@
   <div class="bar"></div>
   <h1>Cómo mejorar la presencia de Kaku y de sus alojamientos en Google</h1>
   <p class="sub">Google Hotel Center, enlaces de reserva gratuitos, Hotel Ads y el motor de reservas de Kaku en la búsqueda y en Maps.</p>
-  <div class="meta">Diciembre de 2026 · Uso interno<br>Basada en la documentación oficial de Google Hotel Center y Google Ads consultada en diciembre de 2026 (fuentes al final).</div>
+  <div class="meta">Diciembre de 2026 · Uso interno · Revisión 2<br>Basada en la documentación oficial de Google Hotel Center y Google Ads consultada en diciembre de 2026 (fuentes al final).</div>
 </div>
 
 <section style="break-before: auto">
@@ -97,7 +97,8 @@
   <p>Cuando alguien busca un hotel en Google, junto a la ficha aparece un módulo de precios con varias opciones para reservar: Booking.com, Expedia… y, si está conectado, <b>la web del propio hotel</b>. Esas opciones pueden ser <b>enlaces de reserva gratuitos</b> (sin coste por clic) o <b>anuncios de hotel</b> (de pago). Para salir ahí, el alojamiento tiene que enviar a Google sus precios y su disponibilidad.</p>
   <div class="box">
     <h4>La oportunidad para Kaku</h4>
-    <p>Google ya no acepta que un hotel se conecte por su cuenta: la integración directa está cerrada «por la alta demanda» y remite a los <b>socios de conectividad</b>, que pueden ser un CRS, un motor de reservas, un channel manager <b>o un PMS</b>. Kaku es PMS, motor de reservas y channel manager a la vez, y ya calcula sus precios con el modelo ARI (disponibilidad, tarifas e inventario) que Google recomienda. Si Kaku se convierte en socio de conectividad, <b>todos sus clientes podrán salir en Google con su precio y un botón directo a su motor de reservas</b>, sin comisión de OTA.</p>
+    <p>Google ya no acepta que un hotel se conecte por su cuenta: la integración directa está cerrada «por la alta demanda» y remite a los <b>socios de conectividad</b>, que pueden ser un CRS, un motor de reservas, un channel manager <b>o un PMS</b>. Kaku es PMS, motor de reservas y channel manager a la vez, y ya calcula sus precios con el modelo ARI (disponibilidad, tarifas e inventario) que Google recomienda.</p>
+    <p><b>Hoy ya funciona por Channex:</b> en Configuración → Canales, «Google Hotel Ads» publica el alojamiento en los enlaces de reserva gratuitos a través de Channex, que sí es socio de Google (canal «Google Hotel Search»). Kaku comprueba antes lo que pide Google, envía la ficha a Channex, y las reservas que llegan desde Google entran en el motor propio con origen «Google». <b>El siguiente paso es que Kaku sea socio de conectividad por sí mismo</b>: más control sobre los precios y la página de destino, menos dependencia de un tercero y presencia de la marca en el directorio de socios de Google.</p>
   </div>
   <div class="grid2">
     <div class="kpi"><b>0 €</b>por clic en los enlaces de reserva gratuitos: «Hotel partners pay no fee for free booking links».</div>
@@ -105,7 +106,7 @@
   </div>
   <h3>Las tres líneas de trabajo</h3>
   <ol class="steps">
-    <li><b>Kaku, socio de conectividad de Google.</b> Solicitarlo, construir los feeds (lista de alojamientos, contenido, precios ARI, página de destino) y certificar la precisión de precios. Es la palanca principal: convierte el motor de reservas de Kaku en un canal de venta directa desde Google para todos los clientes.</li>
+    <li><b>Google en todos los clientes, y después Kaku como socio de Google.</b> Ya: activar el canal «Google Hotel Ads» (vía Channex) en todos los clientes que cumplan la lista de requisitos. Después: solicitar el alta como socio de conectividad, construir los feeds propios (lista de alojamientos, contenido, precios ARI, página de destino) y certificar la precisión de precios. Es la palanca principal: el motor de reservas de Kaku como canal de venta directa desde Google.</li>
     <li><b>Cada alojamiento, bien presentado.</b> Ficha de empresa (Google Business Profile) reclamada y verificada, datos coherentes, fotos y reseñas. Kaku puede guiarlo desde la propia aplicación.</li>
     <li><b>La marca Kaku, visible.</b> Aparecer en el directorio de socios de Google, posicionar la web comercial en búsquedas como «PMS para hoteles» o «software Verifactu para alojamientos» y medirlo todo.</li>
   </ol>
@@ -155,24 +156,24 @@
     <div class="w">Después</div><div><b>Lanzamiento y escala.</b> Se activan los alojamientos y se pueden ofrecer campañas de pago (capítulo 7). Además, en el EEE: feed POI y solicitud «Lodging VSS Onboarding» para la Aggregator Unit.</div>
   </div>
   <div class="box warn">
-    <h4>Alternativa si Google tarda en aceptar a Kaku</h4>
-    <p>Kaku ya se conecta con <b>Channex</b> como channel manager. Se puede consultar si Channex, u otro proveedor del directorio de Google, puede publicar en Google las tarifas del motor de Kaku mientras se tramita el alta propia. Hay que tener en cuenta que el enlace llevaría a la web y la marca de ese proveedor, salvo que su integración permita indicar la página de destino de Kaku.</p>
+    <h4>Mientras tanto: el canal de Google por Channex</h4>
+    <p>Mientras se tramita el alta propia, los clientes ya pueden salir en Google con el canal «Google Hotel Ads» de Kaku, que publica a través de Channex. Cuando Kaku sea socio, cada alojamiento se pasará del canal de Channex a la integración propia, uno a uno, para no perder su presencia en Google durante el cambio.</p>
   </div>
 </section>
 
 <section>
   <h2><span class="n">5</span>El trabajo técnico en Kaku: qué tenemos y qué falta</h2>
   <table>
-    <tr><th style="width:24%">Pieza</th><th>Qué hay ya en Kaku</th><th style="width:38%">Qué falta</th></tr>
-    <tr><td>Precios y disponibilidad (ARI)</td><td><span class="tag">Hecho</span> Precios por tipología, tarifa y fecha, restricciones (estancia mínima, cierres), planes de tarifa con régimen y cancelación, y envío incremental a Channex.</td><td><span class="tag todo">Falta</span> Un canal «Google» con su tarifa, y el envío de mensajes ARI (tarifas, disponibilidad, inventario, impuestos y tasas) con reintentos y registro, como ya se hace con Channex.</td></tr>
-    <tr><td>Lista de alojamientos</td><td><span class="tag">Hecho</span> Nombre, dirección, código postal, coordenadas, teléfono, descripción y servicios de cada alojamiento.</td><td><span class="tag todo">Falta</span> Generar el feed XML de lista de hoteles con un ID estable por alojamiento, y el feed POI para el EEE.</td></tr>
-    <tr><td>Contenido de habitaciones</td><td><span class="tag">Hecho</span> Tipologías con capacidad, superficie, servicios y fotos.</td><td><span class="tag todo">Falta</span> Exportarlo al XML de contenido de habitaciones y planes.</td></tr>
-    <tr><td>Página de destino</td><td><span class="tag">Hecho</span> El motor abre ya con fechas y personas en la URL: <code>/booking-{alojamiento}?arrival=…&amp;departure=…&amp;adults=…&amp;children=…</code></td><td><span class="tag todo">Falta</span> Aceptar el plan y la habitación elegidos en Google, mostrarlos seleccionados, registrar la visita y la reserva que vienen de Google, y dar el precio total con impuestos y tasa turística antes de pedir datos personales.</td></tr>
+    <tr><th style="width:24%">Pieza</th><th>Qué hay ya en Kaku</th><th style="width:38%">Qué falta para ser socio propio</th></tr>
+    <tr><td>Canal de Google</td><td><span class="tag">Hecho</span> «Google Hotel Ads» en Configuración → Canales, a través de Channex (canal «Google Hotel Search»). Comprueba los requisitos de Google (dirección, coordenadas, descripción, teléfono, fotos, motor activo, condiciones y un plan de tarifa), indica dónde completarlos y no conecta hasta que estén.</td><td><span class="tag todo">Falta</span> Mostrar el estado del alojamiento en Hotel Center y los avisos de precisión de precios.</td></tr>
+    <tr><td>Precios y disponibilidad (ARI)</td><td><span class="tag">Hecho</span> Precios por tipología, tarifa y fecha, restricciones (estancia mínima, cierres), planes de tarifa con régimen y cancelación, y envío incremental a Channex, que los publica en Google.</td><td><span class="tag todo">Falta</span> Enviar los mensajes ARI directamente a Google (tarifas, disponibilidad, inventario, impuestos y tasas), con reintentos y registro, como ya se hace con Channex.</td></tr>
+    <tr><td>Lista de alojamientos</td><td><span class="tag">Hecho</span> Al conectar se envía a Channex la ficha: dirección, coordenadas, teléfono, email, web, descripción y fotos.</td><td><span class="tag todo">Falta</span> Generar el feed XML de lista de hoteles con un ID estable por alojamiento, y el feed POI para el EEE.</td></tr>
+    <tr><td>Contenido de habitaciones</td><td><span class="tag">Hecho</span> Tipologías con capacidad, superficie, servicios y fotos; las habitaciones y tarifas se asocian en la página de Channex.</td><td><span class="tag todo">Falta</span> Exportarlo al XML de contenido de habitaciones y planes.</td></tr>
+    <tr><td>Página de destino</td><td><span class="tag">Hecho</span> El motor abre con las fechas y las personas de Google: <code>/booking-{alojamiento}?arrival=(CHECKIN_DATE)&amp;departure=(CHECKOUT_DATE)&amp;adults=(ADULTS)&amp;src=google</code></td><td><span class="tag todo">Falta</span> Aceptar el plan y la habitación elegidos en Google, mostrarlos seleccionados y dar el precio total con impuestos y tasa turística antes de pedir datos personales.</td></tr>
     <tr><td>Datos estructurados</td><td><span class="tag todo">No hay</span></td><td>JSON-LD en la página del motor: <code>Hotel</code> con <code>makesOffer</code>, o <code>Hotel</code> → <code>containsPlace</code> (<code>HotelRoom</code>) con <code>offers</code>, con el precio total de la estancia y marcando lo agotado. Google exige un 98–100 % de precisión para usarlos al validar precios.</td></tr>
-    <tr><td>Medición</td><td><span class="tag">Hecho</span> Reservas con canal «web propia» y canal de origen.</td><td><span class="tag todo">Falta</span> Un origen «Google» (por parámetro de la URL), un informe de reservas y de ingresos que vienen de Google y, si hay campañas, el seguimiento de conversiones de Google Ads.</td></tr>
-    <tr><td>Configuración</td><td><span class="tag todo">No hay</span></td><td>Una sección «Google» en Configuración para activar cada alojamiento, ver su estado en Hotel Center y los avisos de precisión.</td></tr>
+    <tr><td>Medición</td><td><span class="tag">Hecho</span> Las reservas que llegan con <code>src=google</code> quedan como canal «Web propia» con origen «Google», y la tarjeta del canal cuenta las del último año.</td><td><span class="tag todo">Falta</span> Un informe de ingresos y de comisión ahorrada desde Google y, si hay campañas, el seguimiento de conversiones de Google Ads.</td></tr>
   </table>
-  <p class="muted">Estimación orientativa: entre 4 y 6 semanas de desarrollo para la integración ARI, los feeds y la página de destino, en paralelo a las fases de Google.</p>
+  <p class="muted">Estimación orientativa para la integración propia: entre 4 y 6 semanas de desarrollo para los mensajes ARI directos, los feeds y la mejora de la página de destino, en paralelo a las fases de Google. Lo que se publica hoy por Channex sigue funcionando mientras tanto.</p>
 </section>
 
 <section>
@@ -203,7 +204,7 @@
   </ul>
   <div class="box">
     <h4>Propuesta de producto</h4>
-    <p>Un módulo «Google» en Kaku con tres niveles: <b>1)</b> enlaces gratuitos, incluidos en la suscripción y que se activan con un clic; <b>2)</b> informe de reservas y de retorno desde Google; <b>3)</b> campañas gestionadas, con un presupuesto mensual del cliente y seguimiento de conversiones. El primer nivel es un argumento de venta frente a otros PMS: «tu web en Google, sin comisión».</p>
+    <p>Tres niveles: <b>1)</b> enlaces gratuitos, incluidos en la suscripción; ya existen con el canal «Google Hotel Ads» y conviene destacarlos en la venta: «tu web en Google, sin comisión»; <b>2)</b> informe de reservas, ingresos y comisión ahorrada desde Google; <b>3)</b> campañas gestionadas, con un presupuesto mensual del cliente y seguimiento de conversiones.</p>
   </div>
 </section>
 
@@ -248,10 +249,10 @@
   <h2><span class="n">10</span>Hoja de ruta, indicadores y riesgos</h2>
   <table>
     <tr><th style="width:20%">Plazo</th><th>Acciones</th></tr>
-    <tr><td>Días 1–15</td><td>Solicitud de socio de conectividad. Search Console y sitemap de la web comercial. Ficha de empresa de Kaku. Lista de tareas de Google Business Profile para los clientes. Enlace de reseñas de Google en los emails tras la salida.</td></tr>
-    <tr><td>Días 15–60</td><td>Desarrollo: canal «Google» con ARI, feeds de lista de alojamientos, de contenido y POI, página de destino con plan y habitación, datos estructurados y origen «Google» en las reservas. Formulario «Lodging VSS Onboarding» para el EEE.</td></tr>
-    <tr><td>Días 60–90</td><td>Certificación de precios con 2 o 3 alojamientos piloto (un hotel y un edificio de apartamentos). Corrección de discrepancias. Lanzamiento de los enlaces gratuitos para todos los clientes que lo activen.</td></tr>
-    <tr><td>A partir de 90</td><td>Informe de reservas desde Google en la aplicación. Oferta de campañas gestionadas con el modelo de campañas de Búsqueda para viajes. Páginas de contenido y casos de éxito.</td></tr>
+    <tr><td>Días 1–15</td><td>Activar el canal «Google Hotel Ads» (vía Channex) en todos los clientes que cumplan los requisitos. Solicitud de socio de conectividad. Search Console y sitemap de la web comercial. Ficha de empresa de Kaku. Lista de tareas de Google Business Profile para los clientes. Enlace de reseñas de Google en los emails tras la salida.</td></tr>
+    <tr><td>Días 15–60</td><td>Desarrollo de la integración propia: mensajes ARI directos a Google, feeds de lista de alojamientos, de contenido y POI, página de destino con plan y habitación, y datos estructurados. Formulario «Lodging VSS Onboarding» para el EEE.</td></tr>
+    <tr><td>Días 60–90</td><td>Certificación de precios con 2 o 3 alojamientos piloto (un hotel y un edificio de apartamentos). Corrección de discrepancias. Paso de los alojamientos del canal de Channex a la integración propia, uno a uno.</td></tr>
+    <tr><td>A partir de 90</td><td>Informe de ingresos y comisión ahorrada desde Google en la aplicación. Oferta de campañas gestionadas con el modelo de campañas de Búsqueda para viajes. Páginas de contenido y casos de éxito.</td></tr>
   </table>
   <h3>Indicadores</h3>
   <div class="grid2">
