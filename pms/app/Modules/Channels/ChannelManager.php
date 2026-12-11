@@ -2,6 +2,7 @@
 
 namespace App\Modules\Channels;
 
+use App\Modules\Billing\BillingStanding;
 use App\Modules\Channels\Channex\ChannexApi;
 use App\Modules\Channels\Models\ChannelConnection;
 use App\Modules\Channels\Models\ChannelEvent;
@@ -176,6 +177,7 @@ class ChannelManager
     /** Envía lo pendiente. Lo que falla se queda pendiente para la siguiente pasada. @return int envíos hechos */
     public function pushPending(ChannelConnection $conn): int
     {
+        $this->syncBillingClosure($conn);
         $rows = ChannelPending::where('property_id', $conn->property_id)->get();
         $sent = 0;
         foreach ($rows->groupBy('kind') as $kind => $group) {
@@ -194,6 +196,24 @@ class ChannelManager
         return $sent;
     }
 
+    /**
+     * Impago de la suscripción pasado el mes de gracia: la venta se cierra en los
+     * canales (disponibilidad 0) y se reabre al pagar. Al cambiar, se reenvía todo el
+     * horizonte. Se comprueba en cada pasada de channex:sync (cada minuto).
+     */
+    private function syncBillingClosure(ChannelConnection $conn): void
+    {
+        $blocked = app(BillingStanding::class)->blocked();
+        if ($blocked === (bool) $conn->closed_for_billing) {
+            return;
+        }
+        $conn->forceFill(['closed_for_billing' => $blocked])->save();
+        $this->touch($conn->property_id, 'availability');
+        $this->log($conn, 'out', 'availability', 'ok', $blocked
+            ? __('Venta cerrada en los canales por impago de la suscripción.')
+            : __('Suscripción al día: se vuelve a abrir la venta en los canales.'));
+    }
+
     /** Envía todo el horizonte (botón «Enviar ahora» y al conectar). */
     public function pushAll(ChannelConnection $conn): void
     {
@@ -210,6 +230,12 @@ class ChannelManager
         $avail = $this->ari->availability($conn->property, $from, $to);
         $values = [];
         foreach ($rooms as $typeId => $roomTypeId) {
+            if ($conn->closed_for_billing) {
+                // Cerrado por impago: nada a la venta en todo el rango.
+                $values[] = ['room_type_id' => $roomTypeId, 'date_from' => $from, 'date_to' => $to, 'availability' => 0];
+
+                continue;
+            }
             foreach (Ari::ranges($avail[$typeId] ?? []) as $r) {
                 $values[] = ['room_type_id' => $roomTypeId, 'date_from' => $r['date_from'], 'date_to' => $r['date_to'], 'availability' => $r['value']];
             }

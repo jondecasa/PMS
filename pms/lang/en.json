@@ -2720,10 +2720,12 @@
     ":p por unidad": ":p per unit",
     "Crecer nunca te sube el precio de las que ya tienes.": "Growing never raises the price of the units you already have.",
     "Reservas bloqueadas por impago.": "Bookings blocked for non-payment.",
-    "No se pueden crear reservas nuevas ni mover las existentes hasta que se pague. Las llegadas, salidas, cobros y facturas siguen funcionando.": "New bookings can't be created and existing ones can't be moved until it's paid. Arrivals, departures, payments and invoices keep working.",
-    "Si no se paga antes del :date, se bloquearán las reservas nuevas y los cambios de las existentes.": "If it isn't paid by :date, new bookings and changes to existing ones will be blocked.",
+    "No se pueden crear reservas nuevas ni mover las existentes, y la venta en Booking, Airbnb y demás canales está cerrada hasta que se pague. Las llegadas, salidas, cobros y facturas siguen funcionando.": "New bookings can't be created and existing ones can't be moved, and sales on Booking, Airbnb and other channels are closed until it's paid. Arrivals, departures, payments and invoices keep working.",
+    "Si no se paga antes del :date, se bloquearán las reservas nuevas y los cambios de las existentes, y se cerrará la venta en los canales.": "If it isn't paid by :date, new bookings and changes to existing ones will be blocked, and sales on the channels will close.",
     "Avisa al propietario de la cuenta.": "Let the account owner know.",
     "Reservas bloqueadas por impago desde el :date.": "Bookings blocked for non-payment since :date.",
     "Impago desde el :since: en periodo de gracia hasta el :date.": "Unpaid since :since: grace period until :date.",
-    "La suscripción tiene un pago pendiente desde hace más de un mes: no se pueden crear reservas ni moverlas hasta que se pague.": "The subscription has had a payment outstanding for over a month: bookings can't be created or moved until it's paid."
+    "La suscripción tiene un pago pendiente desde hace más de un mes: no se pueden crear reservas ni moverlas hasta que se pague.": "The subscription has had a payment outstanding for over a month: bookings can't be created or moved until it's paid.",
+    "Venta cerrada en los canales por impago de la suscripción.": "Sales closed on the channels due to unpaid subscription.",
+    "Suscripción al día: se vuelve a abrir la venta en los canales.": "Subscription up to date: sales reopen on the channels."
 }

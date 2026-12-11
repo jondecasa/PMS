@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Directory\Models\DirectoryTenant;
 use App\Modules\Channels\BookingImporter;
 use App\Modules\Channels\ChannelManager;
 use App\Modules\Channels\Channex\ChannexApi;
@@ -282,5 +283,37 @@ class ChannexTest extends TestCase
         $this->in(fn () => ChannelTariff::where('channel', 'booking')->sole()->update(['percent' => 20]));
         $this->in(fn () => $this->assertSame(1, app(ChannelManager::class)->pushPending($c->fresh())));
         $this->assertSame('120.00', $this->at($this->sim()->last($c->channex_property_id, 'restrictions'), '2027-02-03', 'rate', $booking));
+    }
+    public function test_impago_tras_la_gracia_cierra_la_venta_en_los_canales_y_al_pagar_se_reabre(): void
+    {
+        $c = $this->connect();
+        $entry = DirectoryTenant::find($this->a['tenant']->id);
+        $push = fn () => $this->in(fn () => app(ChannelManager::class)->pushPending($c->fresh()));
+        $avail = fn () => $this->sim()->last($c->channex_property_id, 'availability');
+
+        // En el mes de gracia, la venta sigue abierta.
+        $entry->forceFill(['billing_status' => 'past_due', 'past_due_since' => now()->subDays(10)])->save();
+        $push();
+        $this->assertFalse($this->in(fn () => $c->fresh()->closed_for_billing));
+
+        // Pasado el mes: disponibilidad 0 en todo el horizonte.
+        $entry->forceFill(['past_due_since' => now()->subDays(40)])->save();
+        $push();
+        $this->assertTrue($this->in(fn () => $c->fresh()->closed_for_billing));
+        $this->assertSame(0, $this->at($avail(), '2027-02-01', 'availability'));
+        $this->assertSame(0, $this->at($avail(), '2027-03-25', 'availability'));
+        $this->assertCount(1, $avail());
+        // Mientras siga cerrado, cualquier cambio vuelve a mandar 0.
+        $this->in(fn () => app(ChannelManager::class)->touch($c->property_id, 'availability', '2027-02-10', '2027-02-12'));
+        $push();
+        $this->assertSame(0, $this->at($avail(), '2027-02-11', 'availability'));
+
+        // Pagado: se reabre con la disponibilidad real.
+        $entry->forceFill(['billing_status' => 'active', 'past_due_since' => null])->save();
+        $push();
+        $this->assertFalse($this->in(fn () => $c->fresh()->closed_for_billing));
+        $this->assertSame(2, $this->at($avail(), '2027-02-01', 'availability'));
+        $this->assertSame(1, $this->at($avail(), '2027-03-01', 'availability'));
+        $this->in(fn () => $this->assertSame(2, ChannelEvent::where('message', 'ilike', '%venta%')->count()));
     }
 }

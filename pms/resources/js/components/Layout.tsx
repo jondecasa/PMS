@@ -153,8 +153,8 @@ export default function Layout({ title, actions, children }: { title: string; ac
               <p className="banner danger-banner billing-banner" role="alert">
                 <b>{b.blocked ? t('Reservas bloqueadas por impago.') : t('No hemos podido cobrar la suscripción.')}</b>{' '}
                 {b.blocked
-                  ? t('No se pueden crear reservas nuevas ni mover las existentes hasta que se pague. Las llegadas, salidas, cobros y facturas siguen funcionando.')
-                  : t('Si no se paga antes del :date, se bloquearán las reservas nuevas y los cambios de las existentes.', { date })}{' '}
+                  ? t('No se pueden crear reservas nuevas ni mover las existentes, y la venta en Booking, Airbnb y demás canales está cerrada hasta que se pague. Las llegadas, salidas, cobros y facturas siguen funcionando.')
+                  : t('Si no se paga antes del :date, se bloquearán las reservas nuevas y los cambios de las existentes, y se cerrará la venta en los canales.', { date })}{' '}
                 {b.can_fix
                   ? <Link href="/configuracion?tab=suscripcion">{t('Revisa el método de pago')}</Link>
                   : t('Avisa al propietario de la cuenta.')}
