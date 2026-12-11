@@ -140,7 +140,7 @@ class DemoScenario
     /** Club de fidelización con tres niveles; los clientes que repiten quedan en el suyo. */
     private function seedClub(): void
     {
-        LoyaltyClub::create(['enabled' => true, 'name' => 'Club Amigos de El Olivar', 'period_months' => 24, 'show_in_booking' => true,
+        LoyaltyClub::create(['enabled' => true, 'name' => 'Club Amigos de '.preg_replace('/^(Grupo|Hotel) /', '', $this->context->require()->name), 'period_months' => 24, 'show_in_booking' => true,
             'description' => 'Cuantas más veces vienes, más ventajas: descuento en la web, salida tardía y detalles de bienvenida.']);
         foreach ([
             ['name' => 'Bronce', 'color' => '#b5651d', 'min_stays' => 1, 'discount_percent' => 0, 'benefits' => 'Bebida de bienvenida'],

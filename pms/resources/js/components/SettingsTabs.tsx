@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react'
+import { Link, usePage } from '@inertiajs/react'
 import type { ReactNode } from 'react'
 import { lazy, t } from '../i18n'
 
@@ -10,6 +10,7 @@ import { lazy, t } from '../i18n'
 export const TAB_LABEL = lazy({
   alojamientos: 'Alojamientos', precios: 'Precios', tarifas: 'Planes de tarifa', productos: 'Productos', tasa: 'Tasa turística', canales: 'Canales',
   emails: 'Correo', club: 'Club de clientes', encuestas: 'Encuestas', whatsapp: 'WhatsApp', web: 'Motor de reservas', sociedades: 'Sociedades fiscales', equipo: 'Equipo', cobros: 'Cobros a huéspedes', suscripcion: 'Suscripción',
+  demo: 'Demo',
 })
 export type SettingsTab = keyof typeof TAB_LABEL
 export const SETTINGS_TABS = Object.keys(TAB_LABEL) as SettingsTab[]
@@ -30,20 +31,22 @@ const TAB_HINT = lazy<Record<SettingsTab, string>>({
   equipo: 'Usuarios, roles y permisos',
   cobros: 'Stripe o Redsys para cobrar a huéspedes',
   suscripcion: 'Tu plan de Kaku y la facturación',
+  demo: 'Demo apartamentos y demo hotel con las fechas de hoy',
 })
 
-const GROUP_LABEL = lazy({ casa: 'Alojamiento y precios', ventas: 'Ventas y comunicación', empresa: 'Empresa' })
+const GROUP_LABEL = lazy({ casa: 'Alojamiento y precios', ventas: 'Ventas y comunicación', empresa: 'Empresa', demo: 'Demostración' })
 const GROUPS: [keyof typeof GROUP_LABEL, SettingsTab[]][] = [
   ['casa', ['alojamientos', 'precios', 'tarifas', 'productos', 'tasa']],
   ['ventas', ['canales', 'web', 'emails', 'club', 'encuestas', 'whatsapp']],
   ['empresa', ['sociedades', 'equipo', 'cobros', 'suscripcion']],
+  ['demo', ['demo']], // solo en las cuentas de demostración
 ]
 
 /** Nombre de cada sección en la URL (?tab=…), en inglés. */
 export const TAB_SLUG: Record<SettingsTab, string> = {
   alojamientos: 'properties', precios: 'prices', tarifas: 'rate-plans', productos: 'products', tasa: 'tourist-tax', canales: 'channels',
   emails: 'mail', club: 'club', encuestas: 'surveys', whatsapp: 'whatsapp', web: 'booking-engine', sociedades: 'companies', equipo: 'team',
-  cobros: 'payments', suscripcion: 'subscription',
+  cobros: 'payments', suscripcion: 'subscription', demo: 'demo',
 }
 
 /** Sección de un ?tab= (en inglés o, de enlaces antiguos, en español). */
@@ -69,6 +72,7 @@ const PATHS: Record<SettingsTab, ReactNode> = {
   equipo: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><circle cx="17" cy="9" r="2.5" /><path d="M16 14a5 5 0 0 1 5.5 5" /></>,
   cobros: <><rect x="2.5" y="5" width="19" height="14" rx="2" /><path d="M2.5 10h19M6 15h4" /></>,
   suscripcion: <><path d="M4 7h16v12H4z" /><path d="M8 7V5h8v2M4 12h16" /></>,
+  demo: <><path d="M4 12a8 8 0 0 1 14-5.3L20 9" /><path d="M20 4v5h-5" /><path d="M20 12a8 8 0 0 1-14 5.3L4 15" /><path d="M4 20v-5h5" /></>,
 }
 
 export function SettingsIcon({ tab }: { tab: SettingsTab }) {
@@ -81,9 +85,10 @@ export function SettingsIcon({ tab }: { tab: SettingsTab }) {
 
 /** Portada de Configuración: una tarjeta por sección, agrupadas. */
 export function SettingsCards() {
+  const demo = !!usePage<{ demo?: boolean }>().props.demo
   return (
     <div className="set-home">
-      {GROUPS.map(([group, tabs]) => (
+      {GROUPS.filter(([g]) => g !== 'demo' || demo).map(([group, tabs]) => (
         <section key={group}>
           <h2 className="set-group">{GROUP_LABEL[group]}</h2>
           <div className="set-grid">

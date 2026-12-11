@@ -388,7 +388,8 @@ Usuarios de demo en `olivar`, todos con contraseña `password`:
 
 | Usuario | Rol | Alojamientos |
 |---|---|---|
-| `recepcion@olivar.test` | Propietario | Todos |
+| `recepcion@olivar.test` | Recepción | Todos |
+| `propietario@olivar.test` | Propietario | Todos |
 | `apartamentos@olivar.test` | Recepción | Solo los apartamentos |
 | `limpieza@olivar.test` | Limpieza | Solo la casa rural |
 | `contabilidad@olivar.test` | Contabilidad | Todos |
@@ -500,12 +501,13 @@ Seguridad del enlace de check-in online:
 
 En local, `CENTRAL_DOMAIN=localhost`: los navegadores resuelven `*.localhost` sin tocar el fichero hosts. Además, `QUEUE_CONNECTION=sync` hace que el parte a SES se envíe al momento. En producción se usa `database` o `redis` con un worker (`php artisan queue:work`).
 
-El seeder crea la celda `cell-local-1` y dos clientes:
+El seeder crea la celda `cell-local-1` y tres clientes (los espacios demo de `DemoSpaces`):
 
 | Cliente | Cabecera | Usuarios (contraseña `password`) |
 |---|---|---|
-| Grupo El Olivar: 2 sociedades, casa rural y apartamentos | `X-Tenant: olivar` | `recepcion@olivar.test` (propietario, ve todo) · `apartamentos@olivar.test` (solo Apartamentos El Pajar) |
-| Hostal Brisa del Mar | `X-Tenant: hostal-mar` | `recepcion@hostal-mar.test` |
+| Grupo El Olivar: 2 sociedades, casa rural y apartamentos | `X-Tenant: olivar` | `recepcion@olivar.test` (recepción, ve todo) · `propietario@olivar.test` · `apartamentos@olivar.test` (solo Apartamentos El Pajar) |
+| Hotel Mirador: 6 plantas × 12 habitaciones (101…612) | `X-Tenant: hotel` | `recepcion@hotel.test` · `gerente@hotel.test` · `pisos@hotel.test` (limpieza) · `contabilidad@hotel.test` · `propietario@hotel.test` |
+| Hostal Brisa del Mar | `X-Tenant: hostal-mar` | `recepcion@hostal-mar.test` · `propietario@hostal-mar.test` |
 
 Ejemplo de uso de la API:
 
@@ -548,7 +550,7 @@ php artisan activity:prune          # borra del registro de actividad lo de más
 
 ### Cuentas de demostración
 
-Las cuentas de `DEMO_TENANTS` (por defecto `olivar` y `hostal-mar`) se pueden regenerar con las fechas de hoy. El propietario tiene el botón «Regenerar con fechas de hoy» en la barra lateral, y también existe el comando `demo:reset`.
+Las cuentas de `DEMO_TENANTS` (por defecto `olivar`, `hotel` y `hostal-mar`) se pueden regenerar con las fechas de hoy. En ellas, el propietario tiene en Configuración el apartado **Demo** con dos botones: **Demo apartamentos** (`olivar`, casa rural y apartamentos) y **Demo hotel** (`hotel`, el Hotel Mirador: 6 plantas con 12 habitaciones cada una, numeradas planta + habitación, de la 101 a la 612). Cada botón regenera ese espacio; si no es la cuenta en la que se está, la crea si aún no existe y abre su pantalla de acceso (`recepcion@hotel.test` / `password`). Los espacios de cada botón se cambian con `DEMO_APARTMENTS` y `DEMO_HOTEL`. También existe el comando `demo:reset`.
 
 - **Qué borra:** la operativa de esa cuenta: reservas, grupos, huéspedes, cargos, cobros, facturas, caja, parte de limpieza, encuestas, mensajes y emails enviados.
 - **Qué crea:** el escenario de nuevo, para que cada pantalla tenga contenido (`DemoScenario` y `DemoExtras`):

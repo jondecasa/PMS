@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Access\Roles;
 use App\Modules\Cash\Models\CashShift;
 use App\Modules\Demo\DemoScenario;
+use App\Modules\Demo\DemoSpaces;
 use App\Modules\GuestEmails\Models\GuestEmailLog;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Properties\Models\Unit;
@@ -32,7 +33,7 @@ class DemoResetTest extends TestCase
         parent::setUp();
         $this->a = $this->makeTenantWithData('a');
         $this->b = $this->makeTenantWithData('b');
-        config(['demo.enabled' => true, 'demo.tenants' => ['a']]);
+        config(['demo.enabled' => true, 'demo.tenants' => ['a'], 'demo.spaces' => ['apartments' => 'a', 'hotel' => 'b']]);
     }
 
     private function url(string $path, string $slug = 'a'): string
@@ -46,7 +47,7 @@ class DemoResetTest extends TestCase
         $this->actingAs($this->a['user'])->post($this->url("/reservations/{$old->id}/invoice"), ['type' => 'F2'])->assertSessionHasNoErrors();
         $oldInvoice = $this->ctx()->run($this->a['tenant'], fn () => Invoice::sole());
 
-        $this->post($this->url('/settings/demo/regenerate'))->assertRedirect('/today')->assertSessionHas('success');
+        $this->post($this->url('/settings/demo/apartments'))->assertRedirect('/today')->assertSessionHas('success');
 
         $this->ctx()->run($this->a['tenant'], function () use ($old, $oldInvoice) {
             $this->assertNull(Reservation::find($old->id));
@@ -88,7 +89,7 @@ class DemoResetTest extends TestCase
 
     public function test_no_se_regenera_una_cuenta_que_no_es_demo(): void
     {
-        $this->actingAs($this->b['user'])->post($this->url('/settings/demo/regenerate', 'b'))->assertNotFound();
+        $this->actingAs($this->b['user'])->post($this->url('/settings/demo/apartments', 'b'))->assertNotFound();
         $this->assertNotNull($this->ctx()->run($this->b['tenant'], fn () => Reservation::find($this->b['reservation']->id)));
 
         $this->expectException(RuntimeException::class);
@@ -98,7 +99,7 @@ class DemoResetTest extends TestCase
     public function test_desactivado_no_hay_boton_ni_comando(): void
     {
         config(['demo.enabled' => false]);
-        $this->actingAs($this->a['user'])->post($this->url('/settings/demo/regenerate'))->assertNotFound();
+        $this->actingAs($this->a['user'])->post($this->url('/settings/demo/apartments'))->assertNotFound();
         $this->artisan('demo:reset', ['slug' => 'a'])->assertFailed();
     }
 
@@ -114,7 +115,7 @@ class DemoResetTest extends TestCase
         $staff = $this->ctx()->run($this->a['tenant'], fn () => User::create([
             'name' => 'Recepción', 'email' => 'r@a.test', 'password' => 'secret-pass', 'role' => 'recepcion', 'all_properties' => true,
         ]));
-        $this->actingAs($staff)->post($this->url('/settings/demo/regenerate'))->assertForbidden();
+        $this->actingAs($staff)->post($this->url('/settings/demo/apartments'))->assertForbidden();
         $this->actingAs($staff)->get($this->url('/today'))->assertInertia(fn ($p) => $p->where('demo', false));
         $this->actingAs($this->a['user'])->get($this->url('/today'))->assertInertia(fn ($p) => $p->where('demo', true));
     }
@@ -161,5 +162,37 @@ class DemoResetTest extends TestCase
                 $this->assertTrue(User::where('role', $role)->exists(), $role);
             }
         });
+    }
+
+    public function test_el_boton_de_la_otra_demo_la_regenera_y_lleva_a_su_acceso(): void
+    {
+        // «Demo hotel» apunta a b: si b no es demo, no se toca.
+        $this->actingAs($this->a['user'])->post($this->url('/settings/demo/hotel'))->assertNotFound();
+        $this->assertNotNull($this->ctx()->run($this->b['tenant'], fn () => Reservation::find($this->b['reservation']->id)));
+
+        config(['demo.tenants' => ['a', 'b']]);
+        $this->post($this->url('/settings/demo/hotel'))->assertRedirect('http://b.pms.test/login');
+        $this->assertNull($this->ctx()->run($this->b['tenant'], fn () => Reservation::find($this->b['reservation']->id)));
+        $this->assertGreaterThan(5, $this->ctx()->run($this->b['tenant'], fn () => Reservation::count()));
+        // Con Inertia, la navegación sale de la aplicación (otro subdominio).
+        $this->post($this->url('/settings/demo/hotel'), [], ['X-Inertia' => 'true'])
+            ->assertStatus(409)->assertHeader('X-Inertia-Location', 'http://b.pms.test/login');
+
+        $this->post($this->url('/settings/demo/otra'))->assertNotFound();
+    }
+
+    public function test_el_hotel_demo_tiene_6_plantas_de_12_habitaciones(): void
+    {
+        $units = collect(DemoSpaces::hotelTypes())->flatMap(fn ($t) => $t[3])->sort()->values();
+        $this->assertCount(72, $units);
+        $this->assertSame(72, $units->unique()->count());
+        // Planta + habitación: la 605 es la quinta de la sexta planta.
+        $this->assertSame(['101', '112', '601', '605', '612'], [$units[0], $units[11], $units[60], $units[64], $units[71]]);
+    }
+
+    public function test_la_seccion_demo_solo_en_las_cuentas_de_demostracion(): void
+    {
+        $this->actingAs($this->a['user'])->get($this->url('/settings?tab=demo'))->assertOk()->assertInertia(fn ($p) => $p->where('demo', true));
+        $this->actingAs($this->b['user'])->get($this->url('/settings?tab=demo', 'b'))->assertInertia(fn ($p) => $p->where('demo', false));
     }
 }
