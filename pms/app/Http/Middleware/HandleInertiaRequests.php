@@ -62,7 +62,8 @@ class HandleInertiaRequests extends Middleware
             'demo_account' => fn () => DemoScenario::allowed($tenant),
             // Cuenta demo: el equipo, para cambiar de usuario con el desplegable de la barra lateral.
             'demo_users' => fn () => $request->user() && DemoScenario::allowed($tenant)
-                ? User::orderBy('id')->get(['id', 'name', 'role'])->map(fn ($u) => [
+                // El propietario, el último.
+                ? User::orderByRaw("role = 'propietario'")->orderBy('id')->get(['id', 'name', 'role'])->map(fn ($u) => [
                     'id' => $u->id, 'name' => $u->name, 'role' => __(Roles::ROLES[$u->role]['label'] ?? $u->role),
                 ])->all()
                 : [],

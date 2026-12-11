@@ -125,7 +125,7 @@ class DemoResetTest extends TestCase
             'name' => 'Limpieza', 'email' => 'l@a.test', 'password' => 'secret-pass', 'role' => 'limpieza', 'all_properties' => true,
         ]));
         $this->actingAs($this->a['user'])->get($this->url('/today'))
-            ->assertInertia(fn ($p) => $p->has('demo_users', 2)->where('demo_users.1.role', 'Limpieza'));
+            ->assertInertia(fn ($p) => $p->has('demo_users', 2)->where('demo_users.0.role', 'Limpieza')->where('demo_users.1.role', 'Propietario')); // el propietario, el último
 
         // El propietario pasa a ser la limpiadora, y ella puede volver.
         $this->post($this->url('/demo/user'), ['user_id' => $cleaner->id])->assertRedirect('/housekeeping');
