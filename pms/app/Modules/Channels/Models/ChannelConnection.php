@@ -23,6 +23,7 @@ class ChannelConnection extends Model
     protected $guarded = ['id', 'tenant_id'];
     protected $casts = [
         'active' => 'boolean',
+        'closed_for_billing' => 'boolean',
         'last_push_at' => 'datetime',
         'last_pull_at' => 'datetime',
     ];
