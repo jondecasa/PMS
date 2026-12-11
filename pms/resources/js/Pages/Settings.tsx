@@ -1,6 +1,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
+import DemoSettings from '../components/DemoSettings'
 import SettingsTabs, { SettingsCards, TAB_LABEL, tabFromSlug, type SettingsTab } from '../components/SettingsTabs'
 import RatesSettings, { type PropertyRates } from '../components/RatesSettings'
 import ChannelsSettings, { type ChannelsData } from '../components/ChannelsSettings'
@@ -373,6 +374,7 @@ export default function Settings(props: Props) {
       {tab === 'equipo' && <Team {...props} />}
       {tab === 'cobros' && <GuestPaymentAccounts items={props.payment_accounts} mode={props.payments_mode} />}
       {tab === 'suscripcion' && <Subscription s={props.subscription} />}
+      {tab === 'demo' && <DemoSettings />}
     </Layout>
   )
 }

@@ -247,7 +247,8 @@ Route::middleware('tenant')->group(function () {
         // Configuración del cliente: solo administradores (propietario con acceso a todo).
         Route::middleware('can:admin')->prefix('settings')->group(function () {
             Route::get('/', [SettingsController::class, 'index'])->name('settings');
-            Route::post('demo/regenerate', [\App\Http\Controllers\Web\DemoController::class, 'regenerate'])->middleware('throttle:6,1');
+            // Configuración → Demo: «Demo apartamentos» y «Demo hotel», con las fechas de hoy.
+            Route::post('demo/{space}', [\App\Http\Controllers\Web\DemoController::class, 'regenerate'])->whereIn('space', ['apartments', 'hotel'])->middleware('throttle:6,1');
             Route::post('companies', [SettingsController::class, 'storeEntity']);
             Route::put('companies/{entity}', [SettingsController::class, 'updateEntity']);
             // Sistema fiscal de la sociedad: Verifactu o TicketBAI (territorio y certificado de firma).

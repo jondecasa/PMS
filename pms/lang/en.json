@@ -129,9 +129,7 @@
     "Alojamiento": "Property",
     "Todos (:n)": "All (:n)",
     "Cuenta de demostración": "Demo account",
-    "Se borrarán todas las reservas, huéspedes, cargos, cobros y facturas de esta cuenta y se crearán de nuevo con las fechas de hoy. La configuración (alojamientos, unidades, equipo) se mantiene. ¿Regenerar?": "All bookings, guests, charges, payments and invoices in this account will be deleted and created again with today's dates. Settings (properties, units, team) are kept. Regenerate?",
     "Regenerando…": "Regenerating…",
-    "↻ Regenerar con fechas de hoy": "↻ Regenerate with today's dates",
     "Cerrar sesión": "Log out",
     "No hemos podido cobrar la suscripción.": "We couldn't collect your subscription payment.",
     "Revisa el método de pago": "Check your payment method",
@@ -2773,5 +2771,16 @@
     "Quitar cuenta propia": "Remove own account",
     "Borrar tipología": "Delete room type",
     "Borrar unidad": "Delete unit",
-    "La sesión ha caducado por inactividad. Vuelve a intentarlo.": "Your session expired due to inactivity. Please try again."
+    "La sesión ha caducado por inactividad. Vuelve a intentarlo.": "Your session expired due to inactivity. Please try again.",
+    "Demo apartamentos": "Apartments demo",
+    "Grupo El Olivar: una casa rural y unos apartamentos, con dos sociedades fiscales.": "Grupo El Olivar: a country house and an apartment building, with two companies.",
+    "Demo hotel": "Hotel demo",
+    "Hotel Mirador: 6 plantas con 12 habitaciones cada una (de la 101 a la 612).": "Hotel Mirador: 6 floors with 12 rooms each (101 to 612).",
+    "Se borrarán todas las reservas, huéspedes, cargos, cobros y facturas de esa demostración y se crearán de nuevo con las fechas de hoy. La configuración (alojamientos, unidades, equipo) se mantiene. Si es otra cuenta, se abrirá su pantalla de acceso.": "All reservations, guests, charges, payments and invoices of that demo will be deleted and created again with today's dates. The setup (properties, units, team) is kept. If it is another account, its sign-in page will open.",
+    "Regenera una demostración con las fechas de hoy: reservas alrededor de hoy, llegadas, salidas, facturas, caja y limpieza. Cada demostración es una cuenta con sus propios usuarios (contraseña: password).": "Rebuild a demo with today's dates: reservations around today, arrivals, departures, invoices, cash and housekeeping. Each demo is an account with its own users (password: password).",
+    "↻ :demo con fechas de hoy": "↻ :demo with today's dates",
+    "Demo apartamentos y hotel": "Apartments and hotel demo",
+    "Demo": "Demo",
+    "Demo apartamentos y demo hotel con las fechas de hoy": "Apartments demo and hotel demo with today's dates",
+    "Demostración": "Demo"
 }
