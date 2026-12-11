@@ -68,7 +68,7 @@ label > input, label > select, label > textarea { color: var(--ink); font-weight
 
 /* ---------- estructura ---------- */
 .shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100% }
-.side { background: light-dark(#2f4639, #0c0e0d); color: #eef2ec; padding: 20px 14px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh }
+.side { background: light-dark(#2f4639, #0c0e0d); color: #eef2ec; padding: 20px 14px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .25) transparent }
 .brand { display: flex; gap: 10px; align-items: center; padding: 0 6px }
 .brand strong { display: block; font-size: 16px; color: #fff }
 .brand small { font-size: 12px; opacity: .8 }
