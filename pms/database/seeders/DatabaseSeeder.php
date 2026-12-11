@@ -44,7 +44,8 @@ class DatabaseSeeder extends Seeder
                 ]],
             ],
             'users' => [
-                ['Propietario', 'recepcion@olivar.test', 'propietario', null],
+                ['Recepción', 'recepcion@olivar.test', 'recepcion', null],
+                ['Propietario', 'propietario@olivar.test', 'propietario', null],
                 ['Recepción apartamentos', 'apartamentos@olivar.test', 'recepcion', ['Apartamentos El Pajar']],
                 ['Limpieza casa rural', 'limpieza@olivar.test', 'limpieza', ['Casa Rural El Olivar']],
                 ['Gestoría', 'contabilidad@olivar.test', 'contabilidad', null],
@@ -61,7 +62,8 @@ class DatabaseSeeder extends Seeder
                 ]],
             ],
             'users' => [
-                ['Propietario', 'recepcion@hostal-mar.test', 'propietario', null],
+                ['Recepción', 'recepcion@hostal-mar.test', 'recepcion', null],
+                ['Propietario', 'propietario@hostal-mar.test', 'propietario', null],
             ],
         ],
     ];
@@ -91,7 +93,10 @@ class DatabaseSeeder extends Seeder
             $tenant = Tenant::find($entry->id)
                 ?? app(TenantRegistry::class)->createLocal($entry->id, $entry->slug, $entry->name);
 
-            app(TenantContext::class)->run($tenant, fn () => $this->seedTenant($spec));
+            app(TenantContext::class)->run($tenant, function () use ($spec) {
+                $this->seedTenant($spec);
+                $this->seedUsers($spec['users']);
+            });
             foreach ($spec['users'] as [, $email]) {
                 $this->command?->info("{$spec['name']}: {$email} / password");
             }
@@ -120,14 +125,33 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        foreach ($spec['users'] as [$name, $email, $role, $only]) {
+        $this->seedUsers($spec['users']);
+
+        // Reservas alrededor de hoy (el mismo escenario que regenera el botón de demo).
+        app(DemoScenario::class)->populate();
+    }
+
+    /**
+     * El equipo de la cuenta demo (idempotente: también corrige cuentas ya creadas).
+     * Antes el propietario entraba con recepcion@…: pasa a propietario@… y
+     * recepcion@… es una recepcionista.
+     */
+    private function seedUsers(array $users): void
+    {
+        $owner = collect($users)->first(fn ($u) => $u[2] === 'propietario');
+        $front = collect($users)->first(fn ($u) => $u[2] === 'recepcion' && str_starts_with($u[1], 'recepcion@'));
+        if ($owner && $front && ! User::where('email', $owner[1])->exists()) {
+            User::where('email', $front[1])->where('role', 'propietario')->update(['email' => $owner[1]]);
+        }
+
+        foreach ($users as [$name, $email, $role, $only]) {
+            if (User::where('email', $email)->exists()) {
+                continue;
+            }
             $user = User::create(['name' => $name, 'email' => $email, 'password' => 'password', 'role' => $role, 'all_properties' => $only === null]);
             if ($only) {
                 $user->syncProperties(Property::whereIn('name', $only)->pluck('id')->all());
             }
         }
-
-        // Reservas alrededor de hoy (el mismo escenario que regenera el botón de demo).
-        app(DemoScenario::class)->populate();
     }
 }
