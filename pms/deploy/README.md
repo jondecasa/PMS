@@ -103,4 +103,4 @@ Si falta el secreto, el workflow avisa y no despliega.
 - Cuentas demo: las del seeder (contraseña `password`). No metas datos reales.
 - `php artisan queue:failed` vacío y `storage/logs/` sin errores.
 - `php artisan schedule:list` muestra las tareas.
-- Para dejar la demo como nueva: botón «Reiniciar demo» o `php artisan demo:reset`.
+- Para dejar la demo como nueva: Configuración → Demo o `php artisan demo:reset`.
