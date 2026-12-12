@@ -2944,5 +2944,7 @@
     "La sociedad no factura con TicketBAI.": "The company does not invoice with TicketBAI.",
     "Solo se puede corregir un fichero que la hacienda foral haya rechazado.": "Only a file rejected by the provincial tax office can be corrected.",
     "Falta el epígrafe del IAE de :name: en Bizkaia, el modelo 140 lo pide en cada factura. Ponlo en Configuración → Sociedades fiscales → Sistema fiscal.": "The IAE activity code of :name is missing: in Bizkaia, form 140 requires it on every invoice. Set it in Settings → Companies → Tax system.",
-    "En Bizkaia no hay servicio de subsanación: reenvía el fichero.": "Bizkaia has no correction service: resend the file."
+    "En Bizkaia no hay servicio de subsanación: reenvía el fichero.": "Bizkaia has no correction service: resend the file.",
+    "Estamos trasladando tu cuenta": "We are moving your account",
+    "Estamos pasando esta cuenta a otro servidor. Tardará unos minutos y no se pierde nada. Vuelve a entrar en un rato.": "We are moving this account to another server. It takes a few minutes and nothing is lost. Please come back shortly."
 }

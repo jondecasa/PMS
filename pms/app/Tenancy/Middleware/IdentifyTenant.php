@@ -33,6 +33,12 @@ class IdentifyTenant
                 ? redirect()->away($this->centralUrl($request))
                 : $this->notInThisCell($slug);
         }
+        if ($tenant->status === 'moving') {
+            // Traslado a otra celda: unos minutos sin servicio, y se reintenta.
+            return $this->isBrowser($request)
+                ? response()->view('errors.moving', ['code' => '503'], 503, ['Retry-After' => '300'])
+                : response()->json(['message' => 'Cuenta en traslado. Vuelve a intentarlo en unos minutos.'], 503, ['Retry-After' => '300']);
+        }
         if (! $tenant->isActive()) {
             return $this->isBrowser($request)
                 ? response()->view('errors.suspended', ['code' => '403'], 403)

@@ -34,6 +34,28 @@ class CellClient
             ->throw();
     }
 
+    /**
+     * Estado del cliente en una celda: null si allí no existe.
+     *
+     * @return array{id: string, slug: string, status: string}|null
+     */
+    public function tenantInfo(Cell $cell, DirectoryTenant $tenant): ?array
+    {
+        if ($cell->id === config('cells.id')) {
+            return \App\Tenancy\Models\Tenant::whereKey($tenant->id)->first()?->only('id', 'slug', 'status');
+        }
+
+        $response = Http::withToken((string) config('services.cells.internal_token'))
+            ->acceptJson()
+            ->timeout(15)
+            ->get(rtrim($cell->base_url, '/')."/internal/tenants/{$tenant->id}");
+        if ($response->status() === 404) {
+            return null;
+        }
+
+        return $response->throw()->json();
+    }
+
     /** Activa o suspende el espacio del cliente en su celda (una cuenta suspendida no abre). */
     public function setTenantStatus(Cell $cell, DirectoryTenant $tenant, string $status): void
     {
