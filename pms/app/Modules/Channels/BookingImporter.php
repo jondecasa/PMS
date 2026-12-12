@@ -47,7 +47,7 @@ class BookingImporter
         foreach ($feed as $rev) {
             $kind = 'booking_'.($rev['status'] === 'cancelled' ? 'cancelled' : ($rev['status'] === 'modified' ? 'modified' : 'new'));
             try {
-                [$message, $reservationId] = $this->process($conn, $rev);
+                [$message, $reservationId] = BookingActions::fromChannel(fn () => $this->process($conn, $rev));
                 $api->ack($rev['id']);
                 $this->manager->log($conn, 'in', $kind, 'ok', $message, $rev, $rev['id'], $reservationId);
                 $result['ok']++;
@@ -73,7 +73,7 @@ class BookingImporter
                 $cancelled = 0;
                 foreach ($existing as $r) {
                     if ($r->status === Reservation::CONFIRMED) {
-                        $r->forceFill(['status' => Reservation::CANCELLED])->save();
+                        $r->forceFill(['status' => Reservation::CANCELLED, 'channel_notice' => null])->save();
                         $cancelled++;
                     } elseif ($r->status === Reservation::CHECKED_IN) {
                         throw new ChannelError(__('El canal la ha cancelado, pero el huésped ya está en casa (:code). Revísala a mano.', ['code' => $r->code]));
@@ -142,7 +142,7 @@ class BookingImporter
                 $current = $this->move->handle($current, $unitId, $arrival, $departure, fromChannel: true);
             }
             $current->fill($details + ['rate_plan_id' => $planId ?? $current->rate_plan_id]);
-            $current->forceFill(['ota_collects' => $this->otaCollects($rev)])->save();
+            $current->forceFill(['ota_collects' => $this->otaCollects($rev), 'channel_notice' => null])->save();
 
             return $current;
         }
@@ -160,7 +160,7 @@ class BookingImporter
             'override_restrictions' => true,
         ]);
         if ($current) {
-            $current->forceFill(['channel_booking_id' => null])->save();
+            $current->forceFill(['channel_booking_id' => null, 'channel_notice' => null])->save();
         }
         $r->forceFill(['channel_booking_id' => $key, 'ota_collects' => $this->otaCollects($rev)])->save();
 

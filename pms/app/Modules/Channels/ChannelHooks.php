@@ -36,6 +36,8 @@ class ChannelHooks
         };
         Reservation::saved($reservation);
         Reservation::deleted($reservation);
+        // Cambios hechos aquí sobre reservas de OTA que el canal no recibe: se apuntan para hacerlos allí.
+        Reservation::saved(fn (Reservation $r) => app(BookingActions::class)->noteChange($r));
 
         $unit = function (Unit $u) use ($touch) {
             if (! $u->exists || $u->wasChanged(['maintenance', 'unit_type_id']) || ($u->wasRecentlyCreated && ! $u->getChanges())) {

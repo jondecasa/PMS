@@ -121,6 +121,8 @@ class FrontDeskController extends Controller
                 'invoice_id' => $c->invoice_id,
             ]),
             'nights' => $reservation->nights(),
+            // Avisos al canal (Booking.com) y cambios hechos aquí que hay que repetir en la OTA.
+            'ota' => app(\App\Modules\Channels\BookingActions::class)->forUi($reservation),
             // Comunicaciones de la reserva a SES.Hospedajes (altas y anulaciones), la última primero.
             'ses_bookings' => \App\Modules\Ses\Models\SesCommunication::where('reservation_id', $reservation->id)
                 ->latest()->limit(6)->get()

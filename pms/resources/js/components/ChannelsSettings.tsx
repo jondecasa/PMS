@@ -1,7 +1,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react'
 import { useEffect, useState } from 'react'
 import { intlLocale, lazy, t, tn } from '../i18n'
-import { eur, type Shared } from '../lib'
+import { CHANNELS, eur, type Shared } from '../lib'
 import { useUi } from './Layout'
 import Req from './Req'
 import { settingsHref } from './SettingsTabs'
@@ -34,6 +34,8 @@ export interface ChannelProperty {
   }
   rows: ChannelRow[]
   events: ChannelEventRow[]
+  /** Reservas de OTA con cambios hechos aquí que hay que repetir en el canal. */
+  to_fix: { id: string; code: string; holder: string; channel: string; channel_ref: string | null; unit: string | null; lines: string[]; at: string | null; by: string | null }[]
 }
 export interface ChannelsData { simulated: boolean; webhook_url: string; properties: ChannelProperty[] }
 
@@ -45,6 +47,9 @@ const KIND = lazy<Record<string, string>>({
   rates: 'Precios',
   setup: 'Conexión',
   feed: 'Descarga de reservas',
+  report_no_show: 'No presentado',
+  report_invalid_card: 'Tarjeta no válida',
+  report_cancel_card: 'Cancelación por tarjeta',
 })
 
 const opts = { preserveScroll: true, preserveState: true }
@@ -79,6 +84,7 @@ export default function ChannelsSettings({ data }: { data: ChannelsData }) {
             <Status key={`s-${p.id}`} p={p} simulated={data.simulated} />
             {data.simulated && <Simulate p={p} />}
             <Mappings key={`m-${p.id}`} p={p} />
+            <ToFix p={p} />
             <Log p={p} />
           </>
         : <Connect key={`c-${p.id}`} p={p} />}
@@ -315,6 +321,28 @@ function MappingRow({ p, r }: { p: ChannelProperty; r: ChannelRow }) {
         {f.errors.channex_id && <span className="err">{f.errors.channex_id}</span>}
       </td>
     </tr>
+  )
+}
+
+/** Cambios hechos en el PMS sobre reservas de OTA que el canal no ha recibido. */
+function ToFix({ p }: { p: ChannelProperty }) {
+  const ui = useUi()
+  if (!p.to_fix.length) return null
+  return (
+    <div className="card">
+      <header><div><h3>{t('Cambios por hacer en los canales')}</h3><small className="muted">{t('Reservas de OTA cambiadas aquí. Channex no deja comunicar estos cambios: hazlos en la extranet o app de cada canal y márcalos como hechos en la reserva.')}</small></div></header>
+      <table className="data">
+        <tbody>
+          {p.to_fix.map(x => (
+            <tr key={x.id}>
+              <td className="nowrap"><button className="link-btn" onClick={() => ui.openReservation(x.id)}>{x.code}</button><br /><small className="muted">{CHANNELS[x.channel as keyof typeof CHANNELS]?.label ?? x.channel}{x.channel_ref ? ` · ${x.channel_ref}` : ''}</small></td>
+              <td>{x.holder}{x.unit ? <small className="muted"> · {x.unit}</small> : null}<ul className="plain">{x.lines.map(l => <li key={l}><small>{l}</small></li>)}</ul></td>
+              <td className="nowrap"><small className="muted">{x.at ? when(x.at) : ''}{x.by ? <><br />{x.by}</> : null}</small></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

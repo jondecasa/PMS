@@ -86,6 +86,16 @@ export interface Product {
 
 export interface ReservationDetail extends Reservation {
   nights: number
+  channel_booking_id: string | null
+  /** Avisos al canal (Booking.com) y cambios hechos aquí que hay que repetir en la OTA. */
+  ota: {
+    reportable: boolean
+    no_show: { allowed: boolean; report: boolean; report_until?: string | null } | null
+    invalid_card: { allowed: boolean } | null
+    card_invalid_at?: string | null
+    cancel_invalid_card: { allowed: boolean; from: string } | null
+    notice: { lines: string[]; at: string | null; by: string | null } | null
+  } | null
   ses_bookings?: { id: string; operation: 'A' | 'B'; status: 'queued' | 'submitted' | 'sent' | 'failed' | 'cancelled' | 'discarded'; reference: string | null; error: string | null; voided: boolean; at: string }[]
   rate_plan: string | null
   nightly: { date: string; price: string; season: string | null }[] | null

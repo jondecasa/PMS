@@ -102,6 +102,14 @@ Las reservas de Booking.com, Airbnb, Expedia y demás canales entran solas en el
   - **Cancelación:** la reserva pasa a cancelada. Si el huésped ya está en casa, se avisa en vez de cancelarla.
   - Cada revisión procesada se confirma (*ack*) a Channex.
   - **Si no queda unidad libre (overbooking):** no se confirma. Queda como error en el registro y se reintenta en cada pasada, así que entra sola en cuanto se libera una unidad.
+- **Lo que se le dice al canal de una reserva de OTA** (`app/Modules/Channels/BookingActions.php`):
+  - **Booking.com** (API de informes de Channex; las demás OTAs no la tienen), desde la ficha de la reserva:
+    - **No presentado** (`POST bookings/{id}/no_show`): desde el día de llegada y durante 48 horas, con la opción de no cobrarle la penalización. Pasado el plazo se marca solo en el PMS.
+    - **Tarjeta no válida** (`invalid_card`): hasta el día de llegada. Booking.com pide otra tarjeta al huésped.
+    - **Cancelar por tarjeta no válida** (`cancel_due_invalid_card`): pasadas 24 horas desde el aviso (12 si se reservó en las 48 horas antes de la llegada). Cancela en Booking.com y en el PMS.
+    - Cada aviso queda en el registro de Canales. Si Channex lo rechaza, no se cambia nada en el PMS.
+  - **Cualquier otro cambio hecho en el PMS** (fechas, tipología, cancelación, no presentado en Airbnb o Expedia): Channex no deja enviarlo a la OTA. La reserva queda marcada con lo que el canal aún tiene distinto («Cambios por hacer en Booking.com: fechas…»), en su ficha y en Configuración → Canales. Se quita al pulsar «Ya está hecho en el canal», al deshacer el cambio o al llegar una revisión de la OTA (manda el canal). La disponibilidad sí se envía siempre.
+  - El botón **No presentado** sirve también para las reservas directas, desde su día de llegada.
 - **Canales de venta:** arriba de la pestaña, una ficha por canal (Booking.com, Expedia, Airbnb, Agoda, Vrbo) con su estado, la tarifa con la que se vende (recargo y comisión de Precios → Tarifas) y sus reservas del último año. Tabla `sales_channels`, `app/Modules/Channels/SalesChannels.php`.
   - **Conectar** da de alta el alojamiento en Channex si aún no lo estaba y abre dentro del PMS la página de conexión de Channex de ese canal (*Channel IFrame*: token de un solo uso con `POST auth/one_time_token`, filtrada con `channels=BDC`, `EXP`, `ABB`…). Ahí se introduce el id del alojamiento en la OTA y se asocian habitaciones y tarifas.
   - Al cerrarla se lee el estado de las conexiones (`GET channels?filter[property_id]=…`): el canal se reconoce por su nombre en Channex. **Desconectar** la desactiva en Channex; las reservas ya importadas se quedan.
@@ -856,7 +864,7 @@ Al hacer el check-in se envía el parte de viajeros (PV), y al reservar, la comu
 
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
-- Channex: probar con una cuenta real de staging, y avisar al canal de los cambios hechos en el PMS sobre reservas de OTA (hoy solo se actualiza la disponibilidad).
+- Channex: probar con una cuenta real de staging (también los avisos de Booking.com: no presentado y tarjeta no válida).
 - Verifactu: probar con certificado real en el entorno de pruebas de la AEAT, declaración responsable. TPV: cobros con tarjeta apuntados en la caja (hoy solo el efectivo).
 - TicketBAI: alta como software garante, pruebas con certificados reales en cada diputación, modelo 140 de Bizkaia y subsanación de rechazos.
 - Cobros a huéspedes: probar Stripe Connect con claves reales; pagos con tarjeta guardada (MOTO / Stripe off-session) para cargos tras la salida.

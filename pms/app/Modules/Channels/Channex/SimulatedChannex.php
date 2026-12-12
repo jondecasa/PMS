@@ -96,6 +96,20 @@ class SimulatedChannex implements ChannexApi
         return $msg;
     }
 
+    /** Guarda el aviso; las pruebas lo leen con reports(). */
+    public function reportBooking(string $bookingId, string $report, array $body = []): void
+    {
+        $all = Cache::get("channex-sim:reports:{$bookingId}", []);
+        $all[] = ['report' => $report, 'body' => $body];
+        Cache::forever("channex-sim:reports:{$bookingId}", $all);
+    }
+
+    /** @return array<int, array{report: string, body: array}> */
+    public function reports(string $bookingId): array
+    {
+        return Cache::get("channex-sim:reports:{$bookingId}", []);
+    }
+
     /** Pone una revisión en la cola, como si llegase de una OTA. Devuelve su id. */
     public function enqueue(string $propertyId, array $revision): string
     {

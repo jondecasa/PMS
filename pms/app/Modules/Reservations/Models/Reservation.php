@@ -59,6 +59,8 @@ class Reservation extends Model
         'online_checkin_at' => 'datetime',
         'hold_expires_at' => 'datetime',
         'ota_collects' => 'boolean',
+        'channel_notice' => 'array',
+        'card_invalid_at' => 'datetime',
     ];
 
     /** El hash del enlace de check-in nunca sale del servidor. */

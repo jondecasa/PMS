@@ -69,6 +69,7 @@ class ChannelsController extends Controller
                     ] : null,
                     'rows' => $rows,
                     'sales' => app(SalesChannels::class)->summary($p),
+                    'to_fix' => app(\App\Modules\Channels\BookingActions::class)->pending([$p->id]),
                     'events' => ChannelEvent::where('property_id', $p->id)->latest('updated_at')->orderByDesc('id')->limit(40)->get()->map(fn (ChannelEvent $e) => [
                         'id' => $e->id,
                         'at' => $e->updated_at->toIso8601String(),

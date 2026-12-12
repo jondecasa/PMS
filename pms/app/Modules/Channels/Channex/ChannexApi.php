@@ -68,4 +68,12 @@ interface ChannexApi
      * @return array{id: string, sender: string, body: string, at: string}
      */
     public function sendBookingMessage(string $bookingId, string $text): array;
+
+    /**
+     * Avisos de la API de informes de Booking.com. Channex no los admite en otros
+     * canales (responde 422 method_not_supported).
+     *
+     * @param  string  $report  no_show | invalid_card | cancel_due_invalid_card
+     */
+    public function reportBooking(string $bookingId, string $report, array $body = []): void;
 }
