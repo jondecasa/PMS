@@ -76,6 +76,10 @@ Route::middleware('tenant')->group(function () {
     Route::get('photos/{photo}/{size?}', [\App\Http\Controllers\Web\UnitPhotoController::class, 'show'])
         ->where('size', 'mini')->middleware('throttle:600,1');
 
+    // Invitación al equipo: elegir la contraseña con el enlace del email.
+    Route::get('invitation/{token}', [\App\Http\Controllers\Web\InvitationController::class, 'show'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:30,1');
+    Route::post('invitation/{token}', [\App\Http\Controllers\Web\InvitationController::class, 'accept'])->where('token', '[A-Za-z0-9]{48}')->middleware('throttle:10,1');
+
     Route::get('login', [SessionController::class, 'create'])->name('login');
     Route::post('login', [SessionController::class, 'store'])->middleware('throttle:10,1');
     // Segundo paso con el doble factor: el código de la app o uno de recuperación.
@@ -348,6 +352,8 @@ Route::middleware('tenant')->group(function () {
             Route::post('team', [SettingsController::class, 'storeUser']);
             Route::put('team/{user}', [SettingsController::class, 'updateUser']);
             Route::delete('team/{user}/two-factor', [SettingsController::class, 'resetTwoFactor']);
+            Route::post('team/{user}/invitation', [SettingsController::class, 'resendInvitation'])->middleware('throttle:10,1');
+            Route::delete('team/{user}/invitation', [SettingsController::class, 'cancelInvitation']);
             Route::get('activity', [\App\Http\Controllers\Web\ActivityController::class, 'index'])->name('activity');
             Route::post('subscription/payment-method', [\App\Http\Controllers\Web\SubscriptionController::class, 'setup']);
             Route::get('subscription/payment-method/ok', [\App\Http\Controllers\Web\SubscriptionController::class, 'setupDone']);

@@ -40,6 +40,7 @@ class ActivityController extends Controller
     public const AUTH = [
         'login' => 'Entró',
         'login_failed' => 'Intento de entrada fallido',
+        'invitation_accepted' => 'Aceptó la invitación y eligió su contraseña',
         'logout' => 'Salió',
         'demo_switch' => 'Cambió de usuario en la demo',
         'two_factor_failed' => 'Código de doble factor incorrecto',

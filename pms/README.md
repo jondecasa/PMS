@@ -33,6 +33,7 @@ Cliente (cuenta, aislamiento fuerte)
 - Un usuario nuevo no ve nada hasta que se le asignan alojamientos.
 - No se puede mover una reserva a otro alojamiento: puede ser otra sociedad, con otras tarifas y otro registro en SES.
 - En **Configuración** (solo para propietarios con acceso a todo) se gestionan sociedades, alojamientos, tipologías y unidades, y el equipo con sus accesos.
+- **Invitar al equipo:** en «Configuración → Equipo → Invitar a alguien» se ponen el nombre, el email, el rol y los alojamientos, y le llega un email con un enlace personal para elegir su contraseña (`/invitation/{token}`). Hasta aceptarla, el usuario existe con sus accesos pero no puede entrar (su contraseña es aleatoria). El enlace sirve una vez y caduca a los 7 días; del enlace solo se guarda la huella SHA-256. En la lista se ve «Invitación pendiente» (o «caducada»), con «Reenviar invitación» (el enlace anterior deja de valer) y «Cancelar invitación» (se borra el usuario). Al aceptar entra directamente; si se le exige el doble factor, primero a activarlo. Queda en el registro de actividad. El email sale por el correo general de la plataforma (`MAIL_*`), en el idioma del usuario. Si el administrador prefiere, puede marcar «Poner yo la contraseña» y crear el usuario con una contraseña inicial, como antes.
 
 ### Tipologías y unidades
 
@@ -853,7 +854,6 @@ Al hacer el check-in se envía el parte de viajeros (PV), y al reservar, la comu
 
 ## Pendiente
 
-- Interfaz: invitación de usuarios por email.
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
 - Channex: probar con una cuenta real de staging, y avisar al canal de los cambios hechos en el PMS sobre reservas de OTA (hoy solo se actualiza la disponibilidad).

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Modules\Access\Invitations;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Directory\Models\DirectoryTenant;
@@ -86,6 +87,8 @@ class SettingsController extends Controller
             'users' => User::with('properties:id')->orderBy('name')->get()->map(fn (User $u) => [
                 ...$u->only('id', 'name', 'email', 'role', 'all_properties', 'locale', 'two_factor_required'),
                 'two_factor' => $u->two_factor_confirmed_at !== null,
+                'invited_at' => Invitations::pending($u) ? $u->invited_at?->toIso8601String() : null,
+                'invitation_expired' => Invitations::pending($u) && ! $u->invited_at?->gt(now()->subDays(Invitations::DAYS)),
                 'property_ids' => $u->properties->pluck('id'),
             ]),
             'types' => array_map(fn ($l) => __($l), Property::TYPES),
@@ -413,19 +416,64 @@ class SettingsController extends Controller
 
     // ---------- equipo ----------
 
-    public function storeUser(Request $request): RedirectResponse
+    /**
+     * Alta de un usuario: por defecto se le invita por email para que elija su
+     * contraseña; si el administrador pone una, se crea ya con ella.
+     */
+    public function storeUser(Request $request, Invitations $invitations): RedirectResponse
     {
         $data = $this->userData($request, null);
-        DB::transaction(function () use ($data) {
-            $user = User::create([
-                'name' => $data['name'], 'email' => $data['email'], 'password' => $data['password'],
+        $invite = empty($data['password']);
+        $user = DB::transaction(function () use ($data, $invite, $request) {
+            $user = new User([
+                'name' => $data['name'], 'email' => $data['email'],
                 'role' => $data['role'], 'all_properties' => $data['all_properties'], 'locale' => $data['locale'] ?? null,
             ]);
+            $invite ? Invitations::prepare($user, $request->user()) : $user->password = $data['password'];
             $user->forceFill(['two_factor_required' => $data['two_factor_required'] ?? false])->save();
             $user->syncProperties($data['all_properties'] ? [] : $data['property_ids']);
+
+            return $user;
         });
 
-        return back()->with('success', __('Usuario :email creado.', ['email' => $data['email']]));
+        if (! $invite) {
+            return back()->with('success', __('Usuario :email creado.', ['email' => $data['email']]));
+        }
+
+        return $this->sendInvitation($invitations, $user, $request->user());
+    }
+
+    public function resendInvitation(Request $request, Invitations $invitations, User $user): RedirectResponse
+    {
+        if (! Invitations::pending($user)) {
+            return back()->with('error', __(':name ya ha aceptado la invitación.', ['name' => $user->name]));
+        }
+
+        return $this->sendInvitation($invitations, $user, $request->user());
+    }
+
+    /** Cancela una invitación sin aceptar: el usuario se borra (nunca ha entrado). */
+    public function cancelInvitation(User $user): RedirectResponse
+    {
+        if (! Invitations::pending($user)) {
+            return back()->with('error', __(':name ya ha aceptado la invitación: para quitarle el acceso, cambia sus alojamientos.', ['name' => $user->name]));
+        }
+        $user->delete();
+
+        return back()->with('success', __('Invitación a :email cancelada.', ['email' => $user->email]));
+    }
+
+    private function sendInvitation(Invitations $invitations, User $user, User $by): RedirectResponse
+    {
+        try {
+            $invitations->send($user, $by);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with('error', __('No se ha podido enviar el email a :email. Revisa la dirección y pulsa «Reenviar invitación».', ['email' => $user->email]));
+        }
+
+        return back()->with('success', __('Invitación enviada a :email. El enlace caduca en :days días.', ['email' => $user->email, 'days' => Invitations::DAYS]));
     }
 
     /** Quita el doble factor a un usuario (móvil perdido y sin códigos de recuperación). */
@@ -456,6 +504,7 @@ class SettingsController extends Controller
             $user->two_factor_required = $data['two_factor_required'] ?? $user->two_factor_required;
             if (! empty($data['password'])) {
                 $user->password = $data['password'];
+                $user->invitation_hash = null; // con contraseña puesta, la invitación sobra
             }
             $user->save();
             $user->syncProperties($data['all_properties'] ? [] : $data['property_ids']);
@@ -469,7 +518,8 @@ class SettingsController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:160', $this->uniqueInTenant('users', 'email', $user?->id)],
-            'password' => [$user ? 'nullable' : 'required', 'string', 'min:10', 'max:100'],
+            // Vacía al crear: se le invita por email para que elija la suya.
+            'password' => ['nullable', 'string', 'min:10', 'max:100'],
             'role' => ['required', Rule::in(array_keys(Roles::ROLES))],
             'locale' => ['nullable', Rule::in(\App\Support\Locale::SUPPORTED)],
             'all_properties' => ['required', 'boolean'],
