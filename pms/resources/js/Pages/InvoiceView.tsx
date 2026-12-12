@@ -5,7 +5,7 @@ import { useCan } from '../components/useCan'
 import { intlLocale, lazy, t } from '../i18n'
 import Req from '../components/Req'
 
-interface Line { description: string; quantity: string; unit_price: string; amount: string; vat_rate: string; not_subject?: boolean }
+interface Line { id?: string; description: string; quantity: string; unit_price: string; amount: string; vat_rate: string; not_subject?: boolean; remaining?: string }
 interface Rec { id?: string; kind: string; sequence: number; hash: string; previous_hash: string | null; generated_at: string; status: string; aeat_csv: string | null; aeat_response?: string | null; corrects_record_id?: string | null; flags?: string | null; xml: string }
 interface TbaiRec { kind: string; sequence: number; tbai_id: string; territory: string; status: string; response_code: string | null; response: string | null; xml: string }
 interface Tbai { id: string; territory: string; qr_url: string; qr_svg: string; records: TbaiRec[]; mode: string }
@@ -24,6 +24,7 @@ interface Props {
     not_subject_total?: string
     breakdown: { rate: string; base: string; vat: string }[]
     records: Rec[]
+    rectifications?: { id: string; number: string; total: string; issue_date: string }[]
   }
   qr_svg: string
   qr_url: string
@@ -40,6 +41,12 @@ const HACIENDA = lazy({ araba: 'Hacienda Foral de Álava', bizkaia: 'Hacienda Fo
 export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, readonly = false, back_url = '/invoices' }: Props & { readonly?: boolean; back_url?: string }) {
   const [action, setAction] = useState<'rectify' | 'void' | null>(null)
   const [reason, setReason] = useState('')
+  // Rectificativa parcial: importe a devolver por línea (vacío = nada).
+  const [partial, setPartial] = useState(false)
+  const [refund, setRefund] = useState<Record<string, string>>({})
+  const refundable = i.lines.filter(l => l.id && Number(l.remaining ?? 0) > 0)
+  const refundTotal = refundable.reduce((s, l) => s + (Number(refund[l.id!] || 0) || 0), 0)
+  const refundOk = !partial || (refundTotal > 0 && refundable.every(l => Number(refund[l.id!] || 0) <= Number(l.remaining) + 0.001))
   const [busy, setBusy] = useState(false)
   const can = useCan()
   const alta = i.records.find(r => r.kind === 'alta')
@@ -52,7 +59,8 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
 
   const submit = () => {
     setBusy(true)
-    router.post(`/invoices/${i.id}/${action === 'rectify' ? 'rectify' : 'void'}`, { reason }, { onFinish: () => { setBusy(false); setAction(null) } })
+    const data = action === 'rectify' && partial ? { reason, lines: Object.fromEntries(Object.entries(refund).filter(([, v]) => Number(v) > 0)) } : { reason }
+    router.post(`/invoices/${i.id}/${action === 'rectify' ? 'rectify' : 'void'}`, data, { onFinish: () => { setBusy(false); setAction(null) } })
   }
 
   return (
@@ -72,17 +80,44 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
 
       {action && (
         <div className="panel-form no-print">
-          <h3>{action === 'rectify' ? t('Emitir rectificativa (abono total)') : t('Anular la factura')}</h3>
+          <h3>{action === 'rectify' ? t('Emitir rectificativa') : t('Anular la factura')}</h3>
+          {action === 'rectify' && (
+            <div className="row gap" role="radiogroup">
+              <label className="check"><input type="radio" checked={!partial} onChange={() => setPartial(false)} /> {t('Total: todo lo que queda')}</label>
+              <label className="check"><input type="radio" checked={partial} onChange={() => setPartial(true)} /> {t('Parcial: solo unos importes')}</label>
+            </div>
+          )}
           <p className="small muted">
             {action === 'rectify'
-              ? t('Se emite una factura rectificativa por el importe total en negativo. La reserva podrá volver a facturarse (por ejemplo, como factura completa).')
+              ? partial
+                ? t('Se devuelve solo lo que indiques en cada línea (un descuento posterior, un consumo mal cobrado...). La factura original sigue vigente por el resto y lo que cubre sigue facturado.')
+                : t('Se emite una factura rectificativa por todo lo que queda de la factura, en negativo. La reserva podrá volver a facturarse (por ejemplo, como factura completa).')
               : tbai
                 ? t('Solo para facturas emitidas por error (duplicadas, a quien no correspondía). Se genera un fichero TicketBAI de anulación para la hacienda foral. Para devolver importes, usa la rectificativa.')
                 : t('Solo para facturas emitidas por error (duplicadas, a quien no correspondía). Se genera un registro de anulación para la AEAT. Para devolver importes, usa la rectificativa.')}
           </p>
+          {action === 'rectify' && partial && (
+            <table className="data">
+              <thead><tr><th>{t('Concepto')}</th><th className="num">{t('Queda')}</th><th className="num">{t('A devolver')}</th></tr></thead>
+              <tbody>
+                {refundable.map(l => (
+                  <tr key={l.id}>
+                    <td>{l.description}</td>
+                    <td className="num">{eur(l.remaining!)}</td>
+                    <td className="num">
+                      <input type="number" min="0" step="0.01" max={l.remaining} value={refund[l.id!] ?? ''} aria-label={t('Importe a devolver de :line', { line: l.description })}
+                        aria-invalid={Number(refund[l.id!] || 0) > Number(l.remaining) + 0.001}
+                        onChange={e => setRefund({ ...refund, [l.id!]: e.target.value })} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot><tr><td colSpan={2}>{t('Total a devolver')}</td><td className="num"><b>{eur(refundTotal)}</b></td></tr></tfoot>
+            </table>
+          )}
           <label><Req>{t('Motivo')}</Req><input value={reason} onChange={e => setReason(e.target.value)} autoFocus /></label>
           <div className="row gap">
-            <button className={`btn ${action === 'void' ? 'danger' : 'primary'}`} disabled={busy || reason.trim().length < 5} onClick={submit}>
+            <button className={`btn ${action === 'void' ? 'danger' : 'primary'}`} disabled={busy || reason.trim().length < 5 || (action === 'rectify' && !refundOk)} onClick={submit}>
               {action === 'rectify' ? t('Emitir rectificativa') : t('Anular')}
             </button>
             <button className="btn ghost" onClick={() => setAction(null)}>{t('Cancelar')}</button>
@@ -109,6 +144,9 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
 
         {i.rectified && (
           <p className="inv-note">{t('Rectifica la factura')} <Link href={`/invoices/${i.rectified.id}`}>{i.rectified.number}</Link>{t('. Motivo:')} {i.rectification_reason}</p>
+        )}
+        {!readonly && (i.rectifications?.length ?? 0) > 0 && (
+          <p className="inv-note no-print">{t('Rectificada por:')} {i.rectifications!.map((r, k) => <span key={r.id}>{k > 0 ? ', ' : ''}<Link href={`/invoices/${r.id}`}>{r.number}</Link> ({eur(r.total)})</span>)}</p>
         )}
 
         <section className="inv-customer">

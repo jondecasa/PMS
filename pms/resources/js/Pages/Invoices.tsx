@@ -1,6 +1,7 @@
 import { Link, router } from '@inertiajs/react'
 import { useState } from 'react'
 import Layout from '../components/Layout'
+import { useCan } from '../components/useCan'
 import { eur, fmtDay, fromIso } from '../lib'
 import { lazy, t, tn } from '../i18n'
 
@@ -19,6 +20,7 @@ export default function Invoices({ invoices, chains, q, mode, tbai_mode }: { inv
   const verifactu = chains.length === 0 || chains.some(c => c.system === 'verifactu')
   const tbai = chains.some(c => c.system === 'ticketbai')
   const [search, setSearch] = useState(q)
+  const can = useCan()
   const go = (e: React.FormEvent) => { e.preventDefault(); router.get('/invoices', search ? { q: search } : {}, { preserveState: true, replace: true }) }
 
   return (
@@ -43,10 +45,12 @@ export default function Invoices({ invoices, chains, q, mode, tbai_mode }: { inv
         <form className="row gap" onSubmit={go}>
           <input className="search" placeholder={t('Número, cliente o concepto')} value={search} onChange={e => setSearch(e.target.value)} aria-label={t('Buscar factura')} />
           <button className="btn ghost">{t('Buscar')}</button>
+          <span className="grow" />
+          {can('invoices.issue') && <Link href="/invoices/new" className="btn primary">{t('Nueva factura (venta sin reserva)')}</Link>}
         </form>
 
         {invoices.length === 0 ? (
-          <p className="muted">{t('No hay facturas. Se emiten desde la ficha de una reserva («Facturar»).')}</p>
+          <p className="muted">{t('No hay facturas. Se emiten desde la ficha de una reserva («Facturar») o, para ventas sin reserva, con «Nueva factura».')}</p>
         ) : (
           <table className="data">
             <thead><tr><th>{t('Número')}</th><th>{t('Fecha')}</th><th>{t('Tipo')}</th><th>{t('Cliente / concepto')}</th><th>{t('Sociedad')}</th><th className="num">{t('Total')}</th><th>{t('Estado')}</th><th>{t('Envío')}</th></tr></thead>

@@ -221,6 +221,8 @@ Route::middleware('tenant')->group(function () {
 
         // Facturación (Verifactu).
         Route::get('invoices', [InvoiceController::class, 'index'])->middleware('can:invoices.view')->name('invoices');
+        Route::get('invoices/new', [InvoiceController::class, 'create'])->middleware('can:invoices.issue')->name('invoices.create');
+        Route::post('invoices', [InvoiceController::class, 'store'])->middleware('can:invoices.issue')->name('invoices.store');
         Route::get('invoices/{invoice}', [InvoiceController::class, 'show'])->middleware('can:invoices.view')->name('invoices.show');
         Route::post('reservations/{reservation}/invoice', [InvoiceController::class, 'storeForReservation'])->middleware('can:invoices.issue')->name('reservations.invoice');
         Route::post('groups/{group}/invoice', [\App\Http\Controllers\Web\GroupsController::class, 'invoice'])->middleware('can:invoices.issue');

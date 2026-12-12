@@ -199,42 +199,162 @@ class Invoicing
     }
 
     /**
-     * Rectificativa total por diferencias (abono): anula económicamente la
-     * factura original con importes negativos. La reserva queda sin factura
-     * vigente y puede volver a facturarse.
+     * Rectificativa por diferencias (abono), con importes negativos.
+     *
+     * Total ($refunds = null): abona todo lo que quede de la original, que
+     * pasa a «rectificada»; la reserva queda sin factura vigente y puede
+     * volver a facturarse.
+     *
+     * Parcial ($refunds = [id de línea => importe a devolver, IVA incluido]):
+     * abona solo eso (un descuento posterior, un consumo mal cobrado...). La
+     * original sigue vigente y lo que cubre sigue facturado; puede rectificarse
+     * otra vez por lo que quede. Si con esta ya no queda nada, pasa a
+     * «rectificada» como con la total.
+     *
+     * Cada línea de la rectificativa apunta a la línea que corrige. Cuando se
+     * abona lo que queda de una línea, la base y la cuota son exactamente las
+     * que quedaban (ni un céntimo de diferencia con la original).
+     *
+     * @param  array<string, string|float>|null  $refunds
      */
-    public function rectify(Invoice $original, string $reason, ?int $userId): Invoice
+    public function rectify(Invoice $original, string $reason, ?int $userId, ?array $refunds = null): Invoice
     {
         if ($original->status !== 'issued' || $original->isRectification()) {
             throw new InvoicingError(__('Solo se pueden rectificar facturas emitidas que no sean ya rectificativas.'));
         }
 
-        $invoice = DB::transaction(function () use ($original, $reason, $userId) {
+        $invoice = DB::transaction(function () use ($original, $reason, $userId, $refunds) {
             $locked = LegalEntity::lockForUpdate()->findOrFail($original->legal_entity_id);
             $orig = Invoice::with('lines')->lockForUpdate()->findOrFail($original->id);
             if ($orig->status !== 'issued') {
                 throw new InvoicingError(__('La factura ya no está vigente.'));
             }
 
-            $lines = $orig->lines->map(fn ($l) => [
-                'description' => $l->description,
-                'quantity' => $l->quantity,
-                'unit_price' => bcmul((string) $l->unit_price, '-1', 2),
-                'amount' => bcmul((string) $l->amount, '-1', 2),
-                'vat_rate' => (string) $l->vat_rate,
-                'not_subject' => (bool) $l->not_subject,
-                // Base y cuota exactas de la original, en negativo (sin recalcular: ni un céntimo de diferencia).
-                'base' => bcmul((string) $l->base, '-1', 2),
-                'vat' => bcmul((string) $l->vat, '-1', 2),
-            ])->all();
+            $remaining = $this->remainingLines($orig);
+            $lines = [];
+            $left = '0';
+            foreach ($orig->lines as $l) {
+                $rem = $remaining[$l->id];
+                $want = $refunds === null ? $rem['amount'] : (isset($refunds[$l->id]) ? number_format((float) $refunds[$l->id], 2, '.', '') : '0.00');
+                if ($refunds !== null && bccomp($want, '0', 2) !== 0
+                    && (bccomp($want, '0', 2) < 0 || bccomp($rem['amount'], '0', 2) <= 0 || bccomp($want, $rem['amount'], 2) > 0)) {
+                    throw new InvoicingError(__('En «:line» se pueden devolver como mucho :max.', ['line' => $l->description, 'max' => \App\Support\Money::format(max(0, (float) $rem['amount']))]));
+                }
+                $left = bcadd($left, bcsub($rem['amount'], $want, 2), 2);
+                if (bccomp($want, '0', 2) === 0) {
+                    continue;
+                }
+                $whole = bccomp($want, $rem['amount'], 2) === 0;
+                $untouched = $whole && bccomp($rem['amount'], (string) $l->amount, 2) === 0;
+                if ($whole) {
+                    // Lo que queda de la línea: base y cuota exactas, sin recalcular.
+                    [$base, $vat] = [$rem['base'], $rem['vat']];
+                } else {
+                    $base = $l->not_subject ? $want : number_format(round((float) $want / (1 + (float) $l->vat_rate / 100), 2), 2, '.', '');
+                    $vat = bcsub($want, $base, 2);
+                }
+                $lines[] = [
+                    'description' => $untouched ? $l->description : mb_substr('Devolución parcial: '.$l->description, 0, 200),
+                    'quantity' => $untouched ? (string) $l->quantity : '1.00',
+                    'unit_price' => $untouched ? bcmul((string) $l->unit_price, '-1', 2) : bcmul($want, '-1', 2),
+                    'amount' => bcmul($want, '-1', 2),
+                    'vat_rate' => (string) $l->vat_rate,
+                    'not_subject' => (bool) $l->not_subject,
+                    'base' => bcmul($base, '-1', 2),
+                    'vat' => bcmul($vat, '-1', 2),
+                    'rectifies_line_id' => $l->id,
+                ];
+            }
+            if (! $lines) {
+                throw new InvoicingError(__('Elige qué importe quieres rectificar.'));
+            }
 
             $type = $orig->type === 'F2' ? 'R5' : 'R4';
             $customer = ['name' => $orig->customer_name, 'tax_id' => $orig->customer_tax_id, 'address' => $orig->customer_address, 'country' => $orig->customer_country];
-            $invoice = $this->create($locked, $orig->reservation, $type, $customer, "Rectificación de {$orig->number}: {$reason}", $lines, $userId, $orig, $reason);
+            $what = $refunds === null ? 'Rectificación' : 'Rectificación parcial';
+            $invoice = $this->create($locked, $orig->reservation, $type, $customer, "{$what} de {$orig->number}: {$reason}", $lines, $userId, $orig, $reason);
 
-            $orig->update(['status' => 'rectified']);
-            // Lo que cubría (una reserva entera, una parte o las habitaciones de un grupo) puede volver a facturarse.
-            $this->release($orig);
+            // Sin nada más por rectificar, la original deja de estar vigente y
+            // lo que cubría (una reserva entera, una parte o las habitaciones de un grupo) puede volver a facturarse.
+            if (bccomp($left, '0', 2) <= 0) {
+                $orig->update(['status' => 'rectified']);
+                $this->release($orig);
+            }
+
+            return $invoice;
+        });
+
+        $this->dispatchSend($invoice);
+
+        return $invoice;
+    }
+
+    /**
+     * Lo que queda por rectificar de cada línea de una factura (importe, base y
+     * cuota), descontando sus rectificativas anteriores.
+     *
+     * @return array<string, array{amount: string, base: string, vat: string}>
+     */
+    public function remainingLines(Invoice $invoice): array
+    {
+        $done = \App\Modules\Invoicing\Models\InvoiceLine::whereIn('rectifies_line_id', $invoice->lines->pluck('id'))
+            ->selectRaw('rectifies_line_id, sum(amount) as amount, sum(base) as base, sum(vat) as vat')
+            ->groupBy('rectifies_line_id')->get()->keyBy('rectifies_line_id');
+        $out = [];
+        foreach ($invoice->lines as $l) {
+            $d = $done->get($l->id);
+            $out[$l->id] = [
+                'amount' => bcadd((string) $l->amount, (string) ($d->amount ?? '0'), 2),
+                'base' => bcadd((string) $l->base, (string) ($d->base ?? '0'), 2),
+                'vat' => bcadd((string) $l->vat, (string) ($d->vat ?? '0'), 2),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Venta sin reserva (TPV): bar, tienda, un servicio a quien no se aloja...
+     * Las líneas llegan con su categoría de cargo, que marca el IVA, y su
+     * precio con IVA incluido. Si se cobra en efectivo y quien la emite tiene
+     * la caja abierta en el alojamiento, se apunta como entrada en su turno.
+     *
+     * @param  'F1'|'F2'  $type
+     * @param  array{name?: ?string, tax_id?: ?string, address?: ?string, country?: ?string}  $customer
+     * @param  array<int, array{description: string, quantity: string|float, unit_price: string|float, category: string, product_id?: ?string}>  $items
+     */
+    public function issueSale(\App\Modules\Properties\Models\Property $property, string $type, array $customer, array $items, ?int $userId, bool $cash = false): Invoice
+    {
+        $entity = $property->legalEntity ?? throw new InvoicingError(__('El alojamiento no tiene sociedad fiscal asignada.'));
+        $lines = array_map(function ($it) {
+            $category = Charge::CATEGORIES[$it['category']] ?? throw new InvoicingError(__('Categoría no válida.'));
+            $qty = number_format((float) $it['quantity'], 2, '.', '');
+            $price = number_format((float) $it['unit_price'], 2, '.', '');
+
+            return [
+                'description' => mb_substr(trim($it['description']), 0, 200),
+                'quantity' => $qty,
+                'unit_price' => $price,
+                'amount' => number_format(round((float) $qty * (float) $price, 2), 2, '.', ''),
+                'vat_rate' => number_format($category['vat'], 2, '.', ''),
+            ];
+        }, $items);
+        $this->assertInvoiceable($lines, $type, $customer);
+
+        $shift = null;
+        if ($cash) {
+            $shift = $userId ? app(\App\Modules\Cash\CashDrawer::class)->current($userId, $property->id) : null;
+            if (! $shift) {
+                throw new InvoicingError(__('Para apuntar el cobro en efectivo, abre tu caja en :property (menú «Caja»).', ['property' => $property->name]));
+            }
+        }
+
+        $invoice = DB::transaction(function () use ($entity, $property, $type, $customer, $lines, $userId, $shift) {
+            $locked = LegalEntity::lockForUpdate()->findOrFail($entity->id);
+            $invoice = $this->create($locked, null, $type, $customer, "Venta en {$property->name}", $lines, $userId, propertyId: $property->id);
+            if ($shift) {
+                app(\App\Modules\Cash\CashDrawer::class)->movement($shift, (string) $invoice->total, "Factura {$invoice->number}", $userId);
+            }
 
             return $invoice;
         });
