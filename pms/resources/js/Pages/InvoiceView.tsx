@@ -6,7 +6,7 @@ import { intlLocale, lazy, t } from '../i18n'
 import Req from '../components/Req'
 
 interface Line { description: string; quantity: string; unit_price: string; amount: string; vat_rate: string; not_subject?: boolean }
-interface Rec { kind: string; sequence: number; hash: string; previous_hash: string | null; generated_at: string; status: string; aeat_csv: string | null; xml: string }
+interface Rec { kind: string; sequence: number; hash: string; previous_hash: string | null; generated_at: string; status: string; aeat_csv: string | null; aeat_response?: string | null; xml: string }
 interface TbaiRec { kind: string; sequence: number; tbai_id: string; territory: string; status: string; response_code: string | null; response: string | null; xml: string }
 interface Tbai { id: string; territory: string; qr_url: string; qr_svg: string; records: TbaiRec[]; mode: string }
 
@@ -187,6 +187,7 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
       {!readonly && !tbai && <section className="inv-records no-print">
         <h2>{t('Registros Verifactu')}</h2>
         {mode === 'simulated' && <p className="banner warn-banner">{t('Modo simulado: los registros no se envían a la AEAT. El envío real requiere el certificado electrónico de la sociedad.')}</p>}
+        {mode === 'aeat_test' && <p className="banner">{t('Entorno de pruebas de la AEAT: los registros se envían, pero no tienen efectos fiscales.')}</p>}
         {i.records.map(r => (
           <details key={r.sequence} className="record">
             <summary>
@@ -196,6 +197,7 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
               <dt>{t('Huella')}</dt><dd><code>{r.hash}</code></dd>
               <dt>{t('Anterior')}</dt><dd><code>{r.previous_hash ?? t('— primer registro de la sociedad')}</code></dd>
               <dt>{t('Generado')}</dt><dd>{r.generated_at}</dd>
+              {r.aeat_response && <><dt>{t('Respuesta de la AEAT')}</dt><dd className={r.status === 'rejected' ? 'err' : undefined}>{r.aeat_response}</dd></>}
             </dl>
             <pre className="xml">{r.xml}</pre>
           </details>

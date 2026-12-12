@@ -7,9 +7,10 @@ use App\Modules\Properties\Models\LegalEntity;
 use OpenSSLAsymmetricKey;
 
 /**
- * Certificado de firma de una sociedad (PKCS#12, el .p12 / .pfx que da la FNMT
- * o Izenpe). Se guarda cifrado con la clave del cliente; aquí se abre solo en
- * memoria para firmar o para la conexión con la diputación.
+ * Certificado electrónico de una sociedad (PKCS#12, el .p12 / .pfx que da la
+ * FNMT o Izenpe). Se guarda cifrado con la clave del cliente; aquí se abre solo
+ * en memoria para firmar (TicketBAI) o para la conexión con la diputación o con
+ * la AEAT (Verifactu).
  */
 final class Certificate
 {
@@ -37,11 +38,22 @@ final class Certificate
     public static function forEntity(LegalEntity $entity): self
     {
         if (! $entity->tbai_certificate) {
-            throw new InvoicingError(__('La sociedad :name usa TicketBAI y no tiene certificado de firma. Súbelo en Configuración → Sociedades fiscales.', ['name' => $entity->name]));
+            throw new InvoicingError(__('La sociedad :name no tiene certificado electrónico. Súbelo en Configuración → Sociedades fiscales → Sistema fiscal.', ['name' => $entity->name]));
         }
 
         return self::fromPkcs12(base64_decode($entity->tbai_certificate), (string) $entity->tbai_certificate_password)
             ?? throw new InvoicingError(__('No se puede abrir el certificado de :name. Vuelve a subirlo.', ['name' => $entity->name]));
+    }
+
+    /**
+     * Certificado de sello de entidad (persona jurídica, ETSI EN 319 411-2:
+     * QCP-l y QCP-l-qscd). La AEAT los atiende en otra dirección (www10).
+     */
+    public function isSeal(): bool
+    {
+        $policies = (string) (openssl_x509_parse($this->certPem)['extensions']['certificatePolicies'] ?? '');
+
+        return str_contains($policies, '0.4.0.194112.1.1') || str_contains($policies, '0.4.0.194112.1.3');
     }
 
     /** Certificado en DER y base64, como va en ds:X509Certificate. */

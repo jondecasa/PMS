@@ -3,19 +3,18 @@
 namespace App\Modules\Invoicing\Jobs;
 
 use App\Modules\Invoicing\Models\VerifactuRecord;
+use App\Modules\Invoicing\Verifactu\Submitter;
+use App\Modules\Properties\Models\LegalEntity;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
-use Illuminate\Support\Str;
-use RuntimeException;
 
 /**
- * Remite a la AEAT los registros pendientes de una sociedad, en orden de
- * cadena, hasta el indicado (la AEAT exige recibirlos en orden).
- *
- * Modo "simulated": los acepta con un CSV ficticio. El envío real (SOAP con
- * el certificado electrónico de la sociedad) está pendiente.
+ * Remite a la AEAT los registros pendientes de la sociedad del registro, en
+ * orden de cadena y por lotes (Submitter). Si el control de flujo obliga a
+ * esperar, vuelve a la cola para ese momento; además, verifactu:send repasa
+ * cada minuto lo pendiente por si un trabajo se pierde.
  * Corre con el cliente que lo encoló (TenancyServiceProvider).
  */
 class SendRecordToAeat implements ShouldQueue
@@ -29,30 +28,16 @@ class SendRecordToAeat implements ShouldQueue
 
     public function __construct(public string $recordId) {}
 
-    public function handle(): void
+    public function handle(Submitter $submitter): void
     {
         $record = VerifactuRecord::find($this->recordId);
-        if (! $record || $record->status === 'accepted') {
+        if (! $record || $record->status !== 'pending') {
             return;
         }
 
-        $pending = VerifactuRecord::where('legal_entity_id', $record->legal_entity_id)
-            ->where('sequence', '<=', $record->sequence)
-            ->whereIn('status', ['pending', 'rejected'])
-            ->orderBy('sequence')
-            ->get();
-
-        foreach ($pending as $r) {
-            $r->increment('attempts');
-            match (config('verifactu.mode')) {
-                'simulated' => $r->update([
-                    'status' => 'accepted',
-                    'aeat_csv' => 'SIM'.strtoupper(Str::random(13)),
-                    'aeat_response' => 'Aceptado (simulado: no se ha enviado a la AEAT).',
-                    'sent_at' => now(),
-                ]),
-                default => throw new RuntimeException('Envío real a la AEAT pendiente de implementar (modo '.config('verifactu.mode').').'),
-            };
+        $wait = $submitter->submit(LegalEntity::findOrFail($record->legal_entity_id));
+        if ($wait !== null && $this->job) {
+            $this->release(max(1, $wait));
         }
     }
 }
