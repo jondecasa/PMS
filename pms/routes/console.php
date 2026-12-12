@@ -38,6 +38,12 @@ Schedule::command('housekeeping:stayovers')->hourlyAt(1)->onOneServer()->without
 Schedule::command('channex:sync')->everyMinute()->onOneServer()->withoutOverlapping();
 
 /*
+| Verifactu: registros que siguen pendientes de enviar a la AEAT (control de
+| flujo entre envíos, cortes de conexión o trabajos de cola perdidos).
+*/
+Schedule::command('verifactu:send')->everyMinute()->onOneServer()->withoutOverlapping();
+
+/*
 | Emails al huésped: cada hora se envían los recordatorios, instrucciones de
 | llegada y peticiones de reseña que tocan (cada alojamiento a partir de su
 | hora, en su zona horaria). La confirmación sale al crear la reserva.

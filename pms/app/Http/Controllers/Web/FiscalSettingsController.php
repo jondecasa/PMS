@@ -105,10 +105,10 @@ class FiscalSettingsController extends Controller
         return back()->with('success', __('Certificado de :subject guardado (caduca el :date).', ['subject' => $info['subject'], 'date' => $info['valid_to']]).$warning);
     }
 
-    /** Certificado autofirmado para probar en modo simulado (las diputaciones no lo aceptan). */
+    /** Certificado autofirmado para probar en modo simulado (ni las diputaciones ni la AEAT lo aceptan). */
     public function testCertificate(LegalEntity $entity): RedirectResponse
     {
-        abort_unless(config('ticketbai.mode') === 'simulated', 403);
+        abort_unless(config($entity->usesTicketBai() ? 'ticketbai.mode' : 'verifactu.mode') === 'simulated', 403);
         ['p12' => $p12, 'password' => $password] = Certificate::selfSigned($entity->name, (string) $entity->tax_id);
         $this->saveCertificate($entity, $p12, $password, Certificate::fromPkcs12($p12, $password)->info() + ['test' => true]);
 

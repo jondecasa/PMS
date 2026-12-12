@@ -790,10 +790,20 @@ Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.0
 - **Cadena verificable:** en «Facturas» se recalculan todas las huellas de cada sociedad. Cualquier manipulación directa en la base de datos se detecta.
 - **Factura imprimible:** incluye el QR tributario (cotejo en la sede de la AEAT) y la leyenda VERI*FACTU.
 
+### Envío a la AEAT (VERI*FACTU)
+
+- **Modos** (`VERIFACTU_MODE`): `simulated` (no se conecta; acepta con un CSV ficticio), `aeat_test` (entorno de pruebas de la AEAT, sin efectos fiscales) y `aeat` (producción). El QR apunta al cotejo de pruebas o al de producción según el modo.
+- **Certificado de cada sociedad:** en *Configuración → Sociedades fiscales → Sistema fiscal* se sube el .p12/.pfx (de representante o de sello). Se guarda cifrado con la clave del cliente y se usa en la conexión (TLS mutuo). Con certificado de sello se usa la dirección `www10` de la AEAT; con el resto, `www1`. En los modos reales, la tabla de sociedades avisa de «Falta el certificado».
+- **Petición:** SOAP 1.1 `RegFactuSistemaFacturacion` con la cabecera (razón social y NIF de la sociedad) y hasta 1000 registros, en orden de cadena, tal como se guardaron. Antes de enviarse se valida contra los XSD oficiales (`resources/xsd/verifactu`); si no cumple, no sale.
+- **Control de flujo:** tras cada envío se espera el `TiempoEsperaEnvio` que devuelve la AEAT (normalmente 60 s) salvo que ya haya 1000 registros esperando. El trabajo de cola vuelve a la cola para ese momento, y `verifactu:send` (programado cada minuto) repasa lo pendiente de todos los clientes.
+- **Respuesta por registro:** `Correcto` → aceptado con el CSV; `AceptadoConErrores` → aceptado con el aviso; `Incorrecto` → rechazado con el código y la descripción de la AEAT (salvo duplicado de uno ya aceptado, que cuenta como aceptado). Se ve en la factura, en «Registros Verifactu».
+- **Errores de todo el envío:** un SOAP Fault (por ejemplo, NIF no identificado), la falta de certificado o de datos del fabricante dejan los registros pendientes con el motivo y se reintenta a los 15 minutos; sin conexión, al minuto.
+- Tests: `tests/Feature/VerifactuSendTest.php` (esquema oficial, respuestas, control de flujo, duplicados y Fault, con `Http::fake`).
+
 **Antes de producción:**
-- `VERIFACTU_MODE=simulated`: hoy los registros se aceptan con un CSV ficticio. Falta el envío SOAP a la AEAT con el certificado electrónico de cada sociedad, primero en su entorno de pruebas.
-- Validar el XML contra el XSD oficial.
-- Rellenar los datos del fabricante (`VERIFACTU_PRODUCER_*`) y presentar la declaración responsable del sistema.
+- Probar en `aeat_test` con el certificado real de una sociedad.
+- Rellenar los datos del fabricante (`VERIFACTU_PRODUCER_NAME`, `VERIFACTU_PRODUCER_NIF`) y presentar la declaración responsable del sistema.
+- Subsanación de registros rechazados: hoy un rechazado se queda así; falta generar el nuevo registro con `Subsanacion` / `RechazoPrevio` desde la factura.
 - Revisar con un asesor fiscal: casos de reservas cobradas por OTAs, tasa turística y exenciones.
 
 ## Facturación con TicketBAI (País Vasco)
@@ -845,6 +855,6 @@ Al hacer el check-in se envía el parte de viajeros (PV), y al reservar, la comu
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
 - Channex: probar con una cuenta real de staging, y avisar al canal de los cambios hechos en el PMS sobre reservas de OTA (hoy solo se actualiza la disponibilidad).
-- Verifactu: envío real a la AEAT (SOAP con certificado), validación contra XSD, facturas fuera de reservas (TPV) y rectificativas parciales.
+- Verifactu: probar con certificado real en el entorno de pruebas de la AEAT, subsanación de rechazados, declaración responsable, facturas fuera de reservas (TPV) y rectificativas parciales.
 - TicketBAI: alta como software garante, pruebas con certificados reales en cada diputación, modelo 140 de Bizkaia y subsanación de rechazos.
 - Cobros a huéspedes: probar Stripe Connect con claves reales; pagos con tarjeta guardada (MOTO / Stripe off-session) para cargos tras la salida.

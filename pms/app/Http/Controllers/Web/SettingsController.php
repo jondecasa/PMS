@@ -42,6 +42,7 @@ class SettingsController extends Controller
             ]),
             'ses' => ['mode' => config('ses.mode')],
             'tbai' => ['mode' => config('ticketbai.mode'), 'territories' => \App\Modules\Invoicing\TicketBai\Territory::LABELS],
+            'verifactu' => ['mode' => config('verifactu.mode')],
             'properties' => Property::with(['units' => fn ($q) => $q->withCount(['reservations as upcoming_count' => fn ($r) => $r->upcoming()]), 'units.photos'])
                 ->orderBy('name')->get()
                 ->map(fn (Property $p) => [

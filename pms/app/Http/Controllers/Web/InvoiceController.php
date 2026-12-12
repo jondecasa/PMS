@@ -99,7 +99,7 @@ class InvoiceController extends Controller
                 'lines' => $invoice->lines->map->only('description', 'quantity', 'unit_price', 'amount', 'vat_rate', 'not_subject'),
                 'not_subject_total' => $invoice->notSubjectTotal(),
                 'breakdown' => $invoice->vatBreakdown(),
-                'records' => $invoice->records->map->only('kind', 'sequence', 'hash', 'previous_hash', 'generated_at', 'status', 'aeat_csv', 'xml'),
+                'records' => $invoice->records->map->only('kind', 'sequence', 'hash', 'previous_hash', 'generated_at', 'status', 'aeat_csv', 'aeat_response', 'xml'),
             ],
             // TicketBAI (País Vasco) en lugar del QR de Verifactu.
             'tbai' => $tbai,
