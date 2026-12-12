@@ -2799,5 +2799,13 @@
     "Ya estaba registrado en la AEAT (:error).": "Already registered with the AEAT (:error).",
     "Rechazado por la AEAT: :error": "Rejected by the AEAT: :error",
     "Modo de Verifactu desconocido: :mode.": "Unknown Verifactu mode: :mode.",
-    "Faltan los datos del fabricante del software (VERIFACTU_PRODUCER_NAME y VERIFACTU_PRODUCER_NIF): no se envía nada a la AEAT hasta rellenarlos.": "The software producer details are missing (VERIFACTU_PRODUCER_NAME and VERIFACTU_PRODUCER_NIF): nothing is sent to the AEAT until they are filled in."
+    "Faltan los datos del fabricante del software (VERIFACTU_PRODUCER_NAME y VERIFACTU_PRODUCER_NIF): no se envía nada a la AEAT hasta rellenarlos.": "The software producer details are missing (VERIFACTU_PRODUCER_NAME and VERIFACTU_PRODUCER_NIF): nothing is sent to the AEAT until they are filled in.",
+    "corrige el #:n": "corrects #:n",
+    "corregido": "corrected",
+    "Indicadores": "Flags",
+    "La AEAT ha rechazado el último registro. Corrige lo que indica (por ejemplo, la razón social o el NIF de la sociedad en Configuración) y genera un registro nuevo que lo sustituye: el rechazado se conserva en la cadena.": "The AEAT rejected the last record. Fix what it says (for example, the company name or tax ID in Settings) and generate a new record that replaces it: the rejected one stays in the chain.",
+    "Corregir y reenviar": "Correct and resend",
+    "Se ha generado el registro #:n, que corrige el rechazado, y se ha enviado a la AEAT.": "Record #:n, which corrects the rejected one, has been generated and sent to the AEAT.",
+    "La sociedad factura con TicketBAI: esta corrección es solo para Verifactu.": "The company invoices with TicketBAI: this correction is only for Verifactu.",
+    "Solo se puede corregir un registro que la AEAT haya rechazado.": "Only a record rejected by the AEAT can be corrected."
 }

@@ -798,12 +798,12 @@ Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.0
 - **Control de flujo:** tras cada envío se espera el `TiempoEsperaEnvio` que devuelve la AEAT (normalmente 60 s) salvo que ya haya 1000 registros esperando. El trabajo de cola vuelve a la cola para ese momento, y `verifactu:send` (programado cada minuto) repasa lo pendiente de todos los clientes.
 - **Respuesta por registro:** `Correcto` → aceptado con el CSV; `AceptadoConErrores` → aceptado con el aviso; `Incorrecto` → rechazado con el código y la descripción de la AEAT (salvo duplicado de uno ya aceptado, que cuenta como aceptado). Se ve en la factura, en «Registros Verifactu».
 - **Errores de todo el envío:** un SOAP Fault (por ejemplo, NIF no identificado), la falta de certificado o de datos del fabricante dejan los registros pendientes con el motivo y se reintenta a los 15 minutos; sin conexión, al minuto.
-- Tests: `tests/Feature/VerifactuSendTest.php` (esquema oficial, respuestas, control de flujo, duplicados y Fault, con `Http::fake`).
+- **Corregir un rechazado:** un registro rechazado no se modifica ni se reenvía tal cual. En la factura, «Corregir y reenviar» genera un registro nuevo, encadenado al último de la sociedad, con los datos actuales (por ejemplo, tras corregir la razón social) y el indicador que pide la AEAT: alta que no existe en la AEAT → `Subsanacion=S` + `RechazoPrevio=X`; alta de una factura que la AEAT ya tiene → `Subsanacion=S` + `RechazoPrevio=S`; anulación con el alta en la AEAT → `RechazoPrevio=S`; anulación cuyo alta no llegó → `SinRegistroPrevio=S`. El nuevo guarda a cuál corrige (`corrects_record_id`) y sus indicadores (`flags`); solo se corrige el último registro de la factura, y una sola vez.
+- Tests: `tests/Feature/VerifactuSendTest.php` (esquema oficial, respuestas, control de flujo, duplicados, Fault y correcciones, con `Http::fake`).
 
 **Antes de producción:**
 - Probar en `aeat_test` con el certificado real de una sociedad.
 - Rellenar los datos del fabricante (`VERIFACTU_PRODUCER_NAME`, `VERIFACTU_PRODUCER_NIF`) y presentar la declaración responsable del sistema.
-- Subsanación de registros rechazados: hoy un rechazado se queda así; falta generar el nuevo registro con `Subsanacion` / `RechazoPrevio` desde la factura.
 - Revisar con un asesor fiscal: casos de reservas cobradas por OTAs, tasa turística y exenciones.
 
 ## Facturación con TicketBAI (País Vasco)
@@ -855,6 +855,6 @@ Al hacer el check-in se envía el parte de viajeros (PV), y al reservar, la comu
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
 - Channex: probar con una cuenta real de staging, y avisar al canal de los cambios hechos en el PMS sobre reservas de OTA (hoy solo se actualiza la disponibilidad).
-- Verifactu: probar con certificado real en el entorno de pruebas de la AEAT, subsanación de rechazados, declaración responsable, facturas fuera de reservas (TPV) y rectificativas parciales.
+- Verifactu: probar con certificado real en el entorno de pruebas de la AEAT, declaración responsable, facturas fuera de reservas (TPV) y rectificativas parciales.
 - TicketBAI: alta como software garante, pruebas con certificados reales en cada diputación, modelo 140 de Bizkaia y subsanación de rechazos.
 - Cobros a huéspedes: probar Stripe Connect con claves reales; pagos con tarjeta guardada (MOTO / Stripe off-session) para cargos tras la salida.

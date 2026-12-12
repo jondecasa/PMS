@@ -204,6 +204,86 @@ class VerifactuSendTest extends TestCase
         $this->as(fn () => $this->assertStringContainsString('no tiene certificado electrónico', $invoice->altaRecord()->first()->aeat_response));
     }
 
+    /**
+     * AEAT falsa: responde a cada registro de la petición con lo que haya en
+     * $reply en ese momento ([estado, código, descripción, duplicado]).
+     */
+    private function fakeAeat(array &$reply): void
+    {
+        Http::fake(function (Request $r) use (&$reply) {
+            preg_match_all('#<sum1:Registro(Alta|Anulacion)>.*?<sum1:NumSerieFactura(?:Anulada)?>([^<]+)<#s', $r->body(), $m, PREG_SET_ORDER);
+            $lines = array_map(fn ($x) => [$x[2], ...$reply, $x[1] === 'Anulacion' ? 'Anulacion' : 'Alta'], $m);
+
+            return Http::response(self::response($lines));
+        });
+    }
+
+    public function test_un_alta_rechazada_se_corrige_con_un_registro_nuevo(): void
+    {
+        $this->real();
+        $reply = ['Incorrecto', '4109', 'El NIF no está identificado. NIF:B12345674. NOMBRE_RAZON:Sociedad a SL', null];
+        $this->fakeAeat($reply);
+        $invoice = $this->as(fn () => app(Invoicing::class)->issueForReservation($this->a['reservation'], 'F2', [], null));
+        $rejected = $this->as(fn () => $invoice->altaRecord()->first());
+        $this->assertSame('rejected', $rejected->status);
+
+        // Se corrige la razón social y se reenvía desde la factura.
+        $this->as(fn () => $this->entity()->update(['name' => 'Sociedad A Correcta SL']));
+        $reply = ['Correcto', null, null, null];
+        $this->travel(61)->seconds();
+        $this->actingAs($this->a['user'])->post("http://a.pms.test/invoices/{$invoice->id}/resubmit")->assertSessionHas('success');
+
+        $this->as(function () use ($invoice, $rejected) {
+            $new = $invoice->altaRecord()->first();
+            $this->assertNotSame($rejected->id, $new->id);
+            $this->assertSame($rejected->id, $new->corrects_record_id);
+            $this->assertSame('Subsanacion=S;RechazoPrevio=X', $new->flags);
+            $this->assertStringContainsString('<sum1:Subsanacion>S</sum1:Subsanacion>', $new->xml);
+            $this->assertStringContainsString('<sum1:RechazoPrevio>X</sum1:RechazoPrevio>', $new->xml);
+            $this->assertStringContainsString('Sociedad A Correcta SL', $new->xml);
+            $this->assertSame($rejected->hash, $new->previous_hash); // encadenado al rechazado, que era el último
+            $this->assertSame('accepted', $new->status);
+            $this->assertSame('rejected', $rejected->fresh()->status); // el rechazado no se toca
+            $this->assertSame([], app(\App\Modules\Invoicing\Verifactu\Chain::class)->verify($this->entity()));
+            $this->assertSame([], Envelope::validate(Envelope::body($this->entity(), VerifactuRecord::with('invoice')->orderBy('sequence')->get())));
+        });
+
+        // Ya no hay nada rechazado que corregir.
+        $this->actingAs($this->a['user'])->post("http://a.pms.test/invoices/{$invoice->id}/resubmit")->assertSessionHas('error');
+    }
+
+    public function test_correccion_de_anulaciones_rechazadas(): void
+    {
+        $this->real();
+        $inv = app(Invoicing::class);
+        $reply = ['Correcto', null, null, null];
+        $this->fakeAeat($reply);
+
+        // Alta aceptada y anulación rechazada → RechazoPrevio=S.
+        $a = $this->as(fn () => $inv->issueForReservation($this->a['reservation'], 'F2', [], null));
+        $this->travel(61)->seconds();
+        $reply = ['Incorrecto', '1100', 'Valor incorrecto', null];
+        $this->as(fn () => $inv->void($a->fresh(), 'Emitida por error'));
+        $this->travel(61)->seconds();
+        $reply = ['Correcto', null, null, null];
+        $fix = $this->as(fn () => $inv->correctRejected($a));
+        $this->assertSame(['anulacion', 'RechazoPrevio=S', 'accepted'], [$fix->kind, $fix->flags, $this->as(fn () => $fix->fresh()->status)]);
+        $this->assertStringContainsString('<sum1:RechazoPrevio>S</sum1:RechazoPrevio>', $fix->xml);
+
+        // Alta rechazada, anulada sin corregir, y la anulación también rechazada → SinRegistroPrevio=S.
+        $this->travel(61)->seconds();
+        $reply = ['Incorrecto', '1100', 'Valor incorrecto', null];
+        $b = $this->as(fn () => $inv->issueForReservation($this->reservation(), 'F2', [], null));
+        $this->travel(61)->seconds();
+        $this->as(fn () => $inv->void($b->fresh(), 'Emitida por error'));
+        $this->travel(61)->seconds();
+        $reply = ['Correcto', null, null, null];
+        $fix = $this->as(fn () => $inv->correctRejected($b));
+        $this->assertSame(['anulacion', 'SinRegistroPrevio=S', 'accepted'], [$fix->kind, $fix->flags, $this->as(fn () => $fix->fresh()->status)]);
+
+        $this->as(fn () => $this->assertSame([], Envelope::validate(Envelope::body($this->entity(), VerifactuRecord::with('invoice')->orderBy('sequence')->get()))));
+    }
+
     public function test_respuesta_de_la_aeat_se_lee_entera(): void
     {
         $r = Envelope::parse(self::response([['F1', 'Incorrecto', '3000', 'Duplicado', 'Anulada', 'Anulacion']], 30, 'Incorrecto'));

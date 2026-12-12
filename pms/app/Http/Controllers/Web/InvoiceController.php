@@ -99,7 +99,7 @@ class InvoiceController extends Controller
                 'lines' => $invoice->lines->map->only('description', 'quantity', 'unit_price', 'amount', 'vat_rate', 'not_subject'),
                 'not_subject_total' => $invoice->notSubjectTotal(),
                 'breakdown' => $invoice->vatBreakdown(),
-                'records' => $invoice->records->map->only('kind', 'sequence', 'hash', 'previous_hash', 'generated_at', 'status', 'aeat_csv', 'aeat_response', 'xml'),
+                'records' => $invoice->records->map->only('id', 'kind', 'sequence', 'hash', 'previous_hash', 'generated_at', 'status', 'aeat_csv', 'aeat_response', 'corrects_record_id', 'flags', 'xml'),
             ],
             // TicketBAI (País Vasco) en lugar del QR de Verifactu.
             'tbai' => $tbai,
@@ -152,5 +152,13 @@ class InvoiceController extends Controller
         $this->invoicing->void($invoice, $reason);
 
         return back()->with('success', __('Factura :number anulada. Se ha generado el registro de anulación.', ['number' => $invoice->number]));
+    }
+
+    /** Corrige el registro rechazado por la AEAT con uno nuevo y lo reenvía. */
+    public function resubmit(Invoice $invoice): RedirectResponse
+    {
+        $record = $this->invoicing->correctRejected($invoice);
+
+        return back()->with('success', __('Se ha generado el registro #:n, que corrige el rechazado, y se ha enviado a la AEAT.', ['n' => $record->sequence]));
     }
 }
