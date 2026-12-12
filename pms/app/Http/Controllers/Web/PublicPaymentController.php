@@ -110,7 +110,10 @@ class PublicPaymentController extends Controller
                 'status' => $expired ? 'expired' : $p->status,
                 'failure' => $p->failure_message,
                 'provider' => $p->provider,
+                // El huésped acepta guardar la tarjeta para cargos de la estancia: se le dice antes de pagar.
+                'save_card' => (bool) $p->save_card,
             ],
+            'merchant' => $p->account?->legalEntity?->name,
             'property' => $r->property->name,
             'first_name' => explode(' ', $r->holder_name)[0],
             'stay' => ['arrival' => $r->arrival->toDateString(), 'departure' => $r->departure->toDateString()],

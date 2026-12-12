@@ -23,10 +23,21 @@ interface GuestPaymentProvider
     /**
      * Comprueba con la pasarela (o con su firma) el resultado del pago.
      *
+     * Si el pago pedía guardar la tarjeta (save_card), 'card' trae sus datos y
+     * la referencia en la pasarela para cargos posteriores.
+     *
      * @param  array<string, mixed>  $input
-     * @return array{status: 'paid'|'authorized'|'failed'|'pending'|'invalid', provider_ref?: ?string, failure?: ?string}
+     * @return array{status: 'paid'|'authorized'|'failed'|'pending'|'invalid', provider_ref?: ?string, failure?: ?string, card?: ?array{brand: ?string, last4: ?string, exp_month: ?int, exp_year: ?int, reference: array<string, mixed>}}
      */
     public function confirm(GuestPayment $p, PaymentAccount $a, array $input): array;
+
+    /**
+     * Cargo con una tarjeta guardada, sin el huésped delante.
+     *
+     * @param  array<string, mixed>  $reference  la que devolvió confirm() en 'card'
+     * @return array{status: 'paid'|'failed', provider_ref?: ?string, failure?: ?string}
+     */
+    public function chargeSaved(GuestPayment $p, PaymentAccount $a, array $reference): array;
 
     public function capture(GuestPayment $p, PaymentAccount $a, string $amount): void;
 

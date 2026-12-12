@@ -4,6 +4,7 @@ namespace App\Modules\Payments;
 
 use App\Modules\Payments\Models\GuestPayment;
 use App\Modules\Payments\Models\PaymentAccount;
+use App\Modules\Payments\Models\SavedCard;
 use App\Modules\Payments\Providers\GuestPaymentProvider;
 use App\Modules\Payments\Providers\RedsysProvider;
 use App\Modules\Payments\Providers\SimulatedStripeConnect;
@@ -23,10 +24,16 @@ use Illuminate\Support\Str;
  *    vez la notificación de la pasarela y la vuelta del navegador (bloqueo).
  *  - Nada se da por pagado sin confirmarlo la pasarela (API o firma).
  *  - Devoluciones hasta lo cobrado; capturas hasta lo retenido.
+ *  - Tarjeta guardada: solo si el huésped lo aceptó al pagar (save_card), para
+ *    cargos de esa estancia, hasta SAVED_CARD_DAYS días después de la salida y
+ *    como mucho lo pendiente de la ficha. Cada cargo se le avisa por email.
  */
 class GuestPayments
 {
     public const LINK_DAYS = 7;
+
+    /** Días después de la salida en que aún se puede cobrar con la tarjeta guardada. */
+    public const SAVED_CARD_DAYS = 60;
 
     public function __construct(private FrontDesk $desk) {}
 
@@ -61,7 +68,7 @@ class GuestPayments
      *
      * @return array{0: GuestPayment, 1: string}
      */
-    public function createLink(Reservation $r, string $amount, string $kind, ?int $userId): array
+    public function createLink(Reservation $r, string $amount, string $kind, ?int $userId, bool $saveCard = false): array
     {
         $account = $this->accountFor($r) ?? throw new UnitNotAvailable(__('Esta sociedad no tiene cuenta de cobro activa: configúrala en Configuración → Cobros a huéspedes.'));
         if (in_array($r->status, [Reservation::CANCELLED, Reservation::NO_SHOW], true)) {
@@ -81,6 +88,7 @@ class GuestPayments
             'payment_account_id' => $account->id,
             'provider' => $account->provider,
             'kind' => $kind,
+            'save_card' => $saveCard,
             'amount' => $amount,
             'description' => ($kind === 'preauth' ? 'Fianza' : 'Pago').' reserva '.$r->code,
             'token_hash' => hash('sha256', $token),
@@ -140,6 +148,19 @@ class GuestPayments
                 'paid_at' => $r['status'] === 'paid' ? now() : null,
                 'captured_amount' => $r['status'] === 'paid' ? $p->amount : $p->captured_amount,
             ])->save();
+
+            if ($p->save_card && in_array($r['status'], ['paid', 'authorized'], true) && ! empty($r['card']['reference'])) {
+                SavedCard::firstOrCreate(['guest_payment_id' => $p->id], [
+                    'reservation_id' => $p->reservation_id,
+                    'payment_account_id' => $p->payment_account_id,
+                    'provider' => $p->provider,
+                    'brand' => $r['card']['brand'] ? mb_substr((string) $r['card']['brand'], 0, 20) : null,
+                    'last4' => $r['card']['last4'],
+                    'exp_month' => $r['card']['exp_month'],
+                    'exp_year' => $r['card']['exp_year'],
+                    'secret' => json_encode($r['card']['reference']),
+                ]);
+            }
 
             if ($r['status'] === 'paid') {
                 $reservation = Reservation::lockForUpdate()->findOrFail($p->reservation_id);
@@ -202,6 +223,96 @@ class GuestPayments
 
             return $p;
         });
+    }
+
+    /** Tarjetas guardadas de la reserva que aún se pueden usar o mostrar (las borradas no). */
+    public function savedCards(Reservation $r)
+    {
+        return SavedCard::where('reservation_id', $r->id)->whereNull('revoked_at')->orderByDesc('created_at')->get();
+    }
+
+    /** Por qué no se puede cobrar con la tarjeta (o null si se puede). */
+    public function savedCardBlocked(SavedCard $card, Reservation $r): ?string
+    {
+        return match (true) {
+            (bool) $card->revoked_at => __('La tarjeta se borró.'),
+            $card->expired() => __('La tarjeta ha caducado.'),
+            $r->departure->copy()->addDays(self::SAVED_CARD_DAYS)->lt(today()) => __('Han pasado más de :days días desde la salida.', ['days' => self::SAVED_CARD_DAYS]),
+            ! PaymentAccount::whereKey($card->payment_account_id)->where('status', 'active')->exists() => __('La cuenta de cobro con la que se guardó ya no está activa.'),
+            default => null,
+        };
+    }
+
+    /**
+     * Cobra con la tarjeta guardada, sin el huésped delante. Un rechazo no es
+     * una excepción: queda el cobro como rechazado con su motivo.
+     */
+    public function chargeSaved(SavedCard $card, string $amount, ?int $userId): GuestPayment
+    {
+        $payment = DB::transaction(function () use ($card, $amount, $userId) {
+            // Bloquea la reserva: dos clics no cobran dos veces.
+            $r = Reservation::lockForUpdate()->findOrFail($card->reservation_id);
+            $card = SavedCard::with('account.legalEntity')->findOrFail($card->id);
+            if ($why = $this->savedCardBlocked($card, $r)) {
+                throw new UnitNotAvailable($why);
+            }
+            $amount = number_format((float) $amount, 2, '.', '');
+            if (bccomp($amount, '0.50', 2) < 0) {
+                throw new UnitNotAvailable(__('El importe mínimo es 0,50 €.'));
+            }
+            if (bccomp($amount, $this->desk->balance($r), 2) > 0) {
+                throw new UnitNotAvailable(__('El importe supera lo pendiente de la ficha.'));
+            }
+
+            $p = GuestPayment::create([
+                'reservation_id' => $r->id,
+                'payment_account_id' => $card->payment_account_id,
+                'provider' => $card->provider,
+                'kind' => 'charge',
+                'amount' => $amount,
+                'description' => 'Cargo reserva '.$r->code,
+                'order' => $this->newOrder($card->account),
+                'saved_card_id' => $card->id,
+                'created_by' => $userId,
+            ]);
+            $res = $this->provider($card->account)->chargeSaved($p, $card->account, $card->reference());
+            if ($res['status'] !== 'paid') {
+                $p->forceFill(['status' => 'failed', 'failure_message' => mb_substr((string) ($res['failure'] ?? __('Pago rechazado')), 0, 200)])->save();
+
+                return $p;
+            }
+            $p->forceFill(['status' => 'paid', 'provider_ref' => $res['provider_ref'] ?? null, 'paid_at' => now(), 'captured_amount' => $amount])->save();
+            $this->desk->pay($r, $amount, 'online', $p->id, __('Tarjeta guardada :card', ['card' => $card->label()]));
+
+            return $p;
+        });
+
+        if ($payment->status === 'paid') {
+            $this->notifyCharge($payment, $card);
+        }
+
+        return $payment;
+    }
+
+    /** Borra la tarjeta guardada: ya no se podrá cobrar con ella. */
+    public function revokeCard(SavedCard $card, ?int $userId): void
+    {
+        $card->forceFill(['revoked_at' => now(), 'revoked_by' => $userId, 'secret' => null])->save();
+    }
+
+    /** Email al huésped con cada cargo hecho con su tarjeta guardada. Un fallo del correo no deshace el cobro. */
+    private function notifyCharge(GuestPayment $p, SavedCard $card): void
+    {
+        $r = Reservation::with('property')->find($p->reservation_id);
+        if (! $r?->holder_email) {
+            return;
+        }
+        try {
+            app(\App\Modules\Mail\PropertyMailer::class)->send($r->property_id, $r->holder_email,
+                new Mail\SavedCardChargeMail($p, $r, $card->label()), $r->locale ?? app()->getLocale());
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /** Número de pedido Redsys: 12 caracteres, los 4 primeros numéricos, único por cuenta. */

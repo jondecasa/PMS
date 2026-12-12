@@ -115,7 +115,10 @@ export interface ReservationDetail extends Reservation {
   card_payments: {
     id: string; kind: 'charge' | 'preauth'; amount: string; captured_amount: string; refunded_amount: string
     status: string; status_label: string; provider: string; failure_message: string | null; refundable: string; created_at: string
+    save_card: boolean; with_saved_card: boolean
   }[]
+  /** Tarjetas que el huésped dejó guardadas para cargos de la estancia (blocked: por qué no se puede cobrar). */
+  saved_cards: { id: string; label: string; expires: string | null; blocked: string | null; created_at: string }[]
   signed_at: string | null
   checkin_link_sent_at: string | null
   balance: string

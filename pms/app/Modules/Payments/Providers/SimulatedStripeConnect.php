@@ -35,10 +35,20 @@ class SimulatedStripeConnect implements GuestPaymentProvider, StripeConnectOnboa
     public function confirm(GuestPayment $p, PaymentAccount $a, array $input): array
     {
         return match ($input['simulated_result'] ?? null) {
-            'ok' => ['status' => $p->kind === 'preauth' ? 'authorized' : 'paid', 'provider_ref' => 'pi_sim_'.substr($p->id, 0, 8)],
+            'ok' => ['status' => $p->kind === 'preauth' ? 'authorized' : 'paid', 'provider_ref' => 'pi_sim_'.substr($p->id, 0, 8),
+                'card' => $p->save_card ? ['brand' => 'visa', 'last4' => '4242', 'exp_month' => 12, 'exp_year' => (int) now()->addYears(3)->format('Y'),
+                    'reference' => ['customer' => 'cus_sim_'.substr($p->id, 0, 8), 'payment_method' => 'pm_sim_'.substr($p->id, 0, 8)]] : null],
             'ko' => ['status' => 'failed', 'failure' => 'Tarjeta rechazada (simulado).'],
             default => ['status' => 'pending'],
         };
+    }
+
+    /** Simulado: aprueba salvo importes acabados en ,13 (para probar el rechazo). */
+    public function chargeSaved(GuestPayment $p, PaymentAccount $a, array $reference): array
+    {
+        return str_ends_with((string) $p->amount, '.13')
+            ? ['status' => 'failed', 'failure' => 'Tarjeta rechazada (simulado).']
+            : ['status' => 'paid', 'provider_ref' => 'pi_sim_'.substr($p->id, 0, 8)];
     }
 
     public function capture(GuestPayment $p, PaymentAccount $a, string $amount): void {}
