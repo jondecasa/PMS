@@ -307,7 +307,7 @@ function Subscription({ s }: { s: Sub }) {
 interface CertInfo { subject: string; tax_id: string | null; issuer: string; valid_to: string; test?: boolean }
 interface Entity {
   id: string; name: string; tax_id: string | null; address: string | null; postal_code: string | null; city: string | null; province: string | null; properties_count: number
-  tax_system: 'verifactu' | 'ticketbai'; tbai_territory: string | null; tbai_certificate_info: CertInfo | null
+  tax_system: 'verifactu' | 'ticketbai'; tbai_territory: string | null; tbai_epigrafe: string | null; tbai_certificate_info: CertInfo | null
   invoices_count: number; suggested_territory: string | null
   ses_landlord_code: string | null; ses_ws_user: string | null; ses_has_password: boolean; ses_bookings: 'off' | 'direct' | 'all'
 }
@@ -766,7 +766,9 @@ function SesForm({ en, mode, onDone }: { en: Entity; mode: string; onDone: () =>
 
 /** Sistema fiscal de una sociedad: Verifactu o TicketBAI con su territorio y su certificado de firma. */
 function FiscalForm({ en, tbai, verifactu, onDone }: { en: Entity; tbai: Props['tbai']; verifactu: Props['verifactu']; onDone: () => void }) {
-  const f = useForm({ tax_system: en.tax_system, tbai_territory: en.tbai_territory ?? en.suggested_territory ?? '' })
+  const f = useForm({ tax_system: en.tax_system, tbai_territory: en.tbai_territory ?? en.suggested_territory ?? '', tbai_epigrafe: en.tbai_epigrafe ?? '' })
+  // Bizkaia: personas físicas y entidades en atribución de rentas presentan el modelo 140, con el epígrafe del IAE.
+  const model140 = f.data.tax_system === 'ticketbai' && f.data.tbai_territory === 'bizkaia' && /^[0-9XYZKLMEHJ]/i.test(en.tax_id ?? '')
   const cert = useForm<{ certificate: File | null; password: string }>({ certificate: null, password: '' })
   const locked = en.invoices_count > 0
   const save = (e: React.FormEvent) => { e.preventDefault(); f.put(`/settings/companies/${en.id}/tax`, { preserveScroll: true }) }
@@ -798,10 +800,17 @@ function FiscalForm({ en, tbai, verifactu, onDone }: { en: Entity; tbai: Props['
             <Err m={f.errors.tbai_territory} />
           </label>
         )}
+        {model140 && (
+          <label><Req>{t('Epígrafe del IAE')}</Req>
+            <input value={f.data.tbai_epigrafe} inputMode="numeric" maxLength={7} onChange={e => f.setData('tbai_epigrafe', e.target.value.replace(/\D/g, ''))} />
+            <small className="muted">{t('Con este NIF, en Bizkaia se presenta el modelo 140 (LROE) y cada factura lleva el epígrafe de la actividad, con el formato que pide Batuz.')}</small>
+            <Err m={f.errors.tbai_epigrafe} />
+          </label>
+        )}
         <Err m={f.errors.tax_system} />
         {locked && <p className="small muted">{t('La sociedad ya tiene facturas: su sistema fiscal no se puede cambiar.')}</p>}
         <div className="row gap">
-          <button className="btn primary" disabled={f.processing || (locked && f.data.tax_system === en.tax_system && f.data.tbai_territory === (en.tbai_territory ?? ''))}>{t('Guardar')}</button>
+          <button className="btn primary" disabled={f.processing || (locked && f.data.tax_system === en.tax_system && f.data.tbai_territory === (en.tbai_territory ?? '') && f.data.tbai_epigrafe === (en.tbai_epigrafe ?? ''))}>{t('Guardar')}</button>
           <button type="button" className="btn ghost" onClick={onDone}>{t('Cerrar')}</button>
         </div>
       </form>

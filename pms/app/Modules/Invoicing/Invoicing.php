@@ -7,6 +7,7 @@ use App\Modules\Invoicing\Jobs\SendRecordToAeat;
 use App\Modules\Invoicing\Jobs\SendTicketBai;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Invoicing\Models\InvoiceSeries;
+use App\Modules\Invoicing\Models\TicketBaiRecord;
 use App\Modules\Invoicing\Models\VerifactuRecord;
 use App\Modules\Invoicing\TicketBai\TicketBaiChain;
 use App\Modules\Invoicing\Verifactu\Chain;
@@ -416,6 +417,54 @@ class Invoicing
         SendRecordToAeat::dispatch($record->id);
 
         return $record;
+    }
+
+    /**
+     * TicketBAI: el último fichero de la factura fue rechazado y se envía otra
+     * vez tal cual (certificado, servicio caído, epígrafe o datos de la
+     * sociedad corregidos en Configuración). En Bizkaia es la única vía.
+     */
+    public function resendTicketBai(Invoice $invoice): TicketBaiRecord
+    {
+        $record = $this->lastRejectedTbai($invoice);
+        $record->update(['status' => 'pending']);
+        SendTicketBai::dispatch($record->id);
+
+        return $record;
+    }
+
+    /**
+     * TicketBAI en Araba y Gipuzkoa: subsana un alta rechazada con el servicio
+     * Zuzendu (Sujetos y Factura generados de nuevo, misma huella).
+     */
+    public function correctTicketBai(Invoice $invoice): TicketBaiRecord
+    {
+        $record = DB::transaction(function () use ($invoice) {
+            LegalEntity::lockForUpdate()->findOrFail($invoice->legal_entity_id);
+            $last = $this->lastRejectedTbai($invoice);
+            $original = $last->kind === 'subsanacion' ? TicketBaiRecord::findOrFail($last->corrects_record_id) : $last;
+            if ($original->kind !== 'alta') {
+                throw new InvoicingError(__('Solo se subsana el alta de una factura. Una anulación rechazada se reenvía.'));
+            }
+
+            return $this->tbai->appendSubsanacion($original->setRelation('invoice', $invoice));
+        });
+        SendTicketBai::dispatch($record->id);
+
+        return $record;
+    }
+
+    private function lastRejectedTbai(Invoice $invoice): TicketBaiRecord
+    {
+        if (! $invoice->legalEntity->usesTicketBai()) {
+            throw new InvoicingError(__('La sociedad no factura con TicketBAI.'));
+        }
+        $last = TicketBaiRecord::where('invoice_id', $invoice->id)->orderByDesc('sequence')->first();
+        if (! $last || $last->status !== 'rejected') {
+            throw new InvoicingError(__('Solo se puede corregir un fichero que la hacienda foral haya rechazado.'));
+        }
+
+        return $last;
     }
 
     /**

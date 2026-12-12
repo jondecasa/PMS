@@ -24,7 +24,8 @@ class FiscalSettingsController extends Controller
         $data = $request->validate([
             'tax_system' => ['required', Rule::in(['verifactu', 'ticketbai'])],
             'tbai_territory' => ['nullable', 'required_if:tax_system,ticketbai', Rule::in(Territory::ALL)],
-        ], ['tbai_territory.required_if' => __('Elige el territorio foral.')]);
+            'tbai_epigrafe' => ['nullable', 'regex:/^\d{1,7}$/'],
+        ], ['tbai_territory.required_if' => __('Elige el territorio foral.'), 'tbai_epigrafe.regex' => __('El epígrafe son solo cifras (hasta 7).')]);
 
         // Con facturas emitidas, el sistema no cambia: la cadena de registros ya está empezada.
         if ($data['tax_system'] !== $entity->tax_system && Invoice::where('legal_entity_id', $entity->id)->exists()) {
@@ -34,13 +35,16 @@ class FiscalSettingsController extends Controller
             && Invoice::where('legal_entity_id', $entity->id)->exists() && $entity->usesTicketBai()) {
             throw ValidationException::withMessages(['tbai_territory' => __('La sociedad ya tiene facturas emitidas: no se puede cambiar de territorio.')]);
         }
-        if ($data['tax_system'] === 'ticketbai' && $data['tbai_territory'] === 'bizkaia' && Sender::isNaturalPerson($entity->tax_id)) {
-            throw ValidationException::withMessages(['tbai_territory' => __('En Bizkaia, las personas físicas presentan el modelo 140 (LROE). Kaku por ahora solo envía el modelo 240 de sociedades.')]);
+        // Bizkaia, modelo 140 (personas físicas y atribución de rentas): cada factura lleva el epígrafe del IAE.
+        $model140 = $data['tax_system'] === 'ticketbai' && $data['tbai_territory'] === 'bizkaia' && Sender::lroeModel($entity->tax_id) === '140';
+        if ($model140 && empty($data['tbai_epigrafe'])) {
+            throw ValidationException::withMessages(['tbai_epigrafe' => __('En Bizkaia, con este NIF se presenta el modelo 140: indica el epígrafe del IAE de la actividad.')]);
         }
 
         $entity->update([
             'tax_system' => $data['tax_system'],
             'tbai_territory' => $data['tax_system'] === 'ticketbai' ? $data['tbai_territory'] : null,
+            'tbai_epigrafe' => $model140 ? $data['tbai_epigrafe'] : null,
         ]);
 
         return back()->with('success', $entity->usesTicketBai()

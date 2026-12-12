@@ -47,6 +47,23 @@ class TicketBaiChain
     }
 
     /**
+     * Subsanación (Zuzendu) de un alta rechazada: fichero nuevo, sin firma, con
+     * la huella y el identificador TicketBAI del original. No entra en la
+     * cadena de altas.
+     */
+    public function appendSubsanacion(TicketBaiRecord $original): TicketBaiRecord
+    {
+        $invoice = $original->invoice;
+        [, $territory] = $this->prepare($invoice);
+        if (! Territory::hasZuzendu($territory)) {
+            throw new InvoicingError(__('En Bizkaia no hay servicio de subsanación: reenvía el fichero.'));
+        }
+        $doc = $this->xml->subsanacion($invoice, $original, $territory);
+
+        return $this->store($invoice, 'subsanacion', $territory, $doc, $original->signature_value, $original->tbai_id, null, null, $original->id);
+    }
+
+    /**
      * Comprueba la cadena de una sociedad: secuencia sin huecos, cada alta
      * enlaza con la firma de la anterior y todas las firmas son válidas.
      *
@@ -61,6 +78,14 @@ class TicketBaiChain
             if ($r->sequence !== ++$sequence) {
                 $errors[] = "Fichero {$r->sequence}: hay un hueco en la secuencia.";
                 $sequence = $r->sequence;
+            }
+            if ($r->kind === 'subsanacion') {
+                $original = $r->corrects_record_id ? TicketBaiRecord::find($r->corrects_record_id) : null;
+                if (! $original || $original->kind !== 'alta' || $original->signature_value !== $r->signature_value) {
+                    $errors[] = "Fichero {$r->sequence}: la subsanación no corresponde a un alta de la sociedad.";
+                }
+
+                continue; // la subsanación no se firma ni se encadena
             }
             foreach (Xades::verify($r->xml) as $e) {
                 $errors[] = "Fichero {$r->sequence}: {$e}";
@@ -102,7 +127,7 @@ class TicketBaiChain
         return [$entity, $entity->tbai_territory, Certificate::forEntity($entity)];
     }
 
-    private function store(Invoice $invoice, string $kind, string $territory, DOMDocument $doc, string $signature, string $tbaiId, ?string $previousId, ?string $qr): TicketBaiRecord
+    private function store(Invoice $invoice, string $kind, string $territory, DOMDocument $doc, string $signature, string $tbaiId, ?string $previousId, ?string $qr, ?string $correctsId = null): TicketBaiRecord
     {
         $last = TicketBaiRecord::where('legal_entity_id', $invoice->legal_entity_id)->orderByDesc('sequence')->lockForUpdate()->value('sequence');
 
@@ -117,6 +142,7 @@ class TicketBaiChain
             'signature_value' => $signature,
             'xml' => $doc->saveXML(),
             'qr_url' => $qr,
+            'corrects_record_id' => $correctsId,
             'status' => 'pending',
         ]);
     }

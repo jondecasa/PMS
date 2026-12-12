@@ -8,9 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Fichero TicketBAI firmado (alta o anulación) de una factura. Las altas se
- * encadenan con la firma de la anterior de la misma sociedad. Inmutable salvo
- * su estado de envío a la hacienda foral.
+ * Fichero TicketBAI de una factura: alta o anulación (firmados) o subsanación
+ * de un alta rechazada (Zuzendu, sin firma, apunta al alta en
+ * corrects_record_id). Las altas se encadenan con la firma de la anterior de
+ * la misma sociedad. Inmutable salvo su estado de envío a la hacienda foral.
  *
  * @property string $kind
  * @property string $status
