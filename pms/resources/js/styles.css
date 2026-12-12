@@ -1589,3 +1589,11 @@ dd.tone-good { color: #2e8b57 } dd.tone-warn { color: #d68910 } dd.tone-bad { co
 .demo-spaces { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px }
 .demo-spaces .card { display: grid; gap: 8px; align-content: start }
 .demo-spaces h2 { margin: 0 }
+
+/* Reserva de OTA: cambios por hacer en el canal y avisos a Booking.com */
+.ota-box { display: grid; gap: 8px }
+.ota-notice { display: grid; gap: 4px; padding: 12px; border-radius: var(--r); background: color-mix(in srgb, #c4952f 13%, var(--bg)); border: 1px solid color-mix(in srgb, #c4952f 40%, var(--bg)) }
+.ota-notice ul { margin: 2px 0 2px 18px; padding: 0 }
+.ota-notice p { margin: 0 }
+.noshow-confirm { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center }
+ul.plain { margin: 2px 0 0; padding: 0; list-style: none }

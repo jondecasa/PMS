@@ -139,6 +139,11 @@ class ChannexClient implements ChannexApi
         return $this->message($this->send('post', "bookings/{$bookingId}/messages", ['message' => ['message' => $text]])['data'] ?? []);
     }
 
+    public function reportBooking(string $bookingId, string $report, array $body = []): void
+    {
+        $this->send('post', "bookings/{$bookingId}/{$report}", $body);
+    }
+
     private function message(array $row): array
     {
         $a = $row['attributes'] ?? [];

@@ -8,6 +8,7 @@ import CardPayments from './CardPayments'
 import SesReport from './SesReport'
 import GuestEmailsBox from './GuestEmailsBox'
 import WhatsAppBox from './WhatsAppBox'
+import { NoShowButton, OtaBox } from './ChannelActions'
 import { useCan } from './useCan'
 import { t, tn } from '../i18n'
 
@@ -104,6 +105,8 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
                   <SesReport r={r} canManage={can('reservations.manage')} onDone={load} />
                 </dl>
 
+                <OtaBox r={r} canManage={can('reservations.manage')} busy={busy} act={act} error={errors.channel} onChanged={load} />
+
                 {can('reservations.manage') && r.status === 'confirmed' && !r.online_checkin_at && r.departure >= todayIso() && (
                   <div className="online-box">
                     <div className="row gap wrap">
@@ -151,6 +154,7 @@ export default function ReservationDialog({ id, onClose }: { id: string; onClose
                   </span>
                 ) : <button className="btn ghost" disabled={busy} onClick={() => setPaying(true)}>{t('Cobrar')} {eur(balance)}</button>
               )}
+              {can('reservations.manage') && <NoShowButton r={r} busy={busy} act={act} />}
               {can('reservations.manage') && r.status === 'confirmed' && (confirmCancel ? (
                 <span className="row gap">
                   <button className="btn danger" disabled={busy} onClick={() => act(`/reservations/${r.id}/cancel`, {}, true)}>{t('Confirmar cancelación')}</button>

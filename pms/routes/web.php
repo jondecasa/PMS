@@ -131,6 +131,10 @@ Route::middleware('tenant')->group(function () {
             Route::post('reservations/{reservation}/checkin', [FrontDeskController::class, 'checkIn'])->name('reservations.checkin');
             Route::post('reservations/{reservation}/checkout', [FrontDeskController::class, 'checkOut'])->name('reservations.checkout');
             Route::post('reservations/{reservation}/cancel', [FrontDeskController::class, 'cancel'])->name('reservations.cancel');
+            Route::post('reservations/{reservation}/no-show', [\App\Http\Controllers\Web\ChannelBookingController::class, 'noShow'])->middleware('throttle:20,1');
+            Route::post('reservations/{reservation}/invalid-card', [\App\Http\Controllers\Web\ChannelBookingController::class, 'invalidCard'])->middleware('throttle:20,1');
+            Route::post('reservations/{reservation}/cancel-invalid-card', [\App\Http\Controllers\Web\ChannelBookingController::class, 'cancelInvalidCard'])->middleware('throttle:20,1');
+            Route::delete('reservations/{reservation}/channel-notice', [\App\Http\Controllers\Web\ChannelBookingController::class, 'resolve']);
             Route::get('reservations/{reservation}/guests', [FrontDeskController::class, 'guests'])->name('reservations.guests');
             Route::post('reservations/{reservation}/checkin-link', [FrontDeskController::class, 'checkinLink'])->name('reservations.checkin-link');
             Route::post('reservations/{reservation}/ses-report', [FrontDeskController::class, 'resendTravellerReport'])->name('reservations.ses');
