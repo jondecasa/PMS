@@ -23,8 +23,9 @@ final class Territory
             'policy_digest' => '4Vk3uExj7tGn9DyUCPDsV9HRmK6KZfYdRiW3StOjcQA=',
             'produccion' => 'https://ticketbai.araba.eus/TicketBAI/v1',
             'pruebas' => 'https://pruebas-ticketbai.araba.eus/TicketBAI/v1',
-            'alta' => '/invoices',
-            'anulacion' => '/anulaciones',
+            'alta' => '/facturas/',
+            'anulacion' => '/anulaciones/',
+            'subsanacion' => '/facturas/subsanarmodificar',
             'qr_produccion' => 'https://ticketbai.araba.eus/tbai/qrtbai/',
             'qr_pruebas' => 'https://pruebas-ticketbai.araba.eus/tbai/qrtbai/',
         ],
@@ -35,6 +36,7 @@ final class Territory
             'pruebas' => 'https://pruesarrerak.bizkaia.eus',
             'alta' => '/N3B4000M/aurkezpena',
             'anulacion' => '/N3B4000M/aurkezpena',
+            'subsanacion' => null, // Bizkaia no tiene Zuzendu: se reenvía al LROE
             'qr_produccion' => 'https://batuz.eus/QRTBAI/',
             'qr_pruebas' => 'https://batuz.eus/QRTBAI/',
         ],
@@ -45,6 +47,7 @@ final class Territory
             'pruebas' => 'https://tbai-z.prep.gipuzkoa.eus',
             'alta' => '/sarrerak/alta',
             'anulacion' => '/sarrerak/baja',
+            'subsanacion' => '/sarrerak/zuzendu-alta',
             'qr_produccion' => 'https://tbai.egoitza.gipuzkoa.eus/qr/',
             'qr_pruebas' => 'https://tbai.prep.gipuzkoa.eus/qr/',
         ],
@@ -67,13 +70,23 @@ final class Territory
         return [$d['policy'], $d['policy_digest']];
     }
 
-    /** Servicio de envío de altas o anulaciones según el modo (pruebas / producción). */
+    /** Servicio de envío de altas, anulaciones o subsanaciones (Zuzendu) según el modo (pruebas / producción). */
     public static function endpoint(string $territory, string $kind): string
     {
         $d = self::DATA[self::check($territory)];
         $base = config('ticketbai.mode') === 'produccion' ? $d['produccion'] : $d['pruebas'];
+        $path = $d[in_array($kind, ['anulacion', 'subsanacion'], true) ? $kind : 'alta'];
+        if ($path === null) {
+            throw new InvalidArgumentException("{$territory} no tiene servicio de {$kind}.");
+        }
 
-        return $base.$d[$kind === 'anulacion' ? 'anulacion' : 'alta'];
+        return $base.$path;
+    }
+
+    /** Araba y Gipuzkoa corrigen un alta rechazada con el servicio Zuzendu; Bizkaia no. */
+    public static function hasZuzendu(string $territory): bool
+    {
+        return self::DATA[self::check($territory)]['subsanacion'] !== null;
     }
 
     public static function qrBase(string $territory): string

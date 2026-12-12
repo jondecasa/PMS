@@ -836,7 +836,13 @@ Una sociedad con domicilio fiscal en Araba, Bizkaia o Gipuzkoa factura con **Tic
 - **Firma XAdES-EPES** envuelta (RSA-SHA256, C14N), con la política de firma del territorio (`app/Modules/Invoicing/TicketBai/Territory.php`). La firma se ha verificado también con una implementación independiente (xmlseclibs).
 - **Encadenamiento:** cada alta lleva la serie, el número, la fecha y los 100 primeros caracteres de la firma de la anterior **de la misma sociedad**. En «Facturas» se comprueban todas las firmas y enlaces de cada sociedad.
 - **Identificador y QR:** `TBAI-NIF-ddmmaa-13 caracteres de la firma-CRC8`. El QR enlaza con el servicio de cotejo de la hacienda foral y se imprime con el identificador debajo y la marca TicketBAI.
-- **Envío:** en cola y en orden por sociedad, con el certificado en la conexión. Araba y Gipuzkoa reciben el fichero tal cual. Bizkaia lo recibe en el LROE (modelo 240, capítulo 1.1), comprimido con gzip y con las cabeceras `eus-bizkaia-n3-*`. Un rechazo queda anotado con el motivo en la factura. Un fallo de red se reintenta.
+- **Envío:** en cola y en orden por sociedad, con el certificado en la conexión. Araba y Gipuzkoa reciben el fichero tal cual. Bizkaia lo recibe en el LROE (capítulo 1, subcapítulo 1.1), comprimido con gzip y con las cabeceras `eus-bizkaia-n3-*`. Un rechazo queda anotado con el motivo en la factura. Un fallo de red se reintenta.
+- **Bizkaia, modelo 140 o 240:** lo decide el NIF de la sociedad. Las personas físicas (DNI o NIE) y las entidades en atribución de rentas (NIF que empieza por E, H o J) van por el modelo 140 (`Ingresos/Ingreso`), con el epígrafe del IAE en cada alta (`Renta/DetalleRenta/Epigrafe`). El resto va por el 240 (`FacturasEmitidas`). El epígrafe se pide en *Sistema fiscal* solo cuando hace falta. Sin él, el fichero queda rechazado con el motivo y no se envía.
+- **Ficheros rechazados:** en la factura, quien puede corregir facturas ve dos acciones:
+  - **Reenviar:** envía otra vez el mismo fichero, para cuando el fallo era el certificado, el servicio o un dato de la sociedad ya corregido en Configuración. En Bizkaia es la única vía, porque no tiene servicio de subsanación.
+  - **Subsanar** (Araba y Gipuzkoa): genera un `SubsanacionModificacionTicketBAI` con la acción `SUBSANAR` para el servicio Zuzendu. Sujetos y Factura se generan de nuevo con el programa actual y la misma hora de expedición. La huella es la del original y `SignatureValueFirmaFactura` son los 100 primeros caracteres de su firma. No se firma, no entra en la cadena de altas y apunta al alta que corrige.
+  - Si lo erróneo son los datos de la factura (cliente, importes), se emite una rectificativa, como pide la hacienda foral.
+- **Validado contra los XSD oficiales** (TicketBAI 1.2.2 y Zuzendu 1.2.2 de Araba): alta simplificada y subsanación.
 - **Certificado:** el .p12/.pfx de representante de la sociedad se guarda cifrado con la clave del cliente y nunca se envía al navegador. En modo simulado se puede generar un certificado de pruebas autofirmado.
 
 **Modos** (`TICKETBAI_MODE`):
@@ -847,7 +853,8 @@ Una sociedad con domicilio fiscal en Araba, Bizkaia o Gipuzkoa factura con **Tic
 **Antes de producción:**
 - Dar de alta Kaku como software garante en cada diputación y poner las licencias en `TICKETBAI_LICENSE_ARABA`, `_BIZKAIA` y `_GIPUZKOA`, el NIF del desarrollador en `TICKETBAI_DEVELOPER_NIF` y la versión en `TICKETBAI_SOFTWARE_VERSION`.
 - Probar en `pruebas` con un certificado real de cada territorio y validar los ficheros contra los XSD oficiales.
-- Bizkaia, personas físicas (modelo 140): aún no se envía. La configuración lo impide.
+- Bizkaia: probar en `pruebas` el modelo 140 (nombres de elementos y versiones de los XSD de Batuz, formato del epígrafe y datos del interesado en `eus-bizkaia-n3-data`), que no se han podido contrastar con los esquemas oficiales.
+- Zuzendu: falta la acción `MODIFICAR` (facturas recibidas con avisos) y la subsanación de anulaciones (`SubsanacionAnulacionTicketBAI`). Una anulación rechazada se reenvía.
 - Subsanación de facturas rechazadas: hoy se muestra el motivo, pero no hay reenvío corregido.
 
 ## Parte de viajeros (SES.Hospedajes)
@@ -877,5 +884,5 @@ Al hacer el check-in se envía el parte de viajeros (PV), y al reservar, la comu
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
 - Channex: probar con una cuenta real de staging (también los avisos de Booking.com: no presentado y tarjeta no válida).
 - Verifactu: probar con certificado real en el entorno de pruebas de la AEAT, declaración responsable. TPV: cobros con tarjeta apuntados en la caja (hoy solo el efectivo).
-- TicketBAI: alta como software garante, pruebas con certificados reales en cada diputación, modelo 140 de Bizkaia y subsanación de rechazos.
+- TicketBAI: alta como software garante, pruebas con certificados reales en cada diputación (incluido el modelo 140 de Bizkaia y Zuzendu), y la acción `MODIFICAR` de Zuzendu.
 - Cobros a huéspedes: probar Stripe Connect con claves reales, también los cargos con tarjeta guardada (off-session) y el token COF de Redsys en su entorno de pruebas.

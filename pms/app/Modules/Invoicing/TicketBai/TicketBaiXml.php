@@ -23,6 +23,8 @@ class TicketBaiXml
 
     public const NS_ANULACION = 'urn:ticketbai:anulacion';
 
+    public const NS_ZUZENDU = 'urn:ticketbai:zuzendu-alta';
+
     private DOMDocument $doc;
 
     public function alta(Invoice $invoice, ?TicketBaiRecord $previous, string $territory, CarbonInterface $at): DOMDocument
@@ -158,6 +160,36 @@ class TicketBaiXml
         $this->el($head, 'NumFactura', $num);
         $this->el($head, 'FechaExpedicionFactura', self::date($invoice->issue_date));
         $this->software($this->el($root, 'HuellaTBAI'), $territory);
+
+        return $this->doc;
+    }
+
+    /**
+     * Fichero de subsanación del servicio Zuzendu (Araba y Gipuzkoa) para un
+     * alta rechazada: SubsanacionModificacionTicketBAI con Accion SUBSANAR.
+     * Sujetos y Factura se generan de nuevo con los datos y el programa
+     * actuales (misma hora de expedición); HuellaTBAI es la del fichero
+     * original y SignatureValueFirmaFactura, los 100 primeros caracteres de su
+     * firma. No se firma: va con el certificado en la conexión.
+     */
+    public function subsanacion(Invoice $invoice, TicketBaiRecord $original, string $territory): DOMDocument
+    {
+        $orig = new DOMDocument;
+        $orig->loadXML($original->xml);
+        $time = $orig->getElementsByTagName('HoraExpedicionFactura')->item(0)?->textContent ?? '00:00:00';
+        $at = \Carbon\Carbon::parse($invoice->issue_date->format('Y-m-d').' '.$time, config('ticketbai.timezone'));
+        $fresh = $this->alta($invoice, null, $territory, $at);
+
+        $this->doc = new DOMDocument('1.0', 'UTF-8');
+        $root = $this->doc->createElementNS(self::NS_ZUZENDU, 'T:SubsanacionModificacionTicketBAI');
+        $this->doc->appendChild($root);
+        $head = $this->el($root, 'Cabecera');
+        $this->el($head, 'IDVersion', '1.0');
+        $this->el($head, 'Accion', 'SUBSANAR');
+        foreach (['Sujetos' => $fresh, 'Factura' => $fresh, 'HuellaTBAI' => $orig] as $name => $source) {
+            $root->appendChild($this->doc->importNode($source->getElementsByTagName($name)->item(0), true));
+        }
+        $this->el($root, 'SignatureValueFirmaFactura', substr($original->signature_value, 0, 100));
 
         return $this->doc;
     }

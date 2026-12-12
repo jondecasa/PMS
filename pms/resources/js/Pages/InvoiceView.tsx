@@ -7,8 +7,8 @@ import Req from '../components/Req'
 
 interface Line { id?: string; description: string; quantity: string; unit_price: string; amount: string; vat_rate: string; not_subject?: boolean; remaining?: string }
 interface Rec { id?: string; kind: string; sequence: number; hash: string; previous_hash: string | null; generated_at: string; status: string; aeat_csv: string | null; aeat_response?: string | null; corrects_record_id?: string | null; flags?: string | null; xml: string }
-interface TbaiRec { kind: string; sequence: number; tbai_id: string; territory: string; status: string; response_code: string | null; response: string | null; xml: string }
-interface Tbai { id: string; territory: string; qr_url: string; qr_svg: string; records: TbaiRec[]; mode: string }
+interface TbaiRec { id: string; corrects_record_id: string | null; kind: string; sequence: number; tbai_id: string; territory: string; status: string; response_code: string | null; response: string | null; xml: string }
+interface Tbai { id: string; territory: string; qr_url: string; qr_svg: string; records: TbaiRec[]; mode: string; zuzendu: boolean }
 
 interface Props {
   invoice: {
@@ -52,6 +52,13 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
   const alta = i.records.find(r => r.kind === 'alta')
   const lastRecord = i.records[i.records.length - 1]
   const canResubmit = !readonly && !tbai && mode !== 'simulated' && can('invoices.correct') && lastRecord?.status === 'rejected'
+  const lastTbai = tbai?.records[tbai.records.length - 1]
+  const tbaiRejected = !readonly && !!tbai && can('invoices.correct') && lastTbai?.status === 'rejected'
+  const tbaiAction = (action: 'resend' | 'correct') => {
+    setBusy(true)
+    router.post(`/invoices/${i.id}/ticketbai/${action}`, {}, { preserveScroll: true, onFinish: () => setBusy(false) })
+  }
+  const TBAI_KIND: Record<string, string> = { alta: t('Alta'), anulacion: t('Anulación'), subsanacion: t('Subsanación') }
   const resubmit = () => {
     setBusy(true)
     router.post(`/invoices/${i.id}/resubmit`, {}, { preserveScroll: true, onFinish: () => setBusy(false) })
@@ -215,7 +222,9 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
         {tbai.records.map(r => (
           <details key={r.sequence} className="record" open={r.status === 'rejected'}>
             <summary>
-              <b>#{r.sequence} · {r.kind === 'alta' ? t('Alta') : t('Anulación')}</b> · {AEAT[r.status] ?? r.status}{r.response_code ? ` · ${r.response_code}` : ''}
+              <b>#{r.sequence} · {TBAI_KIND[r.kind] ?? r.kind}</b> · {AEAT[r.status] ?? r.status}{r.response_code ? ` · ${r.response_code}` : ''}
+              {r.corrects_record_id && <> · {t('subsana el #:n', { n: tbai.records.find(o => o.id === r.corrects_record_id)?.sequence ?? '?' })}</>}
+              {tbai.records.some(o => o.corrects_record_id === r.id && o.status === 'accepted') && <> · {t('subsanado')}</>}
             </summary>
             <dl className="kv">
               <dt>{t('Identificador')}</dt><dd><code>{r.tbai_id}</code></dd>
@@ -225,6 +234,19 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
             <pre className="xml">{r.xml}</pre>
           </details>
         ))}
+        {tbaiRejected && lastTbai && (
+          <div className="panel-form">
+            <p className="small">
+              {t('La hacienda foral ha rechazado el último fichero. Si el motivo era el certificado, un servicio caído o un dato de la sociedad (corrígelo antes en Configuración), reenvíalo tal cual.')}
+              {tbai.zuzendu && lastTbai.kind !== 'anulacion' && <> {t('Si el fallo estaba en el contenido del fichero, subsánalo: se genera de nuevo con la misma huella y se envía al servicio de subsanación (Zuzendu).')}</>}
+              {' '}{t('Si lo erróneo son los datos de la factura (cliente, importes), emite una rectificativa.')}
+            </p>
+            <div className="row gap">
+              <button className="btn primary" disabled={busy} onClick={() => tbaiAction('resend')}>{t('Reenviar')}</button>
+              {tbai.zuzendu && lastTbai.kind !== 'anulacion' && <button className="btn ghost" disabled={busy} onClick={() => tbaiAction('correct')}>{t('Subsanar')}</button>}
+            </div>
+          </div>
+        )}
         <p className="small muted">{t('QR:')} <a href={tbai.qr_url}>{tbai.qr_url}</a></p>
       </section>}
 

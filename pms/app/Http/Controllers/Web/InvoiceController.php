@@ -140,8 +140,9 @@ class InvoiceController extends Controller
             'qr_url' => $tbaiAlta->qr_url,
             'qr_svg' => \App\Modules\Invoicing\TicketBai\Identifier::svg($tbaiAlta->qr_url),
             'records' => ($invoice->relationLoaded('tbaiRecords') ? $invoice->tbaiRecords : collect([$tbaiAlta]))
-                ->map->only('kind', 'sequence', 'tbai_id', 'territory', 'status', 'response_code', 'response', 'xml')->values(),
+                ->map->only('id', 'kind', 'sequence', 'tbai_id', 'territory', 'status', 'response_code', 'response', 'xml', 'corrects_record_id')->values(),
             'mode' => config('ticketbai.mode'),
+            'zuzendu' => \App\Modules\Invoicing\TicketBai\Territory::hasZuzendu($tbaiAlta->territory),
         ] : null;
 
         return [
@@ -226,5 +227,21 @@ class InvoiceController extends Controller
         $record = $this->invoicing->correctRejected($invoice);
 
         return back()->with('success', __('Se ha generado el registro #:n, que corrige el rechazado, y se ha enviado a la AEAT.', ['n' => $record->sequence]));
+    }
+
+    /** TicketBAI: vuelve a enviar tal cual el fichero rechazado. */
+    public function resendTicketBai(Invoice $invoice): RedirectResponse
+    {
+        $record = $this->invoicing->resendTicketBai($invoice);
+
+        return back()->with('success', __('El fichero TicketBAI #:n se ha vuelto a enviar a la hacienda foral.', ['n' => $record->sequence]));
+    }
+
+    /** TicketBAI (Araba y Gipuzkoa): subsana el alta rechazada con el servicio Zuzendu. */
+    public function correctTicketBai(Invoice $invoice): RedirectResponse
+    {
+        $record = $this->invoicing->correctTicketBai($invoice);
+
+        return back()->with('success', __('Se ha generado el fichero de subsanación #:n y se ha enviado a la hacienda foral.', ['n' => $record->sequence]));
     }
 }

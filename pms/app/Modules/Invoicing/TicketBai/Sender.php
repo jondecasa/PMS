@@ -73,16 +73,14 @@ class Sender
 
     private function bizkaia($http, string $url, TicketBaiRecord $record, LegalEntity $entity): array
     {
-        if (self::isNaturalPerson($entity->tax_id)) {
-            throw new InvoicingError(__('En Bizkaia, las personas físicas presentan el modelo 140 (LROE). Kaku por ahora solo envía el modelo 240 de sociedades.'));
-        }
+        $model = self::lroeModel($entity->tax_id);
         $year = $record->invoice->issue_date->format('Y');
         $lroe = $this->lroe($record, $entity, $year);
         $data = json_encode([
             'con' => 'LROE',
             'apa' => '1.1',
             'inte' => ['nif' => $entity->tax_id, 'nrs' => $entity->name],
-            'drs' => ['mode' => '240', 'ejer' => $year],
+            'drs' => ['mode' => $model, 'ejer' => $year],
         ]);
 
         $response = $http->withHeaders([
@@ -116,15 +114,30 @@ class Sender
             'message' => implode(' · ', array_filter([$message, ...$errors])) ?: __('Rechazado.')];
     }
 
-    /** Petición LROE 240 (facturas emitidas con software garante): alta o anulación. */
+    /**
+     * Petición LROE de Bizkaia (capítulo 1, subcapítulo 1.1: facturas con
+     * software garante), alta o anulación:
+     * - modelo 240 (sociedades): FacturasEmitidas/FacturaEmitida;
+     * - modelo 140 (personas físicas y entidades en atribución de rentas):
+     *   Ingresos/Ingreso, y en el alta el epígrafe del IAE (Renta).
+     */
     public function lroe(TicketBaiRecord $record, LegalEntity $entity, string $year): string
     {
         $alta = $record->kind === 'alta';
-        $root = $alta ? 'LROEPJ240FacturasEmitidasConSGAltaPeticion' : 'LROEPJ240FacturasEmitidasConSGAnulacionPeticion';
-        $xsd = $alta ? 'LROE_PJ_240_1_1_FacturasEmitidas_ConSG_AltaPeticion_V1_0_2.xsd' : 'LROE_PJ_240_1_1_FacturasEmitidas_ConSG_AnulacionPeticion_V1_0_0.xsd';
+        $pf = self::lroeModel($entity->tax_id) === '140';
+        if ($pf && $alta && ! preg_match('/^\d{1,7}$/', (string) $entity->tbai_epigrafe)) {
+            throw new InvoicingError(__('Falta el epígrafe del IAE de :name: en Bizkaia, el modelo 140 lo pide en cada factura. Ponlo en Configuración → Sociedades fiscales → Sistema fiscal.', ['name' => $entity->name]));
+        }
+
+        [$prefix, $root, $xsd] = match (true) {
+            $pf && $alta => ['lrpficfcsgap', 'LROEPF140IngresosConFacturaConSGAltaPeticion', 'LROE_PF_140_1_1_Ingresos_ConfacturaConSG_AltaPeticion_V1_0_2.xsd'],
+            $pf => ['lrpficfcsgan', 'LROEPF140IngresosConFacturaConSGAnulacionPeticion', 'LROE_PF_140_1_1_Ingresos_ConfacturaConSG_AnulacionPeticion_V1_0_0.xsd'],
+            $alta => ['lrpjfecsgap', 'LROEPJ240FacturasEmitidasConSGAltaPeticion', 'LROE_PJ_240_1_1_FacturasEmitidas_ConSG_AltaPeticion_V1_0_2.xsd'],
+            default => ['lrpjfecsgan', 'LROEPJ240FacturasEmitidasConSGAnulacionPeticion', 'LROE_PJ_240_1_1_FacturasEmitidas_ConSG_AnulacionPeticion_V1_0_0.xsd'],
+        };
 
         $doc = new DOMDocument('1.0', 'UTF-8');
-        $r = $doc->createElementNS(self::LROE_NS.$xsd, 'lrpjfecsgap:'.$root);
+        $r = $doc->createElementNS(self::LROE_NS.$xsd, $prefix.':'.$root);
         $doc->appendChild($r);
         $add = function ($parent, string $name, ?string $value = null) use ($doc) {
             $el = $doc->createElement($name);
@@ -135,7 +148,7 @@ class Sender
             return $parent->appendChild($el);
         };
         $head = $add($r, 'Cabecera');
-        $add($head, 'Modelo', '240');
+        $add($head, 'Modelo', $pf ? '140' : '240');
         $add($head, 'Capitulo', '1');
         $add($head, 'Subcapitulo', '1.1');
         $add($head, 'Operacion', $alta ? 'A00' : 'AN0');
@@ -144,15 +157,24 @@ class Sender
         $obligado = $add($head, 'ObligadoTributario');
         $add($obligado, 'NIF', $entity->tax_id);
         $add($obligado, 'ApellidosNombreRazonSocial', mb_substr($entity->name, 0, 120));
-        $add($add($add($r, 'FacturasEmitidas'), 'FacturaEmitida'), $alta ? 'TicketBai' : 'AnulacionTicketBai', base64_encode($record->xml));
+
+        $item = $pf ? $add($add($r, 'Ingresos'), 'Ingreso') : $add($add($r, 'FacturasEmitidas'), 'FacturaEmitida');
+        $add($item, $alta ? 'TicketBai' : 'AnulacionTicketBai', base64_encode($record->xml));
+        if ($pf && $alta) {
+            $add($add($add($item, 'Renta'), 'DetalleRenta'), 'Epigrafe', $entity->tbai_epigrafe);
+        }
 
         return $doc->saveXML();
     }
 
-    /** NIF de persona física (DNI o NIE), que en Bizkaia va por el modelo 140. */
-    public static function isNaturalPerson(?string $taxId): bool
+    /**
+     * Modelo del LROE de Bizkaia según el NIF: 140 para personas físicas (DNI
+     * o NIE) y entidades en atribución de rentas (comunidades de bienes E,
+     * comunidades de propietarios H, sociedades civiles J); 240 para el resto.
+     */
+    public static function lroeModel(?string $taxId): string
     {
-        return (bool) preg_match('/^([0-9]|[XYZKLM])/i', (string) $taxId);
+        return preg_match('/^([0-9]|[XYZKLMEHJ])/i', (string) $taxId) ? '140' : '240';
     }
 
     private static function xpath(string $xml): ?DOMXPath
