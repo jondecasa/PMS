@@ -26,7 +26,29 @@ class Chain
         return $this->append($invoice, 'anulacion');
     }
 
-    private function append(Invoice $invoice, string $kind): VerifactuRecord
+    /**
+     * Corrección de un registro rechazado por la AEAT. El rechazado no se
+     * modifica: se genera otro, encadenado al último de la sociedad, con los
+     * datos actuales de la factura y la sociedad y el indicador que toque
+     * (Descripción del servicio web, apartados 9.1.3, 9.2.2 y 9.2.3):
+     *  - alta rechazada que no existe en la AEAT → Subsanacion=S, RechazoPrevio=X;
+     *  - alta rechazada de una factura que la AEAT ya tiene → Subsanacion=S, RechazoPrevio=S;
+     *  - anulación rechazada con el alta en la AEAT → RechazoPrevio=S;
+     *  - anulación de una factura cuyo alta no llegó a la AEAT → SinRegistroPrevio=S.
+     */
+    public function appendCorrection(VerifactuRecord $rejected): VerifactuRecord
+    {
+        $invoice = $rejected->invoice;
+        $inAeat = VerifactuRecord::where('invoice_id', $invoice->id)->where('kind', 'alta')->where('status', 'accepted')->exists();
+        $flags = $rejected->kind === 'alta'
+            ? ['Subsanacion' => 'S', 'RechazoPrevio' => $inAeat ? 'S' : 'X']
+            : ($inAeat ? ['RechazoPrevio' => 'S'] : ['SinRegistroPrevio' => 'S']);
+
+        return $this->append($invoice, $rejected->kind, $flags, $rejected);
+    }
+
+    /** @param  array<string, string>  $flags */
+    private function append(Invoice $invoice, string $kind, array $flags = [], ?VerifactuRecord $corrects = null): VerifactuRecord
     {
         $entity = $invoice->legalEntity;
         if (! $entity->tax_id) {
@@ -44,7 +66,7 @@ class Chain
 
         $self = ['hash' => $hash, 'generated_at' => $generatedAt];
         $previous = RecordXml::previousData($prev);
-        $xml = $kind === 'alta' ? $this->xml->alta($invoice, $self, $previous) : $this->xml->anulacion($invoice, $self, $previous);
+        $xml = $kind === 'alta' ? $this->xml->alta($invoice, $self, $previous, $flags) : $this->xml->anulacion($invoice, $self, $previous, $flags);
 
         return VerifactuRecord::create([
             'legal_entity_id' => $entity->id,
@@ -58,6 +80,8 @@ class Chain
             'hash_input' => $input,
             'xml' => $xml,
             'status' => 'pending',
+            'corrects_record_id' => $corrects?->id,
+            'flags' => $flags ? implode(';', array_map(fn ($k, $v) => "{$k}={$v}", array_keys($flags), $flags)) : null,
         ]);
     }
 

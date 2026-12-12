@@ -58,7 +58,8 @@ class Invoice extends Model
     /** Registro de alta (el que va en el QR). */
     public function altaRecord(): HasOne
     {
-        return $this->hasOne(VerifactuRecord::class)->where('kind', 'alta');
+        // El último alta: si el primero se rechazó, el que lo corrige.
+        return $this->hasOne(VerifactuRecord::class)->where('kind', 'alta')->orderByDesc('sequence');
     }
 
     /** Ficheros TicketBAI (sociedades del País Vasco). */

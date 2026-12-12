@@ -23,8 +23,9 @@ class RecordXml
     /**
      * @param  array{hash: string, generated_at: string}  $self
      * @param  array{tax_id: string, number: string, date: string, hash: string}|null  $previous
+     * @param  array{Subsanacion?: string, RechazoPrevio?: string}  $flags  corrección de un registro rechazado
      */
-    public function alta(Invoice $invoice, array $self, ?array $previous): string
+    public function alta(Invoice $invoice, array $self, ?array $previous, array $flags = []): string
     {
         $this->doc = new DOMDocument('1.0', 'UTF-8');
         $this->doc->formatOutput = true;
@@ -37,6 +38,11 @@ class RecordXml
         $this->el($id, 'NumSerieFactura', $invoice->number);
         $this->el($id, 'FechaExpedicionFactura', Format::date($invoice->issue_date));
         $this->el($root, 'NombreRazonEmisor', $entity->name);
+        foreach (['Subsanacion', 'RechazoPrevio'] as $flag) {
+            if (isset($flags[$flag])) {
+                $this->el($root, $flag, $flags[$flag]);
+            }
+        }
         $this->el($root, 'TipoFactura', $invoice->type);
 
         if ($invoice->isRectification()) {
@@ -95,8 +101,9 @@ class RecordXml
     /**
      * @param  array{hash: string, generated_at: string}  $self
      * @param  array{tax_id: string, number: string, date: string, hash: string}|null  $previous
+     * @param  array{SinRegistroPrevio?: string, RechazoPrevio?: string}  $flags
      */
-    public function anulacion(Invoice $invoice, array $self, ?array $previous): string
+    public function anulacion(Invoice $invoice, array $self, ?array $previous, array $flags = []): string
     {
         $this->doc = new DOMDocument('1.0', 'UTF-8');
         $this->doc->formatOutput = true;
@@ -107,6 +114,11 @@ class RecordXml
         $this->el($id, 'IDEmisorFacturaAnulada', $invoice->legalEntity->tax_id);
         $this->el($id, 'NumSerieFacturaAnulada', $invoice->number);
         $this->el($id, 'FechaExpedicionFacturaAnulada', Format::date($invoice->issue_date));
+        foreach (['SinRegistroPrevio', 'RechazoPrevio'] as $flag) {
+            if (isset($flags[$flag])) {
+                $this->el($root, $flag, $flags[$flag]);
+            }
+        }
         $this->chain($root, $previous);
         $this->system($root);
         $this->el($root, 'FechaHoraHusoGenRegistro', $self['generated_at']);

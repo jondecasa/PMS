@@ -6,7 +6,7 @@ import { intlLocale, lazy, t } from '../i18n'
 import Req from '../components/Req'
 
 interface Line { description: string; quantity: string; unit_price: string; amount: string; vat_rate: string; not_subject?: boolean }
-interface Rec { kind: string; sequence: number; hash: string; previous_hash: string | null; generated_at: string; status: string; aeat_csv: string | null; aeat_response?: string | null; xml: string }
+interface Rec { id?: string; kind: string; sequence: number; hash: string; previous_hash: string | null; generated_at: string; status: string; aeat_csv: string | null; aeat_response?: string | null; corrects_record_id?: string | null; flags?: string | null; xml: string }
 interface TbaiRec { kind: string; sequence: number; tbai_id: string; territory: string; status: string; response_code: string | null; response: string | null; xml: string }
 interface Tbai { id: string; territory: string; qr_url: string; qr_svg: string; records: TbaiRec[]; mode: string }
 
@@ -41,8 +41,14 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
   const [action, setAction] = useState<'rectify' | 'void' | null>(null)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
-  const alta = i.records.find(r => r.kind === 'alta')
   const can = useCan()
+  const alta = i.records.find(r => r.kind === 'alta')
+  const lastRecord = i.records[i.records.length - 1]
+  const canResubmit = !readonly && !tbai && mode !== 'simulated' && can('invoices.correct') && lastRecord?.status === 'rejected'
+  const resubmit = () => {
+    setBusy(true)
+    router.post(`/invoices/${i.id}/resubmit`, {}, { preserveScroll: true, onFinish: () => setBusy(false) })
+  }
 
   const submit = () => {
     setBusy(true)
@@ -189,11 +195,14 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
         {mode === 'simulated' && <p className="banner warn-banner">{t('Modo simulado: los registros no se envían a la AEAT. El envío real requiere el certificado electrónico de la sociedad.')}</p>}
         {mode === 'aeat_test' && <p className="banner">{t('Entorno de pruebas de la AEAT: los registros se envían, pero no tienen efectos fiscales.')}</p>}
         {i.records.map(r => (
-          <details key={r.sequence} className="record">
+          <details key={r.sequence} className="record" open={r.status === 'rejected'}>
             <summary>
               <b>#{r.sequence} · {r.kind === 'alta' ? t('Alta') : t('Anulación')}</b> · {AEAT[r.status] ?? r.status}{r.aeat_csv ? t(' · CSV :aeat_csv', { aeat_csv: r.aeat_csv }) : ''}
+              {r.corrects_record_id && <> · {t('corrige el #:n', { n: i.records.find(o => o.id === r.corrects_record_id)?.sequence ?? '?' })}</>}
+              {i.records.some(o => o.corrects_record_id && o.corrects_record_id === r.id) && <> · {t('corregido')}</>}
             </summary>
             <dl className="kv">
+              {r.flags && <><dt>{t('Indicadores')}</dt><dd><code>{r.flags}</code></dd></>}
               <dt>{t('Huella')}</dt><dd><code>{r.hash}</code></dd>
               <dt>{t('Anterior')}</dt><dd><code>{r.previous_hash ?? t('— primer registro de la sociedad')}</code></dd>
               <dt>{t('Generado')}</dt><dd>{r.generated_at}</dd>
@@ -202,6 +211,12 @@ export default function InvoiceView({ invoice: i, qr_svg, qr_url, mode, tbai, re
             <pre className="xml">{r.xml}</pre>
           </details>
         ))}
+        {canResubmit && (
+          <div className="panel-form">
+            <p className="small">{t('La AEAT ha rechazado el último registro. Corrige lo que indica (por ejemplo, la razón social o el NIF de la sociedad en Configuración) y genera un registro nuevo que lo sustituye: el rechazado se conserva en la cadena.')}</p>
+            <button className="btn primary" disabled={busy} onClick={resubmit}>{t('Corregir y reenviar')}</button>
+          </div>
+        )}
         {alta && <p className="small muted">{t('QR:')} <a href={qr_url}>{qr_url}</a></p>}
       </section>}
     </div>

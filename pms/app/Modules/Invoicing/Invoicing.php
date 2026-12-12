@@ -273,6 +273,32 @@ class Invoicing
     }
 
     /**
+     * Corrige el último registro Verifactu de una factura si la AEAT lo ha
+     * rechazado: genera uno nuevo con los datos actuales (por ejemplo, tras
+     * corregir la razón social de la sociedad) y lo envía. El rechazado se
+     * queda como estaba, enlazado con el que lo corrige.
+     */
+    public function correctRejected(Invoice $invoice): VerifactuRecord
+    {
+        $record = DB::transaction(function () use ($invoice) {
+            $entity = LegalEntity::lockForUpdate()->findOrFail($invoice->legal_entity_id);
+            if ($entity->usesTicketBai()) {
+                throw new InvoicingError(__('La sociedad factura con TicketBAI: esta corrección es solo para Verifactu.'));
+            }
+            $last = VerifactuRecord::with('invoice.legalEntity', 'invoice.rectified')->where('invoice_id', $invoice->id)->orderByDesc('sequence')->first();
+            if (! $last || $last->status !== 'rejected') {
+                throw new InvoicingError(__('Solo se puede corregir un registro que la AEAT haya rechazado.'));
+            }
+
+            return $this->chain->appendCorrection($last);
+        });
+
+        SendRecordToAeat::dispatch($record->id);
+
+        return $record;
+    }
+
+    /**
      * Una factura deja de estar vigente (rectificada o anulada): su estancia y
      * sus cargos vuelven a estar pendientes y las fichas que cerraba se abren.
      */

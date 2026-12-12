@@ -226,6 +226,7 @@ Route::middleware('tenant')->group(function () {
         Route::post('groups/{group}/invoice', [\App\Http\Controllers\Web\GroupsController::class, 'invoice'])->middleware('can:invoices.issue');
         Route::post('invoices/{invoice}/rectify', [InvoiceController::class, 'rectify'])->middleware('can:invoices.correct')->name('invoices.rectify');
         Route::post('invoices/{invoice}/void', [InvoiceController::class, 'void'])->middleware('can:invoices.correct')->name('invoices.void');
+        Route::post('invoices/{invoice}/resubmit', [InvoiceController::class, 'resubmit'])->middleware('can:invoices.correct')->name('invoices.resubmit');
 
         // Plataforma: clientes, cobros y tarifas de Kaku (solo en la cuenta que factura la suscripción).
         Route::middleware('can:platform')->prefix('platform')->group(function () {
