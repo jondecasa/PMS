@@ -3,6 +3,9 @@
 namespace App\Tenancy;
 
 use App\Tenancy\Encryption\KeyWrapper;
+use App\Tenancy\Encryption\Kms\AwsKms;
+use App\Tenancy\Encryption\Kms\VaultTransit;
+use App\Tenancy\Encryption\KmsKeyWrapper;
 use App\Tenancy\Encryption\LocalKeyWrapper;
 use App\Tenancy\Encryption\TenantKeyring;
 use App\Tenancy\Models\Tenant;
@@ -26,12 +29,26 @@ class TenancyServiceProvider extends ServiceProvider
         $this->app->singleton(TenantStorage::class);
 
         $this->app->singleton(KeyWrapper::class, function ($app) {
+            $local = fn () => new LocalKeyWrapper(
+                config('tenancy.master_key'),
+                (string) config('app.key'),
+                $app->isProduction(),
+                config('tenancy.previous_master_keys', []),
+            );
+            // Con un KMS, la clave maestra local solo sirve para abrir lo envuelto antes del cambio.
+            $legacy = fn () => config('tenancy.master_key') || ! $app->isProduction() ? $local() : null;
+            $kms = config('tenancy.kms');
+
             return match (config('tenancy.key_wrapper')) {
-                'local' => new LocalKeyWrapper(
-                    config('tenancy.master_key'),
-                    (string) config('app.key'),
-                    $app->isProduction(),
-                ),
+                'local' => $local(),
+                'aws' => new KmsKeyWrapper(new AwsKms(
+                    (string) $kms['aws']['region'], (string) $kms['aws']['key_id'], (string) $kms['aws']['access_key'], (string) $kms['aws']['secret_key'],
+                    $kms['aws']['session_token'] ?: null, $kms['aws']['endpoint'] ?: null, (int) $kms['timeout'],
+                ), $legacy()),
+                'vault' => new KmsKeyWrapper(new VaultTransit(
+                    (string) $kms['vault']['address'], (string) $kms['vault']['token'], (string) $kms['vault']['key'],
+                    (string) $kms['vault']['mount'], $kms['vault']['namespace'] ?: null, (int) $kms['timeout'],
+                ), $legacy()),
                 default => throw new RuntimeException('Driver de claves no soportado: '.config('tenancy.key_wrapper')),
             };
         });

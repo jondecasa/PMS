@@ -33,13 +33,24 @@ class TenantController extends Controller
         return response()->json(['message' => 'Creado.', 'cell' => config('cells.id')], 201);
     }
 
-    /** El directorio activa o suspende a un cliente de esta celda. */
+    /** El directorio pregunta si un cliente está en esta celda y en qué estado (traslados). */
+    public function show(Request $request, string $id): JsonResponse
+    {
+        if (! $this->authorized($request)) {
+            return response()->json(['message' => 'No autorizado.'], 401);
+        }
+        $tenant = Tenant::whereKey($id)->first();
+
+        return $tenant ? response()->json($tenant->only('id', 'slug', 'status')) : response()->json(['message' => 'No está en esta celda.'], 404);
+    }
+
+    /** El directorio activa o suspende a un cliente de esta celda (o lo activa al terminar un traslado). */
     public function status(Request $request, string $id): JsonResponse
     {
         if (! $this->authorized($request)) {
             return response()->json(['message' => 'No autorizado.'], 401);
         }
-        $data = $request->validate(['status' => ['required', 'in:active,suspended']]);
+        $data = $request->validate(['status' => ['required', 'in:active,suspended,moving']]);
         Tenant::whereKey($id)->firstOrFail()->forceFill(['status' => $data['status']])->save();
 
         return response()->json(['message' => 'Actualizado.']);

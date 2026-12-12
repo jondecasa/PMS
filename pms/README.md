@@ -429,7 +429,7 @@ Hay cinco barreras independientes, de modo que un solo error no basta para cruza
 | 1 | Toda consulta Eloquent se filtra por el cliente activo, y sin cliente activo lanza una excepción. Crear, modificar o borrar filas de otro cliente también lanza una excepción. | `app/Tenancy/Concerns/BelongsToTenant.php` |
 | 2 | Claves foráneas compuestas `(tenant_id, id)`: la base de datos rechaza que una reserva apunte a una unidad de otro cliente, aunque sea con SQL directo. | migración `create_pms_core_tables` |
 | 3 | RLS de PostgreSQL con `FORCE`: sin la variable `app.tenant_id` no se ve ni se escribe ninguna fila. | `app/Tenancy/Database/Rls.php` |
-| 4 | Cifrado por cliente: los documentos de identidad se cifran con una clave propia de cada cliente, envuelta por una clave maestra (KMS en producción). Destruir la clave equivale a un borrado criptográfico. | `app/Tenancy/Encryption/` |
+| 4 | Cifrado por cliente: los datos sensibles se cifran con una clave propia de cada cliente, envuelta por una clave maestra (AWS KMS o Vault en producción). Destruir la clave equivale a un borrado criptográfico. | `app/Tenancy/Encryption/` |
 | 5 | Caché, ficheros, colas y logs llevan siempre el cliente. | `TenantCache`, `TenantStorage`, `TenancyServiceProvider` |
 
 Las pruebas de `tests/Feature/Tenancy/` comprueban cada barrera con dos clientes reales.
@@ -539,6 +539,8 @@ En producción el cliente se identifica por subdominio: `olivar.{CENTRAL_DOMAIN}
 | PATCH | `/api/reservations/{id}/move` | Mover fechas o unidad (planning) |
 | GET | `/directory/resolve/{slug}` | En qué celda vive un cliente |
 | POST | `/internal/tenants` | Alta de cliente en la celda (solo directorio) |
+| GET | `/internal/tenants/{id}` | Si el cliente está en la celda y en qué estado (solo directorio) |
+| PUT | `/internal/tenants/{id}/status` | Activar, suspender o bloquear para traslado (solo directorio) |
 
 ## Comandos
 
@@ -547,6 +549,8 @@ php artisan cell:register cell-eu-2 https://cell-eu-2.pms.example --region=eu-we
 php artisan cell:register cell-cadena-x https://cadena-x.pms.example --dedicated
 php artisan tenant:create "Hotel Ejemplo" --slug=hotel-ejemplo
 php artisan tenant:create "Cadena X" --cell=cell-cadena-x
+php artisan tenancy:rewrap-keys     # vuelve a envolver las claves de cliente (rotación, paso a KMS)
+php artisan tenant:export hotel-ejemplo   # traslado entre celdas: export, import, move, purge
 php artisan demo:reset              # regenera las cuentas demo con las fechas de hoy
 php artisan demo:reset olivar
 php artisan housekeeping:stayovers --now  # revisión nocturna ya, sin esperar a las 4:00
@@ -617,8 +621,46 @@ Un apunte para pruebas con PostgreSQL: un error SQL esperado deja abortada la tr
 - PostgreSQL 15+ con la extensión `btree_gist`, que impide reservas solapadas en la propia base de datos.
 - La app conecta con un rol sin `SUPERUSER` ni `BYPASSRLS`. Las migraciones usan otro rol.
 - PgBouncer en modo `session`. En modo `transaction` la variable `app.tenant_id` se mezclaría entre peticiones.
-- `TENANT_MASTER_KEY` propia, o un KMS (pendiente: driver `kms`).
+- Claves de cliente envueltas por un KMS (`TENANT_KEY_WRAPPER=aws` o `vault`) o, como mínimo, una `TENANT_MASTER_KEY` propia. Ver «Claves de cliente y KMS».
 - Cada celda tiene su propio Redis, su cola y su almacenamiento de ficheros.
+
+### Claves de cliente y KMS
+
+Cada cliente tiene su clave de datos (AES-256-GCM), guardada envuelta en `tenants.wrapped_key`. Quién la envuelve lo decide `TENANT_KEY_WRAPPER`:
+
+| Valor | Clave maestra | Configuración |
+|---|---|---|
+| `local` | En el entorno: `TENANT_MASTER_KEY` (en desarrollo, `APP_KEY`) | `TENANT_MASTER_KEY_PREVIOUS` para rotarla |
+| `aws` | AWS KMS: no sale de AWS y cada uso queda en CloudTrail | `TENANT_KMS_AWS_REGION`, `TENANT_KMS_AWS_KEY_ID` (ARN o alias de una clave simétrica), `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` y, si hay, `AWS_SESSION_TOKEN`. `TENANT_KMS_AWS_ENDPOINT` para FIPS, VPC o LocalStack |
+| `vault` | HashiCorp Vault u OpenBao, motor Transit: en cualquier nube o en servidores propios | `TENANT_KMS_VAULT_ADDR`, `TENANT_KMS_VAULT_TOKEN`, `TENANT_KMS_VAULT_KEY` (por defecto `kaku-tenants`), `TENANT_KMS_VAULT_MOUNT` y `TENANT_KMS_VAULT_NAMESPACE` |
+
+- **AWS KMS** se llama por su API JSON con firma Signature Version 4, sin el SDK. La firma está comprobada con el ejemplo de la documentación de AWS. Cada clave va con el contexto de cifrado `{"kaku_tenant": id}`, así que solo se abre pidiéndola para ese cliente. Al rol le bastan `kms:Encrypt` y `kms:Decrypt` sobre esa clave. Las credenciales por metadatos de instancia (roles de EC2 o ECS) aún no se leen: hay que pasarlas por el entorno.
+- **Vault:** el token necesita `update` en `transit/encrypt/<clave>` y `transit/decrypt/<clave>`.
+- La clave envuelta lleva delante el servicio (`kms:aws:…`, `kms:vault:…`). Las que siguen envueltas con la clave local se abren con ella mientras exista `TENANT_MASTER_KEY` (o `APP_KEY` fuera de producción), así que el cambio no corta el servicio.
+- Las claves desenvueltas solo viven en memoria, una llamada al KMS por cliente y proceso.
+- **`php artisan tenancy:rewrap-keys`** vuelve a envolver todas las claves con lo configurado ahora. Los datos no se tocan porque la clave de datos es la misma. Sirve para pasar de `local` a un KMS, rotar `TENANT_MASTER_KEY` (la vieja va a `TENANT_MASTER_KEY_PREVIOUS`) o pasar a la versión nueva de la clave en Vault. `--check` solo comprueba que todas se abren, y `--tenant=slug` actúa sobre un cliente.
+
+### Trasladar un cliente a otra celda
+
+Para vaciar una celda, pasar un cliente que crece a una dedicada o cambiarlo de región. Las dos celdas tienen que estar en la misma versión (se comprueba la última migración).
+
+```powershell
+# 1. Celda de origen: bloquea al cliente (página «Estamos trasladando tu cuenta», 503) y lo exporta cifrado
+php artisan tenant:export hotel-ejemplo            # da el fichero y una clave de traslado de un solo uso
+# 2. Celda de destino: importa (el cliente queda bloqueado allí también)
+php artisan tenant:import hotel-ejemplo-20270122-101500.kaku --key=...
+# 3. Directorio: comprueba que el destino lo tiene, lo activa allí y cambia la ruta
+php artisan tenant:move hotel-ejemplo cell-eu-2
+# 4. Celda de origen, tras comprobar que funciona: borra la copia vieja y destruye su clave
+php artisan tenant:purge hotel-ejemplo
+```
+
+- **El fichero** lleva todas las filas del cliente (las tablas con `tenant_id`), los tokens de API de sus usuarios y sus ficheros (`tenants/{id}/`). Va cifrado con AES-256-GCM, línea a línea, con la clave de traslado, que no va en el fichero: pásala por otro canal. Cada registro lleva su número y el último los cuenta, así que un fichero truncado, desordenado o manipulado no se importa.
+- **Cifrado:** viaja también la clave de datos del cliente, así que lo cifrado con ella (documentos, contraseñas de correo, certificados) se copia tal cual. En destino se envuelve con su clave maestra o su KMS. Lo cifrado con `APP_KEY` (el doble factor) viaja descifrado dentro del fichero y se cifra con la `APP_KEY` de destino.
+- **Importación:** se hace en una sola transacción. Si algo falla, no queda nada. El orden de las tablas sale de las claves foráneas obligatorias. Las opcionales (reserva y factura, rectificativas) se rellenan al final. Los usuarios reciben ids nuevos y se traducen todas sus referencias (`TenantSchema::USER_COLUMNS`). Si una migración añade otra columna con ids de usuario, el traslado se niega hasta declararla, y un test lo vigila. Al final se comparan las filas importadas con las del fichero.
+- **Lo que no viaja:** las sesiones (hay que volver a entrar) y la caché. El directorio no cambia: facturación, cuentas de Stripe Connect y Channex siguen con el cliente y los webhooks van a la celda nueva en cuanto cambia la ruta.
+- **`tenant:export --cancel`** anula un traslado empezado y desbloquea al cliente en origen. `tenant:purge` se niega si el directorio aún dirige el cliente a esa celda.
+- **API interna:** `GET /internal/tenants/{id}` (si está en la celda y en qué estado) y `PUT /internal/tenants/{id}/status`, que ahora también admite `moving`.
 
 ## Integración continua y pre-producción
 
@@ -880,8 +922,8 @@ Al hacer el check-in se envía el parte de viajeros (PV), y al reservar, la comu
 
 ## Pendiente
 
-- Driver KMS para las claves de cliente.
-- Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
+- KMS: leer credenciales de AWS por metadatos de instancia (roles de EC2 o ECS) y probar con una clave real de AWS KMS y un Vault real.
+- Traslado entre celdas: hacerlo sin bloquear al cliente (copia en caliente y sincronización final) para clientes grandes, y orquestarlo desde Plataforma.
 - Channex: probar con una cuenta real de staging (también los avisos de Booking.com: no presentado y tarjeta no válida).
 - Verifactu: probar con certificado real en el entorno de pruebas de la AEAT, declaración responsable. TPV: cobros con tarjeta apuntados en la caja (hoy solo el efectivo).
 - TicketBAI: alta como software garante, pruebas con certificados reales en cada diputación (incluido el modelo 140 de Bizkaia y Zuzendu), y la acción `MODIFICAR` de Zuzendu.
