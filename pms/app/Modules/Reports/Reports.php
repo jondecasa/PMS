@@ -109,7 +109,7 @@ class Reports
     public function cash(array $propertyIds, string $from, string $to): array
     {
         $tz = config('app.timezone');
-        $payments = Payment::with('reservation:id,code,holder_name,property_id', 'reservation.property:id,name', 'user:id,name')
+        $payments = Payment::with('reservation:id,code,holder_name,property_id', 'reservation.property:id,name', 'user:id,name', 'invoice:id,number,customer_name', 'property:id,name')
             ->whereIn('property_id', $propertyIds)
             ->where('paid_at', '>=', CarbonImmutable::parse($from, $tz)->startOfDay())
             ->where('paid_at', '<', CarbonImmutable::parse($to, $tz)->addDay()->startOfDay())
@@ -130,9 +130,10 @@ class Reports
                 'id' => $p->id,
                 'at' => $p->paid_at->toIso8601String(),
                 'reservation_id' => $p->reservation_id,
-                'code' => $p->reservation?->code,
-                'holder' => $p->reservation?->holder_name,
-                'property' => $p->reservation?->property?->name,
+                'code' => $p->reservation?->code ?? $p->invoice?->number,
+                'holder' => $p->reservation?->holder_name ?? ($p->invoice ? __('Venta TPV').($p->invoice->customer_name ? ' · '.$p->invoice->customer_name : '') : null),
+                'property' => $p->reservation?->property?->name ?? $p->property?->name,
+                'invoice_id' => $p->invoice_id,
                 'method' => $p->method,
                 'amount' => (string) $p->amount,
                 'user' => $p->user?->name,

@@ -16,7 +16,7 @@ interface Kpis { period: string | null; available: number; sold: number; occupan
 interface Occupancy { rows: Kpis[]; totals: Kpis; group: 'day' | 'month' }
 interface ChannelRow { channel: Channel; reservations: number; nights: number; revenue: string; adr: string; share: number; cancelled: number }
 interface Channels { rows: ChannelRow[]; totals: { reservations: number; nights: number; revenue: string; adr: string; cancelled: number } }
-interface Movement { id: string; at: string; reservation_id: string; code: string; holder: string; property: string; method: string; amount: string; user: string | null; note: string | null }
+interface Movement { id: string; at: string; reservation_id: string | null; invoice_id: string | null; code: string; holder: string; property: string; method: string; amount: string; user: string | null; note: string | null }
 interface Cash { movements: Movement[]; by_method: Record<string, string>; by_day: { date: string; total: string; methods: Record<string, string> }[]; total: string }
 interface InvoiceRow {
   id: string; issue_date: string; number: string; type: string; entity: string; entity_tax_id: string; property: string
@@ -279,7 +279,9 @@ function CashReport({ d, methods }: { d: Cash; methods: Record<string, string> }
               {d.movements.map(m => (
                 <tr key={m.id} className={+m.amount < 0 ? 'neg' : ''}>
                   <td className="nowrap">{d.by_day.length > 1 && <small className="muted">{fmtDay(fromIso(m.at.slice(0, 10)))} · </small>}{time(m.at)}</td>
-                  <td><button className="link-btn" onClick={() => ui.openReservation(m.reservation_id)}>{m.code}</button> {m.holder}<br /><small className="muted">{m.property}{m.note ? ` · ${m.note}` : ''}</small></td>
+                  <td>{m.reservation_id
+                    ? <button className="link-btn" onClick={() => ui.openReservation(m.reservation_id!)}>{m.code}</button>
+                    : m.invoice_id ? <a href={`/invoices/${m.invoice_id}`}>{m.code}</a> : m.code} {m.holder}<br /><small className="muted">{m.property}{m.note ? ` · ${m.note}` : ''}</small></td>
                   <td>{methods[m.method] ?? m.method}</td>
                   <td className="num">{eur(m.amount)}</td>
                   <td>{m.user ?? <span className="muted">{t('automático')}</span>}</td>

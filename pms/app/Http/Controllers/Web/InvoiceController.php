@@ -99,7 +99,8 @@ class InvoiceController extends Controller
             'lines.*.quantity' => ['required', 'numeric', 'min:0.01', 'max:9999'],
             'lines.*.unit_price' => ['required', 'numeric', 'min:0', 'max:99999'],
             'lines.*.category' => ['required', 'in:'.implode(',', array_keys(\App\Modules\Reservations\Models\Charge::CATEGORIES))],
-            'cash' => ['nullable', 'boolean'],
+            'payment_method' => ['nullable', 'in:'.implode(',', \App\Modules\Reservations\Models\Payment::MANUAL)],
+            'cash' => ['nullable', 'boolean'], // antiguo: equivale a payment_method=cash
         ], [
             'customer_name.required_if' => 'La factura completa necesita el nombre o razón social.',
             'customer_tax_id.required_if' => 'La factura completa necesita el NIF del cliente.',
@@ -113,7 +114,7 @@ class InvoiceController extends Controller
             'tax_id' => isset($data['customer_tax_id']) ? strtoupper($data['customer_tax_id']) : null,
             'address' => $data['customer_address'] ?? null,
             'country' => isset($data['customer_country']) ? strtoupper($data['customer_country']) : null,
-        ], $data['lines'], $request->user()->id, $request->boolean('cash'));
+        ], $data['lines'], $request->user()->id, $data['payment_method'] ?? ($request->boolean('cash') ? 'cash' : null));
 
         return redirect("/invoices/{$invoice->id}")->with('success', __('Factura :number emitida (:total).', ['number' => $invoice->number, 'total' => \App\Support\Money::format($invoice->total)]));
     }
@@ -216,7 +217,7 @@ class InvoiceController extends Controller
     public function void(Request $request, Invoice $invoice): RedirectResponse
     {
         $reason = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:200']])['reason'];
-        $this->invoicing->void($invoice, $reason);
+        $this->invoicing->void($invoice, $reason, $request->user()->id);
 
         return back()->with('success', __('Factura :number anulada. Se ha generado el registro de anulación.', ['number' => $invoice->number]));
     }

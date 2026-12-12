@@ -7,7 +7,7 @@ import Req from '../components/Req'
 import { confirmDialog } from '../components/confirm'
 
 interface Summary { totals: Record<string, string>; cash_in: string; cash_out: string; payments: string; expected_cash: string }
-interface PaymentRow { id: string; amount: string; method: string; paid_at: string; holder: string | null; unit: string | null; reservation_id: string | null; user: string | null; note: string | null }
+interface PaymentRow { id: string; amount: string; method: string; paid_at: string; holder: string | null; unit: string | null; reservation_id: string | null; invoice_id: string | null; invoice_number: string | null; user: string | null; note: string | null }
 interface MovementRow { id: string; amount: string; concept: string; at: string; user: string | null }
 interface Shift {
   id: string; property: string | null; property_id: string; user: string | null; closer: string | null
@@ -151,7 +151,8 @@ function PaymentsTable({ rows, methods }: { rows: PaymentRow[]; methods: Record<
         {rows.map(r => (
           <tr key={r.id}>
             <td>{time(r.paid_at)}</td>
-            <td>{r.reservation_id && ui ? <a href="#" onClick={e => { e.preventDefault(); ui.openReservation(r.reservation_id!) }}>{r.holder}</a> : r.holder}{r.unit ? <small className="muted"> · {r.unit}</small> : null}</td>
+            <td>{r.reservation_id && ui ? <a href="#" onClick={e => { e.preventDefault(); ui.openReservation(r.reservation_id!) }}>{r.holder}</a> : r.holder}{r.unit ? <small className="muted"> · {r.unit}</small> : null}
+              {r.invoice_id && <small className="muted"> · <a href={`/invoices/${r.invoice_id}`}>{r.invoice_number}</a></small>}</td>
             <td>{methods[r.method] ?? r.method}</td>
             <td className="num">{eur(r.amount)}</td>
           </tr>

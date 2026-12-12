@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Cash\Models\CashMovement;
+use App\Modules\Cash\CashDrawer;
+use App\Modules\Cash\Models\CashShift;
+use App\Modules\Reports\Reports;
+use App\Modules\Reservations\Models\Payment;
 use App\Modules\Invoicing\Invoicing;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Invoicing\Models\VerifactuRecord;
@@ -97,12 +100,79 @@ class SalesAndPartialRectificationTest extends TestCase
         $this->as(fn () => $this->assertSame(0, Invoice::count()));
 
         $this->actingAs($this->a['user'])->post($this->url('/cash/open'), ['property_id' => $this->a['property']->id, 'opening_float' => 100]);
-        $this->sale(['cash' => true])->assertRedirect();
+        $this->sale(['cash' => true])->assertRedirect(); // el campo antiguo sigue valiendo
         $this->as(function () {
-            $m = CashMovement::first();
-            $this->assertSame('15.70', (string) $m->amount);
-            $this->assertSame('Factura '.Invoice::first()->number, $m->concept);
+            $p = Payment::firstOrFail();
+            $this->assertSame(['15.70', 'cash', Invoice::first()->id, null], [(string) $p->amount, $p->method, $p->invoice_id, $p->reservation_id]);
+            $this->assertSame('Factura '.Invoice::first()->number, $p->note);
+            $shift = CashShift::firstOrFail();
+            $this->assertSame($shift->id, $p->cash_shift_id);
+            $this->assertSame('115.70', app(CashDrawer::class)->summary($shift)['expected_cash']); // fondo + venta
         });
+    }
+
+    public function test_cobro_con_tarjeta_en_el_tpv_va_al_turno_y_al_informe_de_caja(): void
+    {
+        // Sin caja abierta: se apunta igual, sin turno.
+        $this->sale(['payment_method' => 'card'])->assertRedirect();
+        $this->as(fn () => $this->assertSame(['card', null], [Payment::first()->method, Payment::first()->cash_shift_id]));
+
+        // Con caja abierta: en el turno, y cuenta para cotejar el datáfono (no para el efectivo).
+        $this->actingAs($this->a['user'])->post($this->url('/cash/open'), ['property_id' => $this->a['property']->id, 'opening_float' => 50]);
+        $this->sale(['payment_method' => 'card'])->assertRedirect();
+        $this->sale(['payment_method' => 'cash'])->assertRedirect();
+        $this->sale(['payment_method' => 'bizum'])->assertSessionHasErrors('payment_method');
+        $this->sale()->assertRedirect(); // sin apuntar cobro
+        $this->as(function () {
+            $this->assertSame(4, Invoice::count());
+            $this->assertSame(3, Payment::count());
+            $sum = app(CashDrawer::class)->summary(CashShift::firstOrFail());
+            $this->assertSame(['card' => '15.70', 'cash' => '15.70'], collect($sum['totals'])->sortKeys()->all());
+            $this->assertSame('65.70', $sum['expected_cash']);
+
+            $report = app(Reports::class)->cash([$this->a['property']->id], now()->toDateString(), now()->toDateString());
+            $this->assertSame('31.40', $report['by_method']['card']);
+            $sale = collect($report['movements'])->firstWhere('method', 'card');
+            $this->assertNull($sale['reservation_id']);
+            $this->assertSame(Invoice::orderBy('number')->first()->number, $sale['code']);
+            $this->assertSame('Venta TPV', $sale['holder']);
+            $this->assertSame($this->a['property']->name, $sale['property']);
+        });
+
+        // La caja muestra la venta con su factura.
+        $this->get($this->url('/cash'))->assertInertia(fn (Assert $p) => $p->where('open.0.payments.0.invoice_number', fn ($n) => str_starts_with((string) $n, 'S'))
+            ->where('open.0.payments.0.holder', 'Venta TPV'));
+    }
+
+    public function test_anular_una_venta_cobrada_la_devuelve_con_la_misma_forma_de_cobro(): void
+    {
+        $this->actingAs($this->a['user'])->post($this->url('/cash/open'), ['property_id' => $this->a['property']->id, 'opening_float' => 50]);
+        $this->sale(['payment_method' => 'cash'])->assertRedirect();
+        $this->sale(['payment_method' => 'card'])->assertRedirect();
+        [$cashSale, $cardSale] = $this->as(fn () => Invoice::orderBy('number')->get()->all());
+
+        $this->post($this->url("/invoices/{$cardSale->id}/void"), ['reason' => 'Cobrada dos veces'])->assertSessionHas('success');
+        $this->post($this->url("/invoices/{$cashSale->id}/void"), ['reason' => 'Emitida por error'])->assertSessionHas('success');
+
+        $this->as(function () use ($cardSale, $cashSale) {
+            $refund = Payment::where('invoice_id', $cardSale->id)->where('amount', '<', 0)->firstOrFail();
+            $this->assertSame(['-15.70', 'card'], [(string) $refund->amount, $refund->method]);
+            $this->assertSame('-15.70', (string) Payment::where('invoice_id', $cashSale->id)->where('amount', '<', 0)->value('amount'));
+            $sum = app(CashDrawer::class)->summary(CashShift::firstOrFail());
+            $this->assertSame('50.00', $sum['expected_cash']);
+            $this->assertSame(['card' => '0.00', 'cash' => '0.00'], collect($sum['totals'])->sortKeys()->all());
+        });
+    }
+
+    public function test_anular_una_venta_en_efectivo_sin_caja_abierta_no_se_puede(): void
+    {
+        $this->actingAs($this->a['user'])->post($this->url('/cash/open'), ['property_id' => $this->a['property']->id, 'opening_float' => 0]);
+        $this->sale(['payment_method' => 'cash'])->assertRedirect();
+        $this->as(fn () => CashShift::firstOrFail()->forceFill(['closed_at' => now(), 'counted_cash' => '15.70'])->save());
+        $invoice = $this->as(fn () => Invoice::firstOrFail());
+
+        $this->post($this->url("/invoices/{$invoice->id}/void"), ['reason' => 'Emitida por error'])->assertSessionHas('error');
+        $this->as(fn () => $this->assertSame('issued', $invoice->fresh()->status));
     }
 
     public function test_rectificativa_parcial_y_despues_total_por_lo_que_queda(): void

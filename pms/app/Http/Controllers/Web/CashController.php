@@ -149,10 +149,12 @@ class CashController extends Controller
 
         return $base + [
             'summary' => $summary,
-            'payments' => $s->payments()->with('reservation:id,holder_name,unit_id', 'reservation.unit:id,name', 'user:id,name')->orderBy('paid_at')->get()
+            'payments' => $s->payments()->with('reservation:id,holder_name,unit_id', 'reservation.unit:id,name', 'user:id,name', 'invoice:id,number,customer_name')->orderBy('paid_at')->get()
                 ->map(fn ($p) => [
                     'id' => $p->id, 'amount' => (string) $p->amount, 'method' => $p->method, 'paid_at' => $p->paid_at->toIso8601String(),
-                    'holder' => $p->reservation?->holder_name, 'unit' => $p->reservation?->unit?->name, 'reservation_id' => $p->reservation_id,
+                    'holder' => $p->reservation?->holder_name ?? ($p->invoice ? __('Venta TPV').($p->invoice->customer_name ? ' · '.$p->invoice->customer_name : '') : null),
+                    'unit' => $p->reservation?->unit?->name, 'reservation_id' => $p->reservation_id,
+                    'invoice_id' => $p->invoice_id, 'invoice_number' => $p->invoice?->number,
                     'user' => $p->user?->name, 'note' => $p->note,
                 ])->values(),
             'movements' => $s->movements()->with('user:id,name')->orderBy('created_at')->get()
