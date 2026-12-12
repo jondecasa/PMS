@@ -317,7 +317,7 @@ interface PUnit {
   maintenance_since: string | null; housekeeping_status: string; upcoming_count: number; photos: Photo[]
 }
 interface Prop { id: string; name: string; type: string; legal_entity_id: string | null; ses_establishment_code: string | null; address: string | null; city: string | null; province: string | null; postal_code: string | null; latitude: string | null; longitude: string | null; description: string | null; invoice_prefix: string | null; auto_inspect_stayovers: boolean; faucets_idle_days: number; units: PUnit[] }
-interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[]; locale: string | null; two_factor: boolean; two_factor_required: boolean }
+interface User { id: number; name: string; email: string; role: string; all_properties: boolean; property_ids: string[]; locale: string | null; two_factor: boolean; two_factor_required: boolean; invited_at?: string | null; invitation_expired?: boolean }
 
 interface Role { label: string; description: string }
 
@@ -878,15 +878,22 @@ function Team({ users, properties, roles, permissions, permission_labels }: Prop
         <tbody>
           {users.map(u => (
             <tr key={u.id}>
-              <td>{u.name}</td><td>{u.email}</td><td>{roles[u.role]?.label ?? u.role}</td>
+              <td>{u.name}{u.invited_at && <><br /><span className={`tag ${u.invitation_expired ? 'warn' : ''}`}>{u.invitation_expired ? t('Invitación caducada') : t('Invitación pendiente')}</span></>}</td><td>{u.email}</td><td>{roles[u.role]?.label ?? u.role}</td>
               <td>{u.all_properties ? <b>{t('Todos')}</b> : names(u.property_ids) || <span className="err">{t('Ninguno')}</span>}</td>
               <td>{u.two_factor ? <span className="tag">{t('Activado')}</span> : u.two_factor_required ? <span className="tag warn">{t('Exigido, sin activar')}</span> : <span className="muted">{t('No')}</span>}</td>
-              <td className="num"><button className="btn sm ghost" onClick={() => setEditing(u)}>{t('Editar')}</button></td>
+              <td className="num">
+                {u.invited_at && <>
+                  <button className="btn sm ghost" onClick={() => router.post(`/settings/team/${u.id}/invitation`, {}, { preserveScroll: true })}>{t('Reenviar invitación')}</button>{' '}
+                  <button className="btn sm ghost" onClick={() => confirmThen(t('¿Cancelar la invitación a :email? Se borra su usuario; podrás invitarle de nuevo.', { email: u.email }), { title: t('Cancelar la invitación'), confirm: t('Cancelar la invitación'), danger: true },
+                    () => router.delete(`/settings/team/${u.id}/invitation`, { preserveScroll: true }))}>{t('Cancelar invitación')}</button>{' '}
+                </>}
+                <button className="btn sm ghost" onClick={() => setEditing(u)}>{t('Editar')}</button>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <button className="btn primary" onClick={() => setEditing('new')}>{t('Nuevo usuario')}</button>
+      <button className="btn primary" onClick={() => setEditing('new')}>{t('Invitar a alguien')}</button>
       {editing && <UserForm u={editing === 'new' ? null : editing} properties={properties} roles={roles} permissions={permissions} labels={permission_labels} onDone={() => setEditing(null)} />}
     </section>
   )
@@ -901,6 +908,8 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
   })
   const isOwner = f.data.role === 'propietario'
   const me = usePage<Shared>().props.auth.user?.id
+  // Alta: por email (elige su contraseña) o con una contraseña puesta ahora.
+  const [withPassword, setWithPassword] = useState(false)
   const toggle = (id: string) =>
     f.setData('property_ids', f.data.property_ids.includes(id) ? f.data.property_ids.filter(x => x !== id) : [...f.data.property_ids, id])
   const submit = (e: React.FormEvent) => {
@@ -910,7 +919,8 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
   }
   return (
     <form className="panel-form" onSubmit={submit}>
-      <h3>{u ? t('Accesos de :name', { name: u.name }) : t('Nuevo usuario')}</h3>
+      <h3>{u ? t('Accesos de :name', { name: u.name }) : t('Invitar a alguien')}</h3>
+      {!u && <p className="small muted">{withPassword ? t('Se crea ya con la contraseña que pongas: dásela tú por un medio seguro.') : t('Le llegará un email con un enlace para elegir su contraseña (caduca en 7 días).')}</p>}
       <div className="grid2">
         <label><Req>{t('Nombre')}</Req><input value={f.data.name} onChange={e => f.setData('name', e.target.value)} autoFocus /><Err m={f.errors.name} /></label>
         <label><Req>{t('Email')}</Req><input type="email" value={f.data.email} onChange={e => f.setData('email', e.target.value)} /><Err m={f.errors.email} /></label>
@@ -925,10 +935,20 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
             {Object.entries(LOCALES).map(([k, label]) => <option key={k} value={k} lang={k}>{label}</option>)}
           </select>
         </label>
-        <label><Req when={!u}>{u ? t('Nueva contraseña (opcional)') : t('Contraseña inicial')}</Req>
-          <input type="password" autoComplete="new-password" value={f.data.password} onChange={e => f.setData('password', e.target.value)} placeholder={t('Mínimo 10 caracteres')} />
-          <Err m={f.errors.password} />
-        </label>
+        {u ? (
+          <label>{t('Nueva contraseña (opcional)')}
+            <input type="password" autoComplete="new-password" value={f.data.password} onChange={e => f.setData('password', e.target.value)} placeholder={t('Mínimo 10 caracteres')} />
+            <Err m={f.errors.password} />
+          </label>
+        ) : (
+          <div className="stack">
+            <label className="check"><input type="checkbox" checked={withPassword} onChange={e => { setWithPassword(e.target.checked); if (!e.target.checked) f.setData('password', '') }} /> {t('Poner yo la contraseña en lugar de enviar la invitación')}</label>
+            {withPassword && <label><Req>{t('Contraseña inicial')}</Req>
+              <input type="password" autoComplete="new-password" value={f.data.password} onChange={e => f.setData('password', e.target.value)} placeholder={t('Mínimo 10 caracteres')} />
+              <Err m={f.errors.password} />
+            </label>}
+          </div>
+        )}
       </div>
       <div className="role-box">
         <p className="role-help"><b>{roles[f.data.role]?.label}:</b> {roles[f.data.role]?.description}</p>
@@ -959,7 +979,7 @@ function UserForm({ u, properties, roles, permissions, labels, onDone }: {
         )}
       </fieldset>
       <div className="row gap">
-        <button className="btn primary" disabled={f.processing}>{t('Guardar')}</button>
+        <button className="btn primary" disabled={f.processing || (!u && withPassword && f.data.password.length < 10)}>{u ? t('Guardar') : withPassword ? t('Crear usuario') : t('Enviar invitación')}</button>
         <button type="button" className="btn ghost" onClick={onDone}>{t('Cancelar')}</button>
       </div>
     </form>
