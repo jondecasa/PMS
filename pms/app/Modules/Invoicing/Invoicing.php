@@ -317,14 +317,16 @@ class Invoicing
     /**
      * Venta sin reserva (TPV): bar, tienda, un servicio a quien no se aloja...
      * Las líneas llegan con su categoría de cargo, que marca el IVA, y su
-     * precio con IVA incluido. Si se cobra en efectivo y quien la emite tiene
-     * la caja abierta en el alojamiento, se apunta como entrada en su turno.
+     * precio con IVA incluido. Con forma de cobro (efectivo, datáfono,
+     * transferencia u otro), el cobro queda apuntado con la factura y, si
+     * quien la emite tiene la caja abierta en el alojamiento, en su turno. En
+     * efectivo la caja abierta es obligatoria.
      *
      * @param  'F1'|'F2'  $type
      * @param  array{name?: ?string, tax_id?: ?string, address?: ?string, country?: ?string}  $customer
      * @param  array<int, array{description: string, quantity: string|float, unit_price: string|float, category: string, product_id?: ?string}>  $items
      */
-    public function issueSale(\App\Modules\Properties\Models\Property $property, string $type, array $customer, array $items, ?int $userId, bool $cash = false): Invoice
+    public function issueSale(\App\Modules\Properties\Models\Property $property, string $type, array $customer, array $items, ?int $userId, ?string $method = null): Invoice
     {
         $entity = $property->legalEntity ?? throw new InvoicingError(__('El alojamiento no tiene sociedad fiscal asignada.'));
         $lines = array_map(function ($it) {
@@ -342,19 +344,20 @@ class Invoicing
         }, $items);
         $this->assertInvoiceable($lines, $type, $customer);
 
-        $shift = null;
-        if ($cash) {
-            $shift = $userId ? app(\App\Modules\Cash\CashDrawer::class)->current($userId, $property->id) : null;
-            if (! $shift) {
-                throw new InvoicingError(__('Para apuntar el cobro en efectivo, abre tu caja en :property (menú «Caja»).', ['property' => $property->name]));
-            }
+        if ($method !== null && ! in_array($method, \App\Modules\Reservations\Models\Payment::MANUAL, true)) {
+            throw new InvoicingError(__('Forma de cobro no válida.'));
         }
+        $shift = $method ? $this->saleShift($property->id, $property->name, $userId, $method) : null;
 
-        $invoice = DB::transaction(function () use ($entity, $property, $type, $customer, $lines, $userId, $shift) {
+        $invoice = DB::transaction(function () use ($entity, $property, $type, $customer, $lines, $userId, $shift, $method) {
             $locked = LegalEntity::lockForUpdate()->findOrFail($entity->id);
             $invoice = $this->create($locked, null, $type, $customer, "Venta en {$property->name}", $lines, $userId, propertyId: $property->id);
-            if ($shift) {
-                app(\App\Modules\Cash\CashDrawer::class)->movement($shift, (string) $invoice->total, "Factura {$invoice->number}", $userId);
+            if ($method && bccomp((string) $invoice->total, '0', 2) !== 0) {
+                \App\Modules\Reservations\Models\Payment::create([
+                    'property_id' => $property->id, 'invoice_id' => $invoice->id, 'amount' => (string) $invoice->total,
+                    'method' => $method, 'user_id' => $userId, 'cash_shift_id' => $shift?->id,
+                    'note' => "Factura {$invoice->number}", 'paid_at' => now(),
+                ]);
             }
 
             return $invoice;
@@ -369,9 +372,19 @@ class Invoicing
      * Anulación: solo para facturas emitidas por error (duplicadas, a quien no
      * era...). Genera un registro de anulación encadenado.
      */
-    public function void(Invoice $invoice, string $reason): VerifactuRecord|\App\Modules\Invoicing\Models\TicketBaiRecord
+    public function void(Invoice $invoice, string $reason, ?int $userId = null): VerifactuRecord|\App\Modules\Invoicing\Models\TicketBaiRecord
     {
-        $record = DB::transaction(function () use ($invoice, $reason) {
+        // Venta del TPV cobrada: se devuelve con la misma forma de cobro (y el efectivo, desde la caja de quien anula).
+        $salePayments = \App\Modules\Reservations\Models\Payment::where('invoice_id', $invoice->id)->get();
+        $refunds = [];
+        foreach ($salePayments->groupBy('method') as $method => $rows) {
+            $amount = number_format($rows->sum(fn ($p) => (float) $p->amount), 2, '.', '');
+            if (bccomp($amount, '0', 2) === 1) {
+                $refunds[] = [$method, $amount, $this->saleShift($invoice->property_id, $invoice->property?->name ?? '', $userId, $method)];
+            }
+        }
+
+        $record = DB::transaction(function () use ($invoice, $reason, $refunds, $userId) {
             LegalEntity::lockForUpdate()->findOrFail($invoice->legal_entity_id);
             $inv = Invoice::with('legalEntity')->lockForUpdate()->findOrFail($invoice->id);
             if ($inv->status !== 'issued') {
@@ -384,6 +397,12 @@ class Invoicing
             $record = $inv->legalEntity->usesTicketBai() ? $this->tbai->appendAnulacion($inv) : $this->chain->appendAnulacion($inv);
             $inv->update(['status' => 'voided', 'voided_at' => now(), 'void_reason' => $reason]);
             $this->release($inv);
+            foreach ($refunds as [$method, $amount, $shift]) {
+                \App\Modules\Reservations\Models\Payment::create([
+                    'property_id' => $inv->property_id, 'invoice_id' => $inv->id, 'amount' => '-'.$amount, 'method' => $method,
+                    'user_id' => $userId, 'cash_shift_id' => $shift?->id, 'note' => "Anulación de la factura {$inv->number}", 'paid_at' => now(),
+                ]);
+            }
 
             return $record;
         });
@@ -465,6 +484,22 @@ class Invoicing
         }
 
         return $last;
+    }
+
+    /**
+     * Turno de caja al que va un cobro (o devolución) de una venta del TPV: la
+     * caja abierta de quien lo hace en el alojamiento. En efectivo es
+     * obligatoria; con tarjeta, transferencia u otro, si no la tiene abierta
+     * el cobro se apunta igual, sin turno.
+     */
+    private function saleShift(string $propertyId, string $propertyName, ?int $userId, string $method): ?\App\Modules\Cash\Models\CashShift
+    {
+        $shift = $userId ? app(\App\Modules\Cash\CashDrawer::class)->current($userId, $propertyId) : null;
+        if (! $shift && $method === 'cash') {
+            throw new InvoicingError(__('Para apuntar el cobro en efectivo, abre tu caja en :property (menú «Caja»).', ['property' => $propertyName]));
+        }
+
+        return $shift;
     }
 
     /**

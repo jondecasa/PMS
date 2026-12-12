@@ -24,7 +24,7 @@ export default function InvoiceNew({ properties, selected, categories, limit }: 
   const [items, setItems] = useState<Item[]>([blank()])
   const [type, setType] = useState<'F2' | 'F1'>('F2')
   const [customer, setCustomer] = useState({ customer_name: '', customer_tax_id: '', customer_address: '', customer_country: 'ES' })
-  const [cash, setCash] = useState(false)
+  const [method, setMethod] = useState<'' | 'cash' | 'card' | 'transfer' | 'other'>('')
   const [busy, setBusy] = useState(false)
   const prop = properties.find(p => p.id === propertyId)
 
@@ -45,7 +45,7 @@ export default function InvoiceNew({ properties, selected, categories, limit }: 
     e.preventDefault()
     setBusy(true)
     router.post('/invoices', {
-      property_id: propertyId, type, lines: items, cash: cash && !!prop?.cash_open,
+      property_id: propertyId, type, lines: items, payment_method: method === 'cash' && !prop?.cash_open ? null : method || null,
       ...(type === 'F1' ? customer : {}),
     }, { onFinish: () => setBusy(false) })
   }
@@ -62,7 +62,7 @@ export default function InvoiceNew({ properties, selected, categories, limit }: 
 
         {properties.length > 1 && (
           <label><Req>{t('Alojamiento')}</Req>
-            <select value={propertyId} onChange={e => { setPropertyId(e.target.value); setCash(false) }}>
+            <select value={propertyId} onChange={e => { setPropertyId(e.target.value); if (method === 'cash') setMethod('') }}>
               {properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
@@ -113,9 +113,24 @@ export default function InvoiceNew({ properties, selected, categories, limit }: 
           </div>
         )}
 
-        {prop?.cash_open
-          ? <label className="check"><input type="checkbox" checked={cash} onChange={e => setCash(e.target.checked)} /> {t('Cobrado en efectivo: apuntarlo en mi caja')}</label>
-          : <p className="small muted">{t('Si lo cobras en efectivo, abre tu caja en este alojamiento para que el cobro quede apuntado en tu turno.')}</p>}
+        <fieldset className="stack">
+          <legend>{t('Cobro')}</legend>
+          <div className="seg" role="radiogroup">
+            {([['', t('Sin apuntar')], ['cash', t('Efectivo')], ['card', t('Tarjeta (datáfono)')], ['transfer', t('Transferencia')], ['other', t('Otro')]] as const).map(([k, label]) => (
+              <button type="button" key={k} role="radio" aria-checked={method === k} disabled={k === 'cash' && !prop?.cash_open}
+                className={`btn ghost ${method === k ? 'on' : ''}`} onClick={() => setMethod(k)}>{label}</button>
+            ))}
+          </div>
+          <p className="small muted">
+            {method === ''
+              ? t('El cobro no se apunta: la factura queda emitida sin más.')
+              : prop?.cash_open
+                ? t('Se apunta en tu caja abierta en este alojamiento y en el informe de caja.')
+                : t('No tienes la caja abierta aquí: el cobro va al informe de caja, pero no a ningún turno.')}
+            {!prop?.cash_open && <> {t('Para cobrar en efectivo, abre tu caja en este alojamiento.')}</>}
+          </p>
+          {errors.payment_method && <small className="err">{errors.payment_method}</small>}
+        </fieldset>
 
         <div className="row gap">
           <button className="btn primary" disabled={busy || !valid}>{t('Emitir factura de :total', { total: eur(total) })}</button>

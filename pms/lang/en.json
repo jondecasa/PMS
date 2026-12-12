@@ -2812,8 +2812,6 @@
     "Añadir línea": "Add line",
     "Simplificada (sin datos del cliente)": "Simplified (no customer details)",
     "Completa (con NIF del cliente)": "Full (with customer tax ID)",
-    "Cobrado en efectivo: apuntarlo en mi caja": "Paid in cash: record it in my till",
-    "Si lo cobras en efectivo, abre tu caja en este alojamiento para que el cobro quede apuntado en tu turno.": "If you are paid in cash, open your till at this property so the payment is recorded in your shift.",
     "Nueva factura (venta sin reserva)": "New invoice (sale without booking)",
     "No hay facturas. Se emiten desde la ficha de una reserva («Facturar») o, para ventas sin reserva, con «Nueva factura».": "No invoices. They are issued from a booking (\"Invoice\") or, for sales without a booking, with \"New invoice\".",
     "Total: todo lo que queda": "Full: everything left",
@@ -2946,5 +2944,12 @@
     "Falta el epígrafe del IAE de :name: en Bizkaia, el modelo 140 lo pide en cada factura. Ponlo en Configuración → Sociedades fiscales → Sistema fiscal.": "The IAE activity code of :name is missing: in Bizkaia, form 140 requires it on every invoice. Set it in Settings → Companies → Tax system.",
     "En Bizkaia no hay servicio de subsanación: reenvía el fichero.": "Bizkaia has no correction service: resend the file.",
     "Estamos trasladando tu cuenta": "We are moving your account",
-    "Estamos pasando esta cuenta a otro servidor. Tardará unos minutos y no se pierde nada. Vuelve a entrar en un rato.": "We are moving this account to another server. It takes a few minutes and nothing is lost. Please come back shortly."
+    "Estamos pasando esta cuenta a otro servidor. Tardará unos minutos y no se pierde nada. Vuelve a entrar en un rato.": "We are moving this account to another server. It takes a few minutes and nothing is lost. Please come back shortly.",
+    "Sin apuntar": "Not recorded",
+    "El cobro no se apunta: la factura queda emitida sin más.": "The payment is not recorded: the invoice is simply issued.",
+    "Se apunta en tu caja abierta en este alojamiento y en el informe de caja.": "It is recorded in your open cash drawer at this property and in the cash report.",
+    "No tienes la caja abierta aquí: el cobro va al informe de caja, pero no a ningún turno.": "Your cash drawer is not open here: the payment goes to the cash report, but not to any shift.",
+    "Para cobrar en efectivo, abre tu caja en este alojamiento.": "To take cash, open your cash drawer at this property.",
+    "Venta TPV": "POS sale",
+    "Forma de cobro no válida.": "Invalid payment method."
 }
