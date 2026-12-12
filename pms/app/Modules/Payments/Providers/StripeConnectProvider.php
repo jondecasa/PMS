@@ -50,7 +50,11 @@ class StripeConnectProvider implements GuestPaymentProvider, StripeConnectOnboar
 
     public function start(GuestPayment $p, PaymentAccount $a, array $urls): array
     {
-        $session = $this->stripe->checkout->sessions->create([
+        $save = $p->save_card ? [
+            // Tarjeta guardada en la cuenta del hotel para cargos posteriores sin el huésped.
+            'customer_creation' => 'always',
+        ] : [];
+        $session = $this->stripe->checkout->sessions->create($save + [
             'mode' => 'payment',
             'locale' => 'es',
             'line_items' => [[
@@ -59,6 +63,7 @@ class StripeConnectProvider implements GuestPaymentProvider, StripeConnectOnboar
             ]],
             'payment_intent_data' => [
                 'capture_method' => $p->kind === 'preauth' ? 'manual' : 'automatic',
+                ...($p->save_card ? ['setup_future_usage' => 'off_session'] : []),
                 'metadata' => ['guest_payment_id' => $p->id, 'tenant_id' => $p->tenant_id],
             ],
             'metadata' => ['guest_payment_id' => $p->id, 'tenant_id' => $p->tenant_id],
@@ -75,15 +80,54 @@ class StripeConnectProvider implements GuestPaymentProvider, StripeConnectOnboar
             return ['status' => 'invalid'];
         }
         // Nunca se fía de la URL de vuelta: se consulta a Stripe.
-        $s = $this->stripe->checkout->sessions->retrieve($p->checkout_ref, ['expand' => ['payment_intent']], ['stripe_account' => $a->stripe_account_id]);
+        $s = $this->stripe->checkout->sessions->retrieve($p->checkout_ref, ['expand' => ['payment_intent.payment_method']], ['stripe_account' => $a->stripe_account_id]);
         $pi = $s->payment_intent;
 
-        return match (true) {
+        $result = match (true) {
             $pi && $pi->status === 'requires_capture' => ['status' => 'authorized', 'provider_ref' => $pi->id],
             $s->payment_status === 'paid' => ['status' => 'paid', 'provider_ref' => $pi?->id],
             $s->status === 'expired' => ['status' => 'failed', 'failure' => 'La sesión de pago caducó.'],
             default => ['status' => 'pending'],
         };
+        $pm = $pi?->payment_method;
+        $customer = $s->customer ?? $pi?->customer;
+        if ($p->save_card && in_array($result['status'], ['paid', 'authorized'], true) && is_object($pm) && $customer) {
+            $result['card'] = [
+                'brand' => $pm->card->brand ?? null,
+                'last4' => $pm->card->last4 ?? null,
+                'exp_month' => isset($pm->card->exp_month) ? (int) $pm->card->exp_month : null,
+                'exp_year' => isset($pm->card->exp_year) ? (int) $pm->card->exp_year : null,
+                'reference' => ['customer' => is_object($customer) ? $customer->id : (string) $customer, 'payment_method' => $pm->id],
+            ];
+        }
+
+        return $result;
+    }
+
+    public function chargeSaved(GuestPayment $p, PaymentAccount $a, array $reference): array
+    {
+        try {
+            $pi = $this->stripe->paymentIntents->create([
+                'amount' => RedsysProvider::cents($p->amount),
+                'currency' => 'eur',
+                'customer' => $reference['customer'] ?? null,
+                'payment_method' => $reference['payment_method'] ?? null,
+                'off_session' => true,
+                'confirm' => true,
+                'description' => $p->description,
+                'metadata' => ['guest_payment_id' => $p->id, 'tenant_id' => $p->tenant_id],
+            ], ['stripe_account' => $a->stripe_account_id, 'idempotency_key' => "saved-card-{$p->id}"]);
+        } catch (\Stripe\Exception\CardException $e) {
+            return ['status' => 'failed', 'failure' => $e->getStripeCode() === 'authentication_required'
+                ? 'El banco pide que el huésped confirme el pago: envíale un enlace de pago.'
+                : 'Tarjeta rechazada: '.$e->getMessage()];
+        } catch (\Stripe\Exception\ApiErrorException $e) {
+            return ['status' => 'failed', 'failure' => 'Stripe: '.$e->getMessage()];
+        }
+
+        return $pi->status === 'succeeded'
+            ? ['status' => 'paid', 'provider_ref' => $pi->id]
+            : ['status' => 'failed', 'failure' => 'El banco pide que el huésped confirme el pago: envíale un enlace de pago.'];
     }
 
     public function capture(GuestPayment $p, PaymentAccount $a, string $amount): void

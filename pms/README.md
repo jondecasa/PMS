@@ -776,6 +776,17 @@ Desde la ficha de la reserva, recepción genera un **enlace de pago**, lo envía
 
 La confirmación es idempotente: un pago nunca suma dos veces a la ficha.
 
+**Tarjeta guardada** (cargos de la estancia sin el huésped delante: minibar, daños, cargos tras la salida):
+
+- Al crear el enlace, recepción marca «Guardar la tarjeta para cargos posteriores». La página de pago se lo dice al huésped antes de pagar, y él paga con 3D Secure como siempre.
+- La tarjeta la guarda la pasarela, en la cuenta del hotel. En Stripe, Checkout con `customer_creation` y `setup_future_usage=off_session` (cliente y método de pago). En Redsys, token COF: `DS_MERCHANT_IDENTIFIER=REQUIRED`, `COF_INI=S`, `COF_TYPE=C`. El PMS solo guarda esa referencia, cifrada con la clave del cliente (`saved_cards.secret`), y la marca, los cuatro últimos dígitos y la caducidad.
+- **Cobrar con esta tarjeta**, desde la ficha (permiso `folio.manage`). En Stripe, `PaymentIntent` con `off_session`. En Redsys, REST con el token, `COF_TXNID` de la operación inicial, `EXCEP_SCA=MIT` y `DIRECTPAYMENT=true`.
+  - Como mucho, lo pendiente de la ficha, y hasta 60 días después de la salida.
+  - Se suma a lo pagado y el huésped recibe un email con el cargo.
+  - Si el banco lo rechaza o pide autenticación, queda como cobro rechazado con su motivo. Entonces hay que enviarle un enlace de pago.
+  - Se devuelve como cualquier otro cobro.
+- **Borrar** la tarjeta elimina su referencia: ya no se puede cobrar con ella.
+
 **Configuración:**
 
 - `STRIPE_SECRET`: la misma clave de plataforma que usa la suscripción. Sin ella, Stripe Connect funciona en modo simulado: el alta es inmediata y hay una página de pago de prueba.
@@ -867,4 +878,4 @@ Al hacer el check-in se envía el parte de viajeros (PV), y al reservar, la comu
 - Channex: probar con una cuenta real de staging (también los avisos de Booking.com: no presentado y tarjeta no válida).
 - Verifactu: probar con certificado real en el entorno de pruebas de la AEAT, declaración responsable. TPV: cobros con tarjeta apuntados en la caja (hoy solo el efectivo).
 - TicketBAI: alta como software garante, pruebas con certificados reales en cada diputación, modelo 140 de Bizkaia y subsanación de rechazos.
-- Cobros a huéspedes: probar Stripe Connect con claves reales; pagos con tarjeta guardada (MOTO / Stripe off-session) para cargos tras la salida.
+- Cobros a huéspedes: probar Stripe Connect con claves reales, también los cargos con tarjeta guardada (off-session) y el token COF de Redsys en su entorno de pruebas.

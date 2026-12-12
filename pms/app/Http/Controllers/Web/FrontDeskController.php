@@ -168,11 +168,20 @@ class FrontDeskController extends Controller
                 ? ['provider' => $acct->provider, 'summary' => $acct->summary()] : null,
             'card_payments' => \App\Modules\Payments\Models\GuestPayment::where('reservation_id', $reservation->id)->orderByDesc('created_at')->get()
                 ->map(fn ($p) => [
-                    ...$p->only('id', 'kind', 'amount', 'captured_amount', 'refunded_amount', 'status', 'provider', 'failure_message'),
+                    ...$p->only('id', 'kind', 'amount', 'captured_amount', 'refunded_amount', 'status', 'provider', 'failure_message', 'save_card'),
+                    'with_saved_card' => (bool) $p->saved_card_id,
                     'status_label' => __(\App\Modules\Payments\Models\GuestPayment::STATUS[$p->status] ?? $p->status),
                     'refundable' => $p->status === 'paid' ? $p->netCollected() : '0.00',
                     'created_at' => $p->created_at->toIso8601String(),
                 ]),
+            // Tarjetas que el huésped dejó guardadas para cargos de la estancia.
+            'saved_cards' => app(\App\Modules\Payments\GuestPayments::class)->savedCards($reservation)->map(fn ($c) => [
+                'id' => $c->id,
+                'label' => $c->label(),
+                'expires' => $c->exp_month ? sprintf('%02d/%02d', $c->exp_month, $c->exp_year % 100) : null,
+                'blocked' => app(\App\Modules\Payments\GuestPayments::class)->savedCardBlocked($c, $reservation),
+                'created_at' => $c->created_at->toIso8601String(),
+            ]),
             'invoices' => \App\Modules\Invoicing\Models\Invoice::where('reservation_id', $reservation->id)
                 ->orderBy('created_at')->get(['id', 'number', 'type', 'total', 'status', 'issue_date']),
             // Dividir la cuenta: lo que ya está en una factura y lo que queda.

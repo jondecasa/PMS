@@ -190,6 +190,8 @@ Route::middleware('tenant')->group(function () {
             Route::post('reservations/{reservation}/card-payments', [\App\Http\Controllers\Web\GuestPaymentController::class, 'store']);
             Route::post('card-payments/{payment}/capture', [\App\Http\Controllers\Web\GuestPaymentController::class, 'capture']);
             Route::post('card-payments/{payment}/release', [\App\Http\Controllers\Web\GuestPaymentController::class, 'release']);
+            Route::post('saved-cards/{savedCard}/charge', [\App\Http\Controllers\Web\GuestPaymentController::class, 'chargeSaved'])->middleware('throttle:20,1');
+            Route::delete('saved-cards/{savedCard}', [\App\Http\Controllers\Web\GuestPaymentController::class, 'revokeCard']);
         });
         Route::post('card-payments/{payment}/refund', [\App\Http\Controllers\Web\GuestPaymentController::class, 'refund'])->middleware('can:payments.refund');
 

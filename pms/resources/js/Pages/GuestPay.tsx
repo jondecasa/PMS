@@ -6,7 +6,8 @@ import LangSwitch from '../components/LangSwitch'
 
 interface Props {
   token: string
-  payment: { kind: 'charge' | 'preauth'; amount: string; description: string; status: string; failure: string | null; provider: 'stripe' | 'redsys' }
+  payment: { kind: 'charge' | 'preauth'; amount: string; description: string; status: string; failure: string | null; provider: 'stripe' | 'redsys'; save_card: boolean }
+  merchant: string | null
   property: string
   first_name: string
   stay: { arrival: string; departure: string }
@@ -19,7 +20,7 @@ interface Props {
  * Pago con tarjeta del huésped. Los datos de la tarjeta se introducen en la
  * página segura de Stripe o del banco (Redsys), nunca en el PMS.
  */
-export default function GuestPay({ token, payment: p, property, first_name, stay, redsys_form, simulated, booking }: Props) {
+export default function GuestPay({ token, payment: p, property, merchant, first_name, stay, redsys_form, simulated, booking }: Props) {
   const [busy, setBusy] = useState(false)
   const preauth = p.kind === 'preauth'
   const done = p.status === 'paid' || p.status === 'authorized'
@@ -82,6 +83,9 @@ export default function GuestPay({ token, payment: p, property, first_name, stay
               <h1>{preauth ? t('Fianza') : t('Pago')} {t('de')} {eur(p.amount)}</h1>
               <p>{p.description}</p>
               {preauth && <p className="small muted">{t('Es una retención en tu tarjeta, no un cobro. Se libera al terminar la estancia si todo está en orden.')}</p>}
+              {p.save_card && (
+                <p className="small banner">{t('Al pagar, autorizas a :merchant a guardar tu tarjeta (lo hace la pasarela de pago, no el alojamiento) para cobrarte los cargos pendientes de esta estancia, como consumos o daños. Te avisaremos por email de cada cargo.', { merchant: merchant ?? property })}</p>
+              )}
 
               {simulated ? (
                 <div className="sim-card">

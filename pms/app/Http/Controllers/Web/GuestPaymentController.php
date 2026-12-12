@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Payments\GuestPayments;
 use App\Modules\Payments\Mail\GuestPaymentLinkMail;
 use App\Modules\Payments\Models\GuestPayment;
+use App\Modules\Payments\Models\SavedCard;
 use App\Modules\Reservations\Exceptions\UnitNotAvailable;
 use App\Modules\Reservations\Models\Reservation;
 use App\Tenancy\TenantContext;
@@ -13,7 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 
-/** Recepción: cobrar con tarjeta (enlace), fianzas, capturas, liberaciones y devoluciones. */
+/** Recepción: cobrar con tarjeta (enlace), fianzas, capturas, liberaciones, devoluciones y tarjeta guardada. */
 class GuestPaymentController extends Controller
 {
     public function __construct(private GuestPayments $payments) {}
@@ -24,9 +25,10 @@ class GuestPaymentController extends Controller
             'amount' => ['required', 'numeric', 'min:0.5', 'max:100000'],
             'kind' => ['required', 'in:charge,preauth'],
             'send' => ['nullable', 'boolean'],
+            'save_card' => ['nullable', 'boolean'],
         ]);
 
-        [$payment, $token] = $this->payments->createLink($reservation, (string) $data['amount'], $data['kind'], $request->user()->id);
+        [$payment, $token] = $this->payments->createLink($reservation, (string) $data['amount'], $data['kind'], $request->user()->id, (bool) ($data['save_card'] ?? false));
         $link = url("/pay/{$token}");
 
         if ($request->boolean('send')) {
@@ -62,5 +64,23 @@ class GuestPaymentController extends Controller
         $this->payments->refund($payment, (string) $amount);
 
         return back()->with('success', __('Devolución hecha: :amount.', ['amount' => \App\Support\Money::format($amount)]));
+    }
+
+    /** Cobra con la tarjeta que el huésped dejó guardada. */
+    public function chargeSaved(Request $request, SavedCard $savedCard): RedirectResponse
+    {
+        $amount = $request->validate(['amount' => ['required', 'numeric', 'min:0.5', 'max:100000']])['amount'];
+        $p = $this->payments->chargeSaved($savedCard, (string) $amount, $request->user()->id);
+
+        return $p->status === 'paid'
+            ? back()->with('success', __('Cobrado :amount con :card. El huésped recibe un email con el cargo.', ['amount' => \App\Support\Money::format($p->amount), 'card' => $savedCard->label()]))
+            : back()->with('error', __('No se ha podido cobrar: :reason', ['reason' => $p->failure_message]));
+    }
+
+    public function revokeCard(Request $request, SavedCard $savedCard): RedirectResponse
+    {
+        $this->payments->revokeCard($savedCard, $request->user()->id);
+
+        return back()->with('success', __('Tarjeta borrada: ya no se puede cobrar con ella.'));
     }
 }
