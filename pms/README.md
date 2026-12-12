@@ -782,6 +782,8 @@ Se factura desde la ficha de la reserva: una factura simplificada (F2, hasta 3.0
 - **Serie por alojamiento:** con un prefijo de facturas en la ficha del alojamiento (`OLI`), sus facturas llevan su propia serie (`OLI-S2026-000001`, `OLI-R2026-…`). La **cadena Verifactu sigue siendo una por sociedad (NIF)**, como exige la AEAT: las series son de cada alojamiento, pero las huellas se encadenan por NIF.
 - **Registros Verifactu:** cada factura genera un registro de alta (o de anulación). Cada registro lleva la huella SHA-256 encadenada con el anterior **de la misma sociedad**. La huella está verificada con los ejemplos oficiales de la AEAT (`tests/Unit/VerifactuHasherTest.php`). Se guardan la cadena exacta de entrada y el XML del registro.
 - **Inmutabilidad:** facturas, líneas y registros no se modifican ni se borran. Para devolver o corregir importes se emite una rectificativa por diferencias (R4/R5), y una factura emitida por error se anula con un registro de anulación. Una vez facturada la reserva, la ficha queda cerrada.
+- **Rectificativas totales y parciales:** «Rectificar» en la factura. *Total*: abona todo lo que queda, la original pasa a «rectificada» y lo que cubría vuelve a estar pendiente de facturar. *Parcial*: se indica el importe a devolver en cada línea (un descuento posterior, un consumo mal cobrado); la original sigue vigente por el resto y la reserva sigue facturada. Cada línea de la rectificativa apunta a la línea que corrige (`invoice_lines.rectifies_line_id`), así se sabe cuánto queda de cada una; no se puede devolver más de lo que queda, y cuando se abona el resto de una línea la base y la cuota son exactamente las que quedaban. Si una parcial deja la factura a cero, la original pasa a «rectificada». En la factura se ven sus rectificativas («Rectificada por»).
+- **Venta sin reserva (TPV):** en «Facturas → Nueva factura», para el bar, la tienda o un servicio a quien no se aloja. Líneas libres o del catálogo de productos del alojamiento (los de precio por unidad); la categoría marca el IVA. Simplificada hasta 3.000 € o completa con el NIF del cliente. Si se cobra en efectivo y quien la emite tiene la caja abierta en el alojamiento, se apunta como entrada en su turno («Factura S2026-…»). Lleva su registro Verifactu (o su fichero TicketBAI) como cualquier otra.
 - **Dividir la cuenta:** una reserva puede llevar varias facturas, cada una con una parte de la ficha. El caso típico: la empresa paga el alojamiento (factura completa con su NIF) y el huésped, los extras.
   - En la ficha: «Dividir la cuenta» → se marcan el alojamiento y/o los cargos que van en esta factura (atajos «Solo el alojamiento» y «Solo los extras»). El resto queda pendiente; «Facturar lo pendiente» lo factura después, a nombre de quien sea.
   - Cada línea guarda su factura (`reservations.stay_invoice_id`, `charges.invoice_id`) y en la ficha se ve «en factura S2026-…». Mientras quede algo sin facturar, la ficha sigue abierta y se pueden cargar extras. Cuando no queda nada, se cierra (`reservations.invoice_id`).
@@ -851,10 +853,10 @@ Al hacer el check-in se envía el parte de viajeros (PV), y al reservar, la comu
 
 ## Pendiente
 
-- Interfaz: catálogo de productos por alojamiento, invitación de usuarios por email.
+- Interfaz: invitación de usuarios por email.
 - Driver KMS para las claves de cliente.
 - Mover un cliente entre celdas (exportar, importar, cambiar la ruta en el directorio).
 - Channex: probar con una cuenta real de staging, y avisar al canal de los cambios hechos en el PMS sobre reservas de OTA (hoy solo se actualiza la disponibilidad).
-- Verifactu: probar con certificado real en el entorno de pruebas de la AEAT, declaración responsable, facturas fuera de reservas (TPV) y rectificativas parciales.
+- Verifactu: probar con certificado real en el entorno de pruebas de la AEAT, declaración responsable. TPV: cobros con tarjeta apuntados en la caja (hoy solo el efectivo).
 - TicketBAI: alta como software garante, pruebas con certificados reales en cada diputación, modelo 140 de Bizkaia y subsanación de rechazos.
 - Cobros a huéspedes: probar Stripe Connect con claves reales; pagos con tarjeta guardada (MOTO / Stripe off-session) para cargos tras la salida.

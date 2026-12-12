@@ -65,11 +65,69 @@ class InvoiceController extends Controller
         ]);
     }
 
+    /** Venta sin reserva (TPV): bar, tienda, servicios sueltos. */
+    public function create(Request $request): Response
+    {
+        $user = $request->user();
+        $props = $this->access->allowed($user)->whereNotNull('legal_entity_id')->values();
+        $products = \App\Modules\Products\Models\Product::whereIn('property_id', $props->pluck('id'))->where('active', true)
+            ->where('pricing', 'unit')->orderBy('sort')->orderBy('name')->get()->groupBy('property_id');
+        $open = \App\Modules\Cash\Models\CashShift::where('user_id', $user->id)->whereNull('closed_at')->pluck('property_id');
+
+        return Inertia::render('InvoiceNew', [
+            'properties' => $props->map(fn ($p) => [
+                'id' => $p->id, 'name' => $p->name, 'cash_open' => $open->contains($p->id),
+                'products' => ($products[$p->id] ?? collect())->map(fn ($x) => $x->only('id', 'name', 'price', 'category'))->values(),
+            ]),
+            'selected' => $this->access->selected($request),
+            'categories' => collect(\App\Modules\Reservations\Models\Charge::CATEGORIES)->map(fn ($c) => ['label' => __($c['label']), 'vat' => $c['vat']]),
+            'limit' => Invoice::SIMPLIFIED_LIMIT,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'property_id' => ['required', 'uuid'],
+            'type' => ['required', 'in:F1,F2'],
+            'customer_name' => ['required_if:type,F1', 'nullable', 'string', 'max:160'],
+            'customer_tax_id' => ['required_if:type,F1', 'nullable', 'string', 'max:20', 'regex:/^[A-Z0-9]{5,20}$/i'],
+            'customer_address' => ['nullable', 'string', 'max:200'],
+            'customer_country' => ['nullable', 'string', 'size:2'],
+            'lines' => ['required', 'array', 'min:1', 'max:100'],
+            'lines.*.description' => ['required', 'string', 'max:200'],
+            'lines.*.quantity' => ['required', 'numeric', 'min:0.01', 'max:9999'],
+            'lines.*.unit_price' => ['required', 'numeric', 'min:0', 'max:99999'],
+            'lines.*.category' => ['required', 'in:'.implode(',', array_keys(\App\Modules\Reservations\Models\Charge::CATEGORIES))],
+            'cash' => ['nullable', 'boolean'],
+        ], [
+            'customer_name.required_if' => 'La factura completa necesita el nombre o razón social.',
+            'customer_tax_id.required_if' => 'La factura completa necesita el NIF del cliente.',
+            'customer_tax_id.regex' => 'NIF no válido.',
+        ]);
+        $this->access->assert($request->user(), $data['property_id']);
+        $property = \App\Modules\Properties\Models\Property::with('legalEntity')->findOrFail($data['property_id']);
+
+        $invoice = $this->invoicing->issueSale($property, $data['type'], [
+            'name' => $data['customer_name'] ?? null,
+            'tax_id' => isset($data['customer_tax_id']) ? strtoupper($data['customer_tax_id']) : null,
+            'address' => $data['customer_address'] ?? null,
+            'country' => isset($data['customer_country']) ? strtoupper($data['customer_country']) : null,
+        ], $data['lines'], $request->user()->id, $request->boolean('cash'));
+
+        return redirect("/invoices/{$invoice->id}")->with('success', __('Factura :number emitida (:total).', ['number' => $invoice->number, 'total' => \App\Support\Money::format($invoice->total)]));
+    }
+
     public function show(Invoice $invoice): Response
     {
         $invoice->load('lines', 'legalEntity', 'property', 'rectified:id,number,issue_date', 'records', 'tbaiRecords', 'reservation:id,code,holder_name');
+        $remaining = $this->invoicing->remainingLines($invoice);
+        $props = self::viewProps($invoice);
+        $props['invoice']['lines'] = $invoice->lines->map(fn ($l) => [...$l->only('id', 'description', 'quantity', 'unit_price', 'amount', 'vat_rate', 'not_subject'), 'remaining' => $remaining[$l->id]['amount']]);
+        $props['invoice']['rectifications'] = Invoice::where('rectified_invoice_id', $invoice->id)->orderBy('number')->get(['id', 'number', 'total', 'issue_date'])
+            ->map(fn ($r) => [...$r->only('id', 'number', 'total'), 'issue_date' => $r->issue_date->toDateString()]);
 
-        return Inertia::render('InvoiceView', self::viewProps($invoice));
+        return Inertia::render('InvoiceView', $props);
     }
 
     /** Datos de la factura para la vista imprimible (también la usa el cliente para sus facturas de suscripción). */
@@ -140,10 +198,18 @@ class InvoiceController extends Controller
 
     public function rectify(Request $request, Invoice $invoice): RedirectResponse
     {
-        $reason = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:200']])['reason'];
-        $r = $this->invoicing->rectify($invoice, $reason, $request->user()->id);
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:200'],
+            // Parcial: importe a devolver (IVA incluido) por línea de la original.
+            'lines' => ['nullable', 'array', 'max:500'],
+            'lines.*' => ['nullable', 'numeric', 'min:0'],
+        ]);
+        $partial = $request->has('lines');
+        $r = $this->invoicing->rectify($invoice, $data['reason'], $request->user()->id, $partial ? array_filter($data['lines'] ?? [], fn ($v) => (float) $v > 0) : null);
 
-        return redirect("/invoices/{$r->id}")->with('success', __('Rectificativa :number emitida. La reserva puede volver a facturarse.', ['number' => $r->number]));
+        return redirect("/invoices/{$r->id}")->with('success', $invoice->fresh()->status === 'rectified'
+            ? __('Rectificativa :number emitida. La reserva puede volver a facturarse.', ['number' => $r->number])
+            : __('Rectificativa parcial :number emitida. La factura original sigue vigente por el resto.', ['number' => $r->number]));
     }
 
     public function void(Request $request, Invoice $invoice): RedirectResponse
